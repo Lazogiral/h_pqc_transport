@@ -9,7 +9,7 @@ use ring::rand::{SecureRandom, SystemRandom};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::SocketAddr;
 use std::sync::Mutex;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 use tokio::net::UdpSocket;
 use tokio::time::timeout;
 use zeroize::Zeroizing;
@@ -210,7 +210,7 @@ async fn receive_assembled_obfuscated_blob(
             continue;
         };
 
-        if inner != MSG_HANDSHAKE_FRAG || inner != expected_subtype {
+        if inner[0] != MSG_HANDSHAKE_FRAG || inner[1] != expected_subtype {
             continue;
         }
 
@@ -411,7 +411,7 @@ impl WireHandshake {
                 continue;
             };
 
-            if inner == MSG_CLIENT_HELLO {
+            if inner[0] == MSG_CLIENT_HELLO {
                 let sess_id = u32::from_be_bytes(inner[1..5].try_into().unwrap());
                 let mut client_nonce = [0u8; 16];
                 client_nonce.copy_from_slice(&inner[5..21]);
@@ -419,7 +419,7 @@ impl WireHandshake {
                 let cookie = cookie_mgr.generate_cookie(addr, &client_nonce);
                 let mut inner_retry = Zeroizing::new([0u8; OBFUSCATED_INNER_MTU]);
                 rng.fill(&mut *inner_retry).map_err(|_| "ERR_RNG")?;
-                inner_retry = MSG_SERVER_RETRY;
+                inner_retry[0] = MSG_SERVER_RETRY;
                 inner_retry[1..57].copy_from_slice(&cookie);
 
                 let cloaked_retry = obfuscator.cloak_packet(&inner_retry)?;

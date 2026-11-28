@@ -35,8 +35,9 @@ impl AeadEngine {
     fn derive_packet_key(root: &[u8], sequence: u64) -> Result<Zeroizing<Vec<u8>>, &'static str> {
         let salt = Salt::new(HKDF_SHA384, &sequence.to_be_bytes());
         let prk = salt.extract(root);
+let info = [b"AEAD-SUBKEY-DERIVATION-V4".as_slice()];
         let okm = prk
-            .expand(&[b"AEAD-SUBKEY-DERIVATION-V4".as_slice()], KeyLen32)
+            .expand(&info, KeyLen32)
             .map_err(|_| "ERR_HKDF_EXPAND")?;
 
         let mut packet_key = Zeroizing::new(vec![0u8; 32]);
@@ -100,7 +101,7 @@ impl AeadEngine {
         // Zeroizing protege el plaintext en memoria heap antes de sobrescribirlo in-place
         let mut buffer = Zeroizing::new(plaintext.to_vec());
         cipher
-            .seal_in_place_append_tag(nonce, Aad::from(&seq_bytes), &mut buffer)
+            .seal_in_place_append_tag(nonce, Aad::from(&seq_bytes), &mut *buffer)
             .map_err(|_| "ERR_AEAD_SEAL")?;
 
         let mut frame = Vec::with_capacity(8 + buffer.len());
@@ -166,8 +167,9 @@ impl AeadEngine {
         combined.extend_from_slice(&self.rx_root_key);
 
         let prk = salt.extract(&combined);
+let info2 = [b"EPOCH-CHAINING-SECRET".as_slice()];
         let okm = prk
-            .expand(&[b"EPOCH-CHAINING-SECRET".as_slice()], KeyLen32)
+            .expand(&info2, KeyLen32)
             .map_err(|_| "ERR_HKDF_CHAIN")?;
 
         let mut secret = Zeroizing::new(vec![0u8; 32]);

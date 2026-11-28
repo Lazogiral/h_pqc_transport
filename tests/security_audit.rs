@@ -5,7 +5,7 @@ use h_pqc_transport::{
     obfuscator::WireObfuscator,
     rekey::{EpochTunnelEngine, RekeyPolicy},
     shield::AeadEngine,
-    transport::{CovertTransport, WIRE_MTU},
+    transport::WIRE_MTU,
     wire_handshake::{HandshakeReplayCache, StatelessCookieManager, WireHandshake},
 };
 use std::collections::HashSet;
@@ -96,7 +96,7 @@ fn audit_02_sliding_window_replay_and_bit_flip_rejection() {
 
     // Manipulación de 1 solo bit en pkt1 (debe fallar autenticación GCM)
     let mut tampered_pkt1 = pkt1.clone();
-    tampered_pkt1 ^= 0x01;
+    tampered_pkt1[12] ^= 0x01;
     assert_eq!(
         receiver.open_frame(&tampered_pkt1).unwrap_err(),
         "ERR_AUTHENTICATION_TAG_MISMATCH"
@@ -108,7 +108,7 @@ fn audit_02_sliding_window_replay_and_bit_flip_rejection() {
 fn audit_03_anti_dpi_uniform_entropy_verification() {
     let obf = WireObfuscator::new([0xABu8; 32]);
     let mut plain = Zeroizing::new([0x00u8; 992]); // Peor caso: bloque lleno de ceros
-    plain = 0x10;
+    plain[0] = 0x10;
 
     let mut freq = [0usize; 256];
     let sample_packets = 200;

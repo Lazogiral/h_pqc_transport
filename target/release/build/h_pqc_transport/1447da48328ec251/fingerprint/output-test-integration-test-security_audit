@@ -1,0 +1,1 @@
+{"$message_type":"unused_extern","lint_level":"force-warn","unused_extern_names":["argon2","ed25519_dalek","pqcrypto_mldsa","pqcrypto_mlkem","pqcrypto_traits","ring","subtle"]}

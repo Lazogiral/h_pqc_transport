@@ -35,14 +35,14 @@ impl EncryptedKeystore {
     pub fn generate_and_save<P: AsRef<Path>>(
         path: P,
         passphrase: &[u8],
-    ) -> Result {
+    ) -> Result<HybridNodeIdentity, &'static str> {
         let rng = SystemRandom::new();
 
         // 1. Generar par Ed25519 PKCS#8 en memoria protegida
         let pkcs8_doc = Ed25519KeyPair::generate_pkcs8(&rng).map_err(|_| "ERR_ED25519_GEN")?;
         let ed_pkcs8_bytes = Zeroizing::new(pkcs8_doc.as_ref().to_vec());
         let ed_kp = Ed25519KeyPair::from_pkcs8(&ed_pkcs8_bytes).map_err(|_| "ERR_ED25519_PARSE")?;
-        let ed_pk_bytes = ed_kp.public_key().as_ref().to_vec();
+        let _ed_pk_bytes = ed_kp.public_key().as_ref().to_vec();
 
         // 2. Generar par Post-Cuántico ML-DSA-87
         let (mldsa_pk, mldsa_sk) = mldsa87::keypair();
@@ -77,7 +77,7 @@ impl EncryptedKeystore {
             .seal_in_place_append_tag(
                 Nonce::assume_unique_for_key(nonce_bytes),
                 Aad::from(&header),
-                &mut plaintext,
+                &mut *plaintext,
             )
             .map_err(|_| "ERR_KEYSTORE_SEAL")?;
 
@@ -103,7 +103,7 @@ impl EncryptedKeystore {
     pub fn load_from_file<P: AsRef<Path>>(
         path: P,
         passphrase: &[u8],
-    ) -> Result {
+    ) -> Result<HybridNodeIdentity, &'static str> {
         let raw = fs::read(&path).map_err(|_| "ERR_KEYSTORE_READ")?;
         let header_len = KEYSTORE_MAGIC.len() + SALT_LEN + NONCE_LEN;
 
@@ -131,7 +131,7 @@ impl EncryptedKeystore {
             .map_err(|_| "ERR_KEYSTORE_WRONG_PASSWORD_OR_TAMPERED")?;
 
         let mut cur = 0;
-        let read_chunk = |buf: &[u8], c: &mut usize| -> Result<&[u8], &'static str> {
+        fn read_chunk<'a>(buf: &'a [u8], c: &mut usize) -> Result<&'a [u8], &'static str> {
             if *c + 2 > buf.len() { return Err("ERR_KS_TRUNCATED"); }
             let len = u16::from_be_bytes(buf[*c..*c + 2].try_into().unwrap()) as usize;
             *c += 2;
@@ -139,7 +139,7 @@ impl EncryptedKeystore {
             let s = &buf[*c..*c + len];
             *c += len;
             Ok(s)
-        };
+        }
 
         let ed_pkcs8 = read_chunk(plain, &mut cur)?;
         let mldsa_sk = read_chunk(plain, &mut cur)?;

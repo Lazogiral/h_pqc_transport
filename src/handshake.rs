@@ -4,7 +4,7 @@ use ed25519_dalek::{
 };
 use pqcrypto_mldsa::mldsa87;
 use pqcrypto_mlkem::mlkem1024;
-use pqcrypto_traits::kem::{Ciphertext, PublicKey as KemPublicKey, SharedSecret};
+use pqcrypto_traits::kem::{Ciphertext, PublicKey as KemPublicKey, SecretKey as KemSecretKey, SharedSecret};
 use pqcrypto_traits::sign::{DetachedSignature, PublicKey as SignPublicKey, SecretKey as SignSecretKey};
 use ring::{
     agreement::{self, EphemeralPrivateKey, UnparsedPublicKey, X25519},
@@ -176,7 +176,7 @@ impl HybridNodeIdentity {
 }
 
 pub struct HybridInitiatorSession {
-    x25519_sk: EphemeralPrivateKey,
+    x25519_sk: Option<EphemeralPrivateKey>,
     mlkem_sk: mlkem1024::SecretKey,
     pub x25519_pk_bytes: Vec<u8>,
     pub mlkem_pk_bytes: Vec<u8>,
@@ -197,7 +197,7 @@ impl HybridInitiatorSession {
         let (mlkem_pk, mlkem_sk) = mlkem1024::keypair();
 
         Self {
-            x25519_sk,
+            x25519_sk: Some(x25519_sk),
             mlkem_sk,
             x25519_pk_bytes: x25519_pk.as_ref().to_vec(),
             mlkem_pk_bytes: mlkem_pk.as_bytes().to_vec(),
@@ -205,17 +205,15 @@ impl HybridInitiatorSession {
     }
 
     pub fn finalize(
-        self,
+        mut self,
         responder_x25519_pk: &[u8],
         mlkem_ciphertext: &[u8],
         bound_transcript: &[u8],
     ) -> Result<(Zeroizing<Vec<u8>>, Zeroizing<Vec<u8>>), &'static str> {
         let remote_x25519 = UnparsedPublicKey::new(&X25519, responder_x25519_pk);
         let ss_classical = agreement::agree_ephemeral(
-            self.x25519_sk,
+            self.x25519_sk.take().ok_or("ERR_X25519_CONSUMED")?,
             &remote_x25519,
-            ring::error::Unspecified,
-
             |ss| Zeroizing::new(ss.to_vec()),
         ).map_err(|_| "ERR_X25519_AGREEMENT")?;
 
@@ -244,8 +242,6 @@ impl HybridResponderSession {
         let ss_classical = agreement::agree_ephemeral(
             local_x25519_sk,
             &remote_x25519,
-            ring::error::Unspecified,
-
             |ss| Zeroizing::new(ss.to_vec()),
         ).map_err(|_| "ERR_X25519_AGREEMENT")?;
 
@@ -280,11 +276,11 @@ fn derive_directional_keys(
     let salt = Salt::new(HKDF_SHA384, bound_transcript);
     let prk = salt.extract(&combined_ikm);
 
-    let okm_i2r = prk.expand(&[b"HPQC-I2R-KEY-256".as_slice()], KeyLen32).map_err(|_| "ERR_HKDF")?;
+    let okm_i2r = prk.expand(&[b"HPQC-I2R-KEY-256"], KeyLen32).map_err(|_| "ERR_HKDF")?;
     let mut key_i2r = Zeroizing::new(vec![0u8; 32]);
     okm_i2r.fill(&mut key_i2r).map_err(|_| "ERR_HKDF_FILL")?;
 
-    let okm_r2i = prk.expand(&[b"HPQC-R2I-KEY-256".as_slice()], KeyLen32).map_err(|_| "ERR_HKDF")?;
+    let okm_r2i = prk.expand(&[b"HPQC-R2I-KEY-256"], KeyLen32).map_err(|_| "ERR_HKDF")?;
     let mut key_r2i = Zeroizing::new(vec![0u8; 32]);
     okm_r2i.fill(&mut key_r2i).map_err(|_| "ERR_HKDF_FILL")?;
 

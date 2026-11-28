@@ -48,8 +48,8 @@ impl WireObfuscator {
 
         let salt = Salt::new(HKDF_SHA384, &salt_material);
         let prk = salt.extract(&*self.master_cloak_seed);
-        let okm = prk
-            .expand(&[b"HPQC-ANTI-DPI-DAILY-CLOAK-V5".as_slice()], KeyLen32)
+        let info = [b"HPQC-ANTI-DPI-DAILY-CLOAK-V5".as_slice()]; let okm = prk
+            .expand(&info, KeyLen32)
             .map_err(|_| "ERR_CLOAK_HKDF")?;
 
         let mut key = Zeroizing::new(vec![0u8; 32]);
@@ -101,7 +101,7 @@ impl WireObfuscator {
 
         let mut buffer = Zeroizing::new(plain_992.to_vec());
         cipher
-            .seal_in_place_append_tag(nonce, Aad::from(&wire_salt), &mut buffer)
+            .seal_in_place_append_tag(nonce, Aad::from(&wire_salt), &mut *buffer)
             .map_err(|_| "ERR_CLOAK_SEAL")?;
 
         let mut out = [0u8; WIRE_MTU];

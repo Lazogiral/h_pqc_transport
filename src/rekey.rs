@@ -132,7 +132,7 @@ impl EpochTunnelEngine {
         ikm_tx.extend_from_slice(chaining_secret);
         ikm_tx.extend_from_slice(new_tx);
         let prk_tx = salt.extract(&ikm_tx);
-        let okm_tx = prk_tx.expand(&[b"NEXT-TX".as_slice()], KeyLen32).map_err(|_| "ERR_HKDF")?;
+        let okm_tx = prk_tx.expand(&[b"NEXT-TX"], KeyLen32).map_err(|_| "ERR_HKDF")?;
         let mut final_tx = Zeroizing::new(vec![0u8; 32]);
         okm_tx.fill(&mut final_tx).map_err(|_| "ERR_HKDF")?;
 
@@ -140,7 +140,7 @@ impl EpochTunnelEngine {
         ikm_rx.extend_from_slice(chaining_secret);
         ikm_rx.extend_from_slice(new_rx);
         let prk_rx = salt.extract(&ikm_rx);
-        let okm_rx = prk_rx.expand(&[b"NEXT-RX".as_slice()], KeyLen32).map_err(|_| "ERR_HKDF")?;
+        let okm_rx = prk_rx.expand(&[b"NEXT-RX"], KeyLen32).map_err(|_| "ERR_HKDF")?;
         let mut final_rx = Zeroizing::new(vec![0u8; 32]);
         okm_rx.fill(&mut final_rx).map_err(|_| "ERR_HKDF")?;
 
