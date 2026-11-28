@@ -2,6 +2,7 @@
 name = "h_pqc_transport"
 version = "6.0.0"
 edition = "2021"
+default-run = "h_pqc_transport"
 
 [dependencies]
 ring = "0.17"
