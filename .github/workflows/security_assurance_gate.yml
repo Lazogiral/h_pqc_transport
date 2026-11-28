@@ -8,7 +8,7 @@ on:
 
 jobs:
   cryptographic-and-chaos-audit:
-    name: FIPS/PQC Protocol & no_std Enclave Chaos Audit
+    name: FIPS/PQC Protocol, no_std Enclave & nexus_live CLI Audit
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Sovereign Repository
@@ -24,4 +24,7 @@ jobs:
         run: cargo test --release --manifest-path crates/hpqc-core/Cargo.toml -- --nocapture
 
       - name: Audit 3 - End-to-End Live Tunnel & Post-Quantum Epoch Rekeying Verification
-        run: cargo run --release
+        run: cargo run --release --bin h_pqc_transport
+
+      - name: Audit 4 - Build Sovereign Operational CLI (nexus_live)
+        run: cargo build --release --bin nexus_live
