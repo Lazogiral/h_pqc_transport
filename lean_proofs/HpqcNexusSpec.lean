@@ -31,9 +31,10 @@ def WireFrame.totalSize (f : WireFrame) : Nat :=
 
 -- TEOREMA 2: Invarianza Anti-DPI de longitud constante (todo datagrama mide exactamente 1024B)
 theorem wire_mtu_invariant (f : WireFrame) : f.totalSize = WIRE_MTU := by
-  unfold WireFrame.totalSize
-  rw [f.h_header, f.h_tag]
-  have h := f.h_body
+  have h1 := f.h_header
+  have h2 := f.h_tag
+  have h3 := f.h_body
+  simp only [WireFrame.totalSize, WIRE_MTU, HEADER_LEN, TAG_LEN, MAX_PAYLOAD] at *
   omega
 
 -- 2. Maquina de Estados del Enclave Aislado (hpqc-core)
