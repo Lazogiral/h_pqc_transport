@@ -36,7 +36,8 @@ async fn recv_tunnel_message(
             continue;
         }
 
-        match tunnel.decapsulate_with_epoch_fallback(&rx_buf)? {
+        let Ok(item) = tunnel.decapsulate_with_epoch_fallback(&rx_buf) else { continue; };
+        match item {
             DecapsulatedItem::Chaff => {
                 chaff_count += 1;
             }
@@ -135,7 +136,7 @@ async fn main() {
     // 4. INICIALIZAR MOTORES DE ÉPOCA (POST-COMPROMISE SECURITY IDEMPOTENTE)
     let mut policy = RekeyPolicy::default();
     policy.min_packets_threshold = 2; // Umbral bajo para forzar rotación en esta prueba
-    policy.max_packets_threshold = 4;
+    policy.max_packets_threshold = 2;
 
     let mut client_tunnel = EpochTunnelEngine::new(client_aead, policy);
     let mut server_tunnel = EpochTunnelEngine::new(server_aead, policy);
@@ -178,8 +179,7 @@ async fn main() {
     assert_eq!(srv_rekey_req[0], CTRL_REKEY_INIT);
 
     let rekey_resp_blob = server_tunnel.handle_rekey_request(&srv_rekey_req).unwrap();
-    let rekey_resp_pkts =
-        CovertTransport::encapsulate_stream(&mut server_tunnel.active_engine, &rekey_resp_blob).unwrap();
+    let rekey_resp_pkts = CovertTransport::encapsulate_stream(&mut server_tunnel.previous_engine.as_mut().unwrap().0, &rekey_resp_blob).unwrap();
     for p in rekey_resp_pkts {
         srv_sock.send(&p).await.unwrap();
     }
