@@ -49,7 +49,7 @@ struct PendingRekeyState {
 pub struct EpochTunnelEngine {
     pub current_epoch: u32,
     pub active_engine: AeadEngine,
-    previous_engine: Option<(AeadEngine, Instant)>,
+    pub previous_engine: Option<(AeadEngine, Instant)>,
     policy: RekeyPolicy,
     next_packet_limit: u64,
     next_time_limit: Instant,
@@ -121,6 +121,7 @@ impl EpochTunnelEngine {
         new_tx: &[u8],
         new_rx: &[u8],
         next_epoch: u32,
+        is_initiator: bool,
     ) -> Result<(Zeroizing<Vec<u8>>, Zeroizing<Vec<u8>>), &'static str> {
         let mut salt_bytes = Vec::with_capacity(36);
         salt_bytes.extend_from_slice(b"HPQC-EPOCH-ROTATION-V4-");
@@ -132,7 +133,8 @@ impl EpochTunnelEngine {
         ikm_tx.extend_from_slice(chaining_secret);
         ikm_tx.extend_from_slice(new_tx);
         let prk_tx = salt.extract(&ikm_tx);
-        let okm_tx = prk_tx.expand(&[b"NEXT-TX"], KeyLen32).map_err(|_| "ERR_HKDF")?;
+        let lbl_tx = if is_initiator { b"NEXT-I2R".as_slice() } else { b"NEXT-R2I".as_slice() };
+        let b_tx = [lbl_tx]; let okm_tx = prk_tx.expand(&b_tx, KeyLen32).map_err(|_| "ERR_HKDF")?;
         let mut final_tx = Zeroizing::new(vec![0u8; 32]);
         okm_tx.fill(&mut final_tx).map_err(|_| "ERR_HKDF")?;
 
@@ -140,7 +142,8 @@ impl EpochTunnelEngine {
         ikm_rx.extend_from_slice(chaining_secret);
         ikm_rx.extend_from_slice(new_rx);
         let prk_rx = salt.extract(&ikm_rx);
-        let okm_rx = prk_rx.expand(&[b"NEXT-RX"], KeyLen32).map_err(|_| "ERR_HKDF")?;
+        let lbl_rx = if is_initiator { b"NEXT-R2I".as_slice() } else { b"NEXT-I2R".as_slice() };
+        let b_rx = [lbl_rx]; let okm_rx = prk_rx.expand(&b_rx, KeyLen32).map_err(|_| "ERR_HKDF")?;
         let mut final_rx = Zeroizing::new(vec![0u8; 32]);
         okm_rx.fill(&mut final_rx).map_err(|_| "ERR_HKDF")?;
 
@@ -209,7 +212,7 @@ impl EpochTunnelEngine {
 
         let chaining_secret = self.active_engine.derive_chaining_secret()?;
         let (final_tx, final_rx) =
-            Self::derive_next_epoch_keys(&chaining_secret, &raw_next_tx, &raw_next_rx, target_epoch)?;
+            Self::derive_next_epoch_keys(&chaining_secret, &raw_next_tx, &raw_next_rx, target_epoch, false)?;
 
         let grace_deadline = Instant::now() + Duration::from_secs(self.policy.previous_epoch_grace_secs);
         let old_engine = std::mem::replace(
@@ -261,7 +264,7 @@ impl EpochTunnelEngine {
 
         let chaining_secret = self.active_engine.derive_chaining_secret()?;
         let (final_tx, final_rx) =
-            Self::derive_next_epoch_keys(&chaining_secret, &raw_next_tx, &raw_next_rx, target_epoch)?;
+            Self::derive_next_epoch_keys(&chaining_secret, &raw_next_tx, &raw_next_rx, target_epoch, true)?;
 
         let grace_deadline = Instant::now() + Duration::from_secs(self.policy.previous_epoch_grace_secs);
         let old_engine = std::mem::replace(
