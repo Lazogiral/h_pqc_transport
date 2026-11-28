@@ -1,4 +1,5 @@
-/target
+target/
+**/target/
 *.hpqc_id
 *.enc
 *.bin

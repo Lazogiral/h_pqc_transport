@@ -12,10 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Sovereign Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Install Rust Stable Toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install Native Build Dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential cmake
 
       - name: Audit 1 - Protocol Security & Anti-DPI Suite (6 Negative Tests)
         run: cargo test --release -- --nocapture
