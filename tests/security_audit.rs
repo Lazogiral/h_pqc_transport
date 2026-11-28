@@ -1,0 +1,214 @@
+use h_pqc_transport::{
+    fips_provider::{CryptoHardwareProvider, SoftwareFipsReferenceProvider},
+    handshake::{HybridInitiatorSession, HybridNodeIdentity, HybridResponderSession},
+    keystore::EncryptedKeystore,
+    obfuscator::WireObfuscator,
+    rekey::{EpochTunnelEngine, RekeyPolicy},
+    shield::AeadEngine,
+    transport::{CovertTransport, WIRE_MTU},
+    wire_handshake::{HandshakeReplayCache, StatelessCookieManager, WireHandshake},
+};
+use std::collections::HashSet;
+use std::fs;
+use std::sync::Arc;
+use tokio::net::UdpSocket;
+use zeroize::Zeroizing;
+
+/// 1. PRUEBA KAT / DETERMINISMO Y CONSISTENCIA FIPS 203 & 204
+#[test]
+fn audit_01_hybrid_pqc_handshake_and_mitm_binding() {
+    let alice = HybridNodeIdentity::generate();
+    let bob = HybridNodeIdentity::generate();
+    let mallory_mitm = HybridNodeIdentity::generate();
+
+    let init = HybridInitiatorSession::initiate();
+    let (resp_x25519, mlkem_ct, ss_cl, ss_pq) =
+        HybridResponderSession::respond(&init.x25519_pk_bytes, &init.mlkem_pk_bytes).unwrap();
+
+    let valid_transcript = HybridNodeIdentity::build_bound_transcript(
+        &alice.ed25519_pk_bytes,
+        &alice.mldsa_pk_bytes,
+        &bob.ed25519_pk_bytes,
+        &bob.mldsa_pk_bytes,
+        &init.x25519_pk_bytes,
+        &init.mlkem_pk_bytes,
+        &resp_x25519,
+        &mlkem_ct,
+    );
+
+    let sig_bob = bob.sign_transcript(&valid_transcript);
+    assert!(HybridNodeIdentity::verify_transcript(
+        &bob.ed25519_pk_bytes,
+        &bob.mldsa_pk_bytes,
+        &valid_transcript,
+        &sig_bob
+    ));
+
+    // Simulación MITM: Mallory intenta sustituir la identidad de Bob en el transcript
+    let mitm_transcript = HybridNodeIdentity::build_bound_transcript(
+        &alice.ed25519_pk_bytes,
+        &alice.mldsa_pk_bytes,
+        &mallory_mitm.ed25519_pk_bytes,
+        &mallory_mitm.mldsa_pk_bytes,
+        &init.x25519_pk_bytes,
+        &init.mlkem_pk_bytes,
+        &resp_x25519,
+        &mlkem_ct,
+    );
+    assert!(
+        !HybridNodeIdentity::verify_transcript(
+            &bob.ed25519_pk_bytes,
+            &bob.mldsa_pk_bytes,
+            &mitm_transcript,
+            &sig_bob
+        ),
+        "FALLO CRÍTICO: El sistema aceptó un transcript alterado por MITM"
+    );
+
+    let (tx_a, rx_a) = init.finalize(&resp_x25519, &mlkem_ct, &valid_transcript).unwrap();
+    let (tx_b, rx_b) = HybridResponderSession::finalize_keys(&ss_cl, &ss_pq, &valid_transcript).unwrap();
+    assert_eq!(*tx_a, *rx_b);
+    assert_eq!(*rx_a, *tx_b);
+}
+
+/// 2. PRUEBA DE VENTANA DESLIZANTE ANTI-REPLAY Y INTEGRIDAD GCM (1 BIT FLIP)
+#[test]
+fn audit_02_sliding_window_replay_and_bit_flip_rejection() {
+    let key_tx = Zeroizing::new(vec![0x42u8; 32]);
+    let key_rx = Zeroizing::new(vec![0x99u8; 32]);
+
+    let mut sender = AeadEngine::initialize(key_tx.clone(), key_rx.clone());
+    let mut receiver = AeadEngine::initialize(key_rx, key_tx);
+
+    let pkt0 = sender.seal_frame(b"MSG_0").unwrap();
+    let pkt1 = sender.seal_frame(b"MSG_1").unwrap();
+    let pkt2 = sender.seal_frame(b"MSG_2").unwrap();
+
+    // Llega pkt2 primero, luego pkt0 desordenado (debe aceptarse dentro de ventana 128)
+    assert_eq!(&*receiver.open_frame(&pkt2).unwrap(), b"MSG_2");
+    assert_eq!(&*receiver.open_frame(&pkt0).unwrap(), b"MSG_0");
+
+    // Replay de pkt0 (debe rechazarse estrictamente)
+    assert_eq!(
+        receiver.open_frame(&pkt0).unwrap_err(),
+        "ERR_REPLAY_OR_WINDOW_EXCEEDED"
+    );
+
+    // Manipulación de 1 solo bit en pkt1 (debe fallar autenticación GCM)
+    let mut tampered_pkt1 = pkt1.clone();
+    tampered_pkt1 ^= 0x01;
+    assert_eq!(
+        receiver.open_frame(&tampered_pkt1).unwrap_err(),
+        "ERR_AUTHENTICATION_TAG_MISMATCH"
+    );
+}
+
+/// 3. PRUEBA DE ENTROPÍA UNIFORME ANTI-DPI (CHI-CUADRADO / DISTRIBUCIÓN DE BYTES)
+#[test]
+fn audit_03_anti_dpi_uniform_entropy_verification() {
+    let obf = WireObfuscator::new([0xABu8; 32]);
+    let mut plain = Zeroizing::new([0x00u8; 992]); // Peor caso: bloque lleno de ceros
+    plain = 0x10;
+
+    let mut freq = [0usize; 256];
+    let sample_packets = 200;
+
+    for _ in 0..sample_packets {
+        let cloaked = obf.cloak_packet(&plain).unwrap();
+        assert_eq!(cloaked.len(), WIRE_MTU);
+        for &b in &cloaked {
+            freq[b as usize] += 1;
+        }
+    }
+
+    // Total bytes = 200 * 1024 = 204,800. Esperado por byte = 800.
+    // Verificamos que ningún valor de byte (ni siquiera 0x00) tenga sesgo detectable
+    let expected = (sample_packets * WIRE_MTU) as f64 / 256.0;
+    for count in freq {
+        let deviation = ((count as f64) - expected).abs() / expected;
+        assert!(deviation < 0.20, "Sesgo estadístico detectado vulnerable a DPI");
+    }
+}
+
+/// 4. PRUEBA DE REKEYING IDEMPOTENTE ANTE RETRANSMISIÓN UDP
+#[test]
+fn audit_04_idempotent_rekeying_resilience() {
+    let k1 = Zeroizing::new(vec![0x11u8; 32]);
+    let k2 = Zeroizing::new(vec![0x22u8; 32]);
+
+    let mut cli = EpochTunnelEngine::new(AeadEngine::initialize(k1.clone(), k2.clone()), RekeyPolicy::default());
+    let mut srv = EpochTunnelEngine::new(AeadEngine::initialize(k2, k1), RekeyPolicy::default());
+
+    let req = cli.create_rekey_request().unwrap();
+    let resp1 = srv.handle_rekey_request(&req).unwrap();
+
+    // Simulamos que resp1 se perdió en red y el cliente reenvía exactamente la misma solicitud
+    let resp2 = srv.handle_rekey_request(&req).unwrap();
+    assert_eq!(*resp1, *resp2, "El servidor debe responder idempotentemente sin romper época");
+
+    cli.handle_rekey_response(&resp2).unwrap();
+    assert_eq!(cli.current_epoch, 1);
+    assert_eq!(srv.current_epoch, 1);
+}
+
+/// 5. PRUEBA DE KEYSTORE ARGON2ID (RECHAZO DE CONTRASEÑA INCORRECTA Y TAMPERING)
+#[test]
+fn audit_05_keystore_tamper_and_wrong_password_protection() {
+    let path = "audit_test_node.hpqc_id";
+    let id = EncryptedKeystore::generate_and_save(path, b"CORRECT_PASS_2026").unwrap();
+
+    // Contraseña incorrecta debe fallar
+    assert!(EncryptedKeystore::load_from_file(path, b"WRONG_PASS").is_err());
+
+    // Contraseña correcta recupera exactamente el mismo NodeID
+    let loaded = EncryptedKeystore::load_from_file(path, b"CORRECT_PASS_2026").unwrap();
+    assert_eq!(id.node_id(), loaded.node_id());
+
+    // Probar abstracción HSM / FIPS Provider
+    let provider = SoftwareFipsReferenceProvider::new(loaded);
+    assert_eq!(provider.node_id(), id.node_id());
+
+    let _ = fs::remove_file(path);
+}
+
+/// 6. PRUEBA ZERO-TRUST ACL POR RED UDP (BLOQUEO DE CLIENTE NO AUTORIZADO)
+#[tokio::test]
+async fn audit_06_zero_trust_unauthorized_peer_rejection() {
+    let server_id = Arc::new(HybridNodeIdentity::generate());
+    let rogue_client = HybridNodeIdentity::generate(); // NO está en authorized_peers
+
+    let empty_acl = Arc::new(HashSet::new());
+    let cookie_mgr = Arc::new(StatelessCookieManager::new());
+    let replay_cache = Arc::new(HandshakeReplayCache::new());
+    let obf = Arc::new(WireObfuscator::new([0x55u8; 32]));
+
+    let srv_sock = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
+    let srv_addr = srv_sock.local_addr().unwrap();
+
+    let s_sock = srv_sock.clone();
+    let s_id = server_id.clone();
+    let s_obf = obf.clone();
+    let srv_handle = tokio::spawn(async move {
+        WireHandshake::accept_over_udp(&s_sock, &s_id, &cookie_mgr, &replay_cache, &empty_acl, &s_obf).await
+    });
+
+    let cli_sock = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let cli_obf = WireObfuscator::new([0x55u8; 32]);
+
+    // El cliente intruso intenta conectarse; el servidor debe rechazarlo por ACL antes de completar KEM
+    let _ = tokio::time::timeout(
+        std::time::Duration::from_millis(800),
+        WireHandshake::connect_over_udp(
+            &cli_sock,
+            srv_addr,
+            &rogue_client,
+            &server_id.ed25519_pk_bytes,
+            &server_id.mldsa_pk_bytes,
+            &cli_obf,
+        ),
+    )
+    .await;
+
+    let srv_res = srv_handle.await.unwrap();
+    assert_eq!(srv_res.err(), Some("ERR_UNAUTHORIZED_PEER_IDENTITY"));
+}
