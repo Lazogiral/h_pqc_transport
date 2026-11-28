@@ -83,7 +83,7 @@ impl StatelessCookieManager {
         }
     }
 
-    pub fn generate_cookie(&self, peer: SocketAddr, client_nonce: &[u8; 16]) -> Vec<u8> {
+    pub fn generate_cookie(&self, peer: SocketAddr, client_nonce: &[u8; 16], server_nonce: &[u8; 16]) -> Vec<u8> {
         let mut guard = self.state.lock().unwrap();
         let now = Instant::now();
 
@@ -101,6 +101,8 @@ impl StatelessCookieManager {
         data.extend_from_slice(&mono_secs.to_be_bytes());
         data.extend_from_slice(peer.to_string().as_bytes());
         data.extend_from_slice(client_nonce);
+        data.extend_from_slice(server_nonce);
+        data.extend_from_slice(server_nonce);
 
         let tag = hmac::sign(&guard.current_key, &data);
 
@@ -110,7 +112,7 @@ impl StatelessCookieManager {
         cookie
     }
 
-    pub fn verify_cookie(&self, peer: SocketAddr, client_nonce: &[u8; 16], cookie: &[u8]) -> bool {
+    pub fn verify_cookie(&self, peer: SocketAddr, client_nonce: &[u8; 16], server_nonce: &[u8; 16], cookie: &[u8]) -> bool {
         if cookie.len() != 8 + 48 {
             return false;
         }
@@ -126,6 +128,8 @@ impl StatelessCookieManager {
         data.extend_from_slice(&ts.to_be_bytes());
         data.extend_from_slice(peer.to_string().as_bytes());
         data.extend_from_slice(client_nonce);
+        data.extend_from_slice(server_nonce);
+        data.extend_from_slice(server_nonce);
 
         // Verifica contra la clave vigente o la clave anterior en ventana de gracia
         if hmac::verify(&guard.current_key, &data, &cookie[8..]).is_ok() {
@@ -286,7 +290,7 @@ impl WireHandshake {
 
         let cloaked_hello = obfuscator.cloak_packet(&inner_hello)?;
         let mut retry_buf = [0u8; WIRE_MTU];
-        let mut cookie = Vec::new();
+        let mut server_nonce = [0u8; 16]; let mut cookie = Vec::new();
 
         for attempt in 0..4u32 {
             socket.send_to(&cloaked_hello, server_addr).await.map_err(|_| "ERR_SEND_HELLO")?;
@@ -296,7 +300,7 @@ impl WireHandshake {
                 if addr == server_addr && n == WIRE_MTU {
                     if let Ok(inner_retry) = obfuscator.uncloak_packet(&retry_buf) {
                         if inner_retry[0] == MSG_SERVER_RETRY {
-                            cookie = inner_retry[1..57].to_vec();
+                            server_nonce.copy_from_slice(&inner_retry[1..17]); cookie = inner_retry[17..73].to_vec();
                             break;
                         }
                     }
@@ -310,6 +314,7 @@ impl WireHandshake {
         // VUELO 3: Enviar Cookie + Identidad + ML-KEM-1024 con retransmisión ante pérdida UDP
         let mut client_blob = Zeroizing::new(Vec::new());
         push_len_prefixed(&mut client_blob, &client_nonce);
+        push_len_prefixed(&mut client_blob, &server_nonce);
         push_len_prefixed(&mut client_blob, &cookie);
         push_len_prefixed(&mut client_blob, &local_id.ed25519_pk_bytes);
         push_len_prefixed(&mut client_blob, &local_id.mldsa_pk_bytes);
@@ -346,7 +351,9 @@ impl WireHandshake {
         let srv_ed_sig = read_len_prefixed(&server_blob, &mut cur)?;
         let srv_mldsa_sig = read_len_prefixed(&server_blob, &mut cur)?;
 
+        let mut sb = [0u8; 32]; sb[..16].copy_from_slice(&client_nonce); sb[16..].copy_from_slice(&server_nonce);
         let bound_transcript = HybridNodeIdentity::build_bound_transcript(
+            &sb,
             &local_id.ed25519_pk_bytes,
             &local_id.mldsa_pk_bytes,
             expected_server_ed_pk,
@@ -416,11 +423,13 @@ impl WireHandshake {
                 let mut client_nonce = [0u8; 16];
                 client_nonce.copy_from_slice(&inner[5..21]);
 
-                let cookie = cookie_mgr.generate_cookie(addr, &client_nonce);
+                let mut server_nonce = [0u8; 16]; rng.fill(&mut server_nonce).map_err(|_| "ERR_RNG")?;
+                let cookie = cookie_mgr.generate_cookie(addr, &client_nonce, &server_nonce);
                 let mut inner_retry = Zeroizing::new([0u8; OBFUSCATED_INNER_MTU]);
                 rng.fill(&mut *inner_retry).map_err(|_| "ERR_RNG")?;
                 inner_retry[0] = MSG_SERVER_RETRY;
-                inner_retry[1..57].copy_from_slice(&cookie);
+                inner_retry[1..17].copy_from_slice(&server_nonce);
+                inner_retry[17..73].copy_from_slice(&cookie);
 
                 let cloaked_retry = obfuscator.cloak_packet(&inner_retry)?;
                 socket.send_to(&cloaked_retry, addr).await.map_err(|_| "ERR_SEND_RETRY")?;
@@ -437,6 +446,7 @@ impl WireHandshake {
 
         let mut cur = 0;
         let client_nonce_slice = read_len_prefixed(&client_blob, &mut cur)?;
+        let srv_nonce_slice = read_len_prefixed(&client_blob, &mut cur)?;
         let cookie = read_len_prefixed(&client_blob, &mut cur)?;
         let cli_ed_pk = read_len_prefixed(&client_blob, &mut cur)?;
         let cli_mldsa_pk = read_len_prefixed(&client_blob, &mut cur)?;
@@ -447,7 +457,8 @@ impl WireHandshake {
             .try_into()
             .map_err(|_| "ERR_INVALID_NONCE_LEN")?;
 
-        if !cookie_mgr.verify_cookie(peer_addr, &client_nonce, cookie) {
+        let server_nonce: [u8; 16] = srv_nonce_slice.try_into().map_err(|_| "ERR_SRV_NONCE")?;
+        if !cookie_mgr.verify_cookie(peer_addr, &client_nonce, &server_nonce, cookie) {
             return Err("ERR_INVALID_OR_EXPIRED_COOKIE");
         }
 
@@ -466,7 +477,9 @@ impl WireHandshake {
         let (resp_x25519_pk, mlkem_ct, ss_cl, ss_pq) =
             HybridResponderSession::respond(cli_x25519_pk, cli_mlkem_pk)?;
 
+        let mut sb = [0u8; 32]; sb[..16].copy_from_slice(&client_nonce); sb[16..].copy_from_slice(&server_nonce);
         let bound_transcript = HybridNodeIdentity::build_bound_transcript(
+            &sb,
             cli_ed_pk,
             cli_mldsa_pk,
             &local_id.ed25519_pk_bytes,

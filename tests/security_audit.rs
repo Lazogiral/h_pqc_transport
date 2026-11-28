@@ -26,6 +26,7 @@ fn audit_01_hybrid_pqc_handshake_and_mitm_binding() {
         HybridResponderSession::respond(&init.x25519_pk_bytes, &init.mlkem_pk_bytes).unwrap();
 
     let valid_transcript = HybridNodeIdentity::build_bound_transcript(
+        &[0xAAu8; 32],
         &alice.ed25519_pk_bytes,
         &alice.mldsa_pk_bytes,
         &bob.ed25519_pk_bytes,
@@ -46,6 +47,7 @@ fn audit_01_hybrid_pqc_handshake_and_mitm_binding() {
 
     // Simulación MITM: Mallory intenta sustituir la identidad de Bob en el transcript
     let mitm_transcript = HybridNodeIdentity::build_bound_transcript(
+        &[0xAAu8; 32],
         &alice.ed25519_pk_bytes,
         &alice.mldsa_pk_bytes,
         &mallory_mitm.ed25519_pk_bytes,

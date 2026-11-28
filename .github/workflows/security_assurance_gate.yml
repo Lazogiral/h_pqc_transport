@@ -1,0 +1,27 @@
+name: HPQC-NEXUS V6.0 Institutional Security Assurance Gate
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  cryptographic-and-chaos-audit:
+    name: FIPS/PQC Protocol & no_std Enclave Chaos Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Sovereign Repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust Stable Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Audit 1 - Protocol Security & Anti-DPI Suite (6 Negative Tests)
+        run: cargo test --release -- --nocapture
+
+      - name: Audit 2 - Isolated no_std Enclave Chaos, Thermal Bit-Flip & Overflow Suite (5 Tests)
+        run: cargo test --release --manifest-path crates/hpqc-core/Cargo.toml -- --nocapture
+
+      - name: Audit 3 - End-to-End Live Tunnel & Post-Quantum Epoch Rekeying Verification
+        run: cargo run --release

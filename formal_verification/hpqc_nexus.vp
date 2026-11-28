@@ -1,0 +1,153 @@
+attacker[active]
+
+// =========================================================================
+// HPQC-NEXUS V6.0 - MODELO FORMAL BLINDADO CONTRA CRUCE DE SESIONES
+// Primitivas: X25519 + ML-KEM-1024 & Ed25519 + ML-DSA-87
+// =========================================================================
+
+principal Client[
+    knows private cli_ed_sk, cli_mldsa_sk
+    knows private network_cloak_seed
+    cli_ed_pk = PUBKEY(cli_ed_sk)
+    cli_mldsa_pk = PUBKEY(cli_mldsa_sk)
+    generates cli_nonce, n1, n3, n5, n_data
+    generates cli_eph_x25519_sk, cli_eph_mlkem_sk
+    cli_eph_x25519_pk = PUBKEY(cli_eph_x25519_sk)
+    cli_eph_mlkem_pk = PUBKEY(cli_eph_mlkem_sk)
+]
+
+principal Server[
+    knows private srv_ed_sk, srv_mldsa_sk
+    knows private cookie_hmac_secret
+    knows private network_cloak_seed
+    srv_ed_pk = PUBKEY(srv_ed_sk)
+    srv_mldsa_pk = PUBKEY(srv_mldsa_sk)
+    generates srv_nonce, n2, n4
+]
+
+// Pre-distribucion de identidades publicas autenticadas (Zero-Trust ACL)
+Client -> Server: [cli_ed_pk], [cli_mldsa_pk]
+Server -> Client: [srv_ed_pk], [srv_mldsa_pk]
+
+// VUELO 1: ClientHello Ofuscado Anti-DPI
+principal Client[
+    cloak_k1 = HKDF(network_cloak_seed, cli_nonce, nil)
+    hello_ct = AEAD_ENC(cloak_k1, n1, cli_eph_x25519_pk, cli_nonce)
+]
+Client -> Server: cli_nonce, n1, hello_ct
+
+// VUELO 2: ServerRetry con srv_nonce y Stateless Cookie vinculada a ambos nonces
+principal Server[
+    cloak_k1_s = HKDF(network_cloak_seed, cli_nonce, nil)
+    _ = AEAD_DEC(cloak_k1_s, n1, hello_ct, cli_nonce)?
+    generates retry_salt
+    stateless_cookie = MAC(cookie_hmac_secret, HASH(cli_nonce, srv_nonce, cli_ed_pk, cli_mldsa_pk))
+    cloak_k2 = HKDF(network_cloak_seed, retry_salt, nil)
+    retry_ct = AEAD_ENC(cloak_k2, n2, CONCAT(srv_nonce, stateless_cookie), HASH(retry_salt, cli_nonce))
+]
+Server -> Client: retry_salt, n2, retry_ct
+
+// VUELO 3: ClientAuthKEM atado a cli_nonce + srv_nonce
+principal Client[
+    cloak_k2_c = HKDF(network_cloak_seed, retry_salt, nil)
+    dec_retry = AEAD_DEC(cloak_k2_c, n2, retry_ct, HASH(retry_salt, cli_nonce))?
+    c_srv_nonce, recv_cookie = SPLIT(dec_retry)
+    generates auth_salt
+    cloak_k3 = HKDF(network_cloak_seed, auth_salt, nil)
+    cli_kem_bundle = CONCAT(cli_nonce, c_srv_nonce, recv_cookie, cli_ed_pk, cli_mldsa_pk)
+    cli_kem_keys = CONCAT(cli_eph_x25519_pk, cli_eph_mlkem_pk)
+    flight3_ct = AEAD_ENC(cloak_k3, n3, CONCAT(cli_kem_bundle, cli_kem_keys), HASH(auth_salt, cli_nonce, c_srv_nonce))
+]
+Client -> Server: auth_salt, n3, flight3_ct
+
+// VUELO 4: ServerAuthConfirm (KEM Hibrido + Session-Bound Transcript)
+principal Server[
+    cloak_k3_s = HKDF(network_cloak_seed, auth_salt, nil)
+    dec_f3 = AEAD_DEC(cloak_k3_s, n3, flight3_ct, HASH(auth_salt, cli_nonce, srv_nonce))?
+    dec_bundle, dec_keys = SPLIT(dec_f3)
+    f_cli_nonce, f_srv_nonce, c_cookie, c_ed_pk, c_mldsa_pk = SPLIT(dec_bundle)
+    c_x_pk, c_pq_pk = SPLIT(dec_keys)
+
+    _ = ASSERT(f_cli_nonce, cli_nonce)?
+    _ = ASSERT(f_srv_nonce, srv_nonce)?
+    expected_cookie = MAC(cookie_hmac_secret, HASH(cli_nonce, srv_nonce, cli_ed_pk, cli_mldsa_pk))
+    _ = ASSERT(c_cookie, expected_cookie)?
+    _ = ASSERT(c_ed_pk, cli_ed_pk)?
+    _ = ASSERT(c_mldsa_pk, cli_mldsa_pk)?
+
+    generates srv_eph_x25519_sk, srv_mlkem_ephemeral_r
+    srv_eph_x25519_pk = PUBKEY(srv_eph_x25519_sk)
+    mlkem_ct = PKE_ENC(c_pq_pk, srv_mlkem_ephemeral_r)
+
+    ss_classical = DH_KEX(c_x_pk, srv_eph_x25519_sk)
+
+    session_tag = HASH(cli_nonce, srv_nonce)
+    bound_transcript = HASH(session_tag, HASH(cli_ed_pk, cli_mldsa_pk, srv_ed_pk, srv_mldsa_pk), HASH(c_x_pk, c_pq_pk, srv_eph_x25519_pk, mlkem_ct))
+
+    srv_sig_ed = SIGN(srv_ed_sk, bound_transcript)
+    srv_sig_pq = SIGN(srv_mldsa_sk, bound_transcript)
+
+    generates confirm_salt
+    cloak_k4 = HKDF(network_cloak_seed, confirm_salt, nil)
+    srv_confirm_bundle = CONCAT(srv_eph_x25519_pk, mlkem_ct, srv_sig_ed, srv_sig_pq)
+    flight4_ct = AEAD_ENC(cloak_k4, n4, srv_confirm_bundle, HASH(confirm_salt, session_tag))
+]
+Server -> Client: confirm_salt, n4, flight4_ct
+
+// VUELO 5: ClientAuthAck + Derivacion Direccional y Carga Clasificada
+principal Client[
+    c_session_tag = HASH(cli_nonce, c_srv_nonce)
+    cloak_k4_c = HKDF(network_cloak_seed, confirm_salt, nil)
+    dec_srv = AEAD_DEC(cloak_k4_c, n4, flight4_ct, HASH(confirm_salt, c_session_tag))?
+    s_x_pk, s_mlkem_ct, s_sig_ed, s_sig_pq = SPLIT(dec_srv)
+
+    c_bound_transcript = HASH(c_session_tag, HASH(cli_ed_pk, cli_mldsa_pk, srv_ed_pk, srv_mldsa_pk), HASH(cli_eph_x25519_pk, cli_eph_mlkem_pk, s_x_pk, s_mlkem_ct))
+
+    _ = SIGNVERIF(srv_ed_pk, c_bound_transcript, s_sig_ed)?
+    _ = SIGNVERIF(srv_mldsa_pk, c_bound_transcript, s_sig_pq)?
+
+    c_ss_classical = DH_KEX(s_x_pk, cli_eph_x25519_sk)
+    c_ss_pqc = PKE_DEC(cli_eph_mlkem_sk, s_mlkem_ct)
+
+    c_ikm = CONCAT(c_ss_classical, c_ss_pqc)
+    key_i2r_c, key_r2i_c = HKDF(c_bound_transcript, c_ikm, nil)
+
+    cli_sig_ed = SIGN(cli_ed_sk, c_bound_transcript)
+    cli_sig_pq = SIGN(cli_mldsa_sk, c_bound_transcript)
+
+    generates ack_salt
+    cloak_k5 = HKDF(network_cloak_seed, ack_salt, nil)
+    flight5_ct = AEAD_ENC(cloak_k5, n5, CONCAT(cli_sig_ed, cli_sig_pq), HASH(ack_salt, c_session_tag))
+
+    generates classified_mission_data
+    generates frame_seq
+    pkt_subkey_c = HKDF(frame_seq, key_i2r_c, nil)
+    mission_frame = AEAD_ENC(pkt_subkey_c, n_data, classified_mission_data, frame_seq)
+]
+Client -> Server: ack_salt, n5, flight5_ct, frame_seq, n_data, mission_frame
+
+// RECEPCION Y VERIFICACION EN EL SERVIDOR
+principal Server[
+    cloak_k5_s = HKDF(network_cloak_seed, ack_salt, nil)
+    dec_ack = AEAD_DEC(cloak_k5_s, n5, flight5_ct, HASH(ack_salt, session_tag))?
+    c_sig_ed, c_sig_pq = SPLIT(dec_ack)
+
+    _ = SIGNVERIF(cli_ed_pk, bound_transcript, c_sig_ed)?
+    _ = SIGNVERIF(cli_mldsa_pk, bound_transcript, c_sig_pq)?
+
+    s_ikm = CONCAT(ss_classical, srv_mlkem_ephemeral_r)
+    key_i2r_s, key_r2i_s = HKDF(bound_transcript, s_ikm, nil)
+
+    pkt_subkey_s = HKDF(frame_seq, key_i2r_s, nil)
+    decrypted_mission = AEAD_DEC(pkt_subkey_s, n_data, mission_frame, frame_seq)?
+]
+
+queries[
+    confidentiality? classified_mission_data
+    confidentiality? key_i2r_c
+    confidentiality? key_r2i_s
+    authentication? Server -> Client: flight4_ct
+    authentication? Client -> Server: mission_frame
+    equivalence? key_i2r_c, key_i2r_s
+    equivalence? key_r2i_c, key_r2i_s
+]

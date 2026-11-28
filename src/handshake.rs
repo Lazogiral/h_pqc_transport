@@ -60,6 +60,7 @@ impl HybridNodeIdentity {
     }
 
     pub fn build_bound_transcript(
+        session_binding: &[u8],
         init_ed_pk: &[u8],
         init_mldsa_pk: &[u8],
         resp_ed_pk: &[u8],
@@ -73,7 +74,8 @@ impl HybridNodeIdentity {
             init_ed_pk.len() + init_mldsa_pk.len() + resp_ed_pk.len() + resp_mldsa_pk.len()
             + init_x25519_pk.len() + init_mlkem_pk.len() + resp_x25519_pk.len() + mlkem_ct.len() + 32
         );
-        t.extend_from_slice(b"HPQC-NEXUS-V5-BOUND-TRANSCRIPT");
+        t.extend_from_slice(b"HPQC-NEXUS-V6-SESSION-BOUND-TRANSCRIPT");
+        t.extend_from_slice(session_binding);
         t.extend_from_slice(init_ed_pk);
         t.extend_from_slice(init_mldsa_pk);
         t.extend_from_slice(resp_ed_pk);

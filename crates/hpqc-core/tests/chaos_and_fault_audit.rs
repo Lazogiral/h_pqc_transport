@@ -1,0 +1,118 @@
+use ed25519_dalek::{SigningKey, Verifier, VerifyingKey, Signature};
+use hpqc_core::{
+    sign_with_fault_shield, CoreSecurityError, IsolatedEnclaveCore,
+    CORE_HEADER_LEN, CORE_MAX_PAYLOAD, CORE_MTU,
+};
+
+#[test]
+fn chaos_01_thermal_and_voltage_bit_flip_zero_leak() {
+    let tx_k = [0xA5u8; 32];
+    let rx_k = [0x5Au8; 32];
+    let mut sender = IsolatedEnclaveCore::new(1, tx_k, rx_k);
+    let mut receiver = IsolatedEnclaveCore::new(1, rx_k, tx_k);
+
+    let secret_msg = b"TOP_SECRET_NUCLEAR_LAUNCH_COORDINATES_9941";
+    let mut wire = [0u8; CORE_MTU];
+    sender.seal_static_frame(secret_msg, &mut wire).unwrap();
+
+    // Simulamos un pico de voltaje / sobrecalentamiento que altera 1 bit en cada posible posición del paquete
+    for byte_idx in 0..CORE_MTU {
+        for bit in 0..8 {
+            let mut corrupted = wire;
+            corrupted[byte_idx] ^= 1 << bit;
+
+            let res = receiver.open_static_frame(&mut corrupted, secret_msg.len());
+            assert!(res.is_err(), "Fallo critico: bit-flip aceptado en byte {}", byte_idx);
+
+            // Verificamos que el buffer de payload quedo purgado a 0x00 (cero filtracion)
+            assert!(
+                corrupted[CORE_HEADER_LEN..CORE_HEADER_LEN + CORE_MAX_PAYLOAD]
+                    .iter()
+                    .all(|&b| b == 0),
+                "Fuga de memoria detectada tras fallo de autenticacion"
+            );
+        }
+    }
+
+    // El paquete original intacto sigue abriendo limpiamente
+    let recovered = receiver.open_static_frame(&mut wire, secret_msg.len()).unwrap();
+    assert_eq!(recovered, secret_msg);
+}
+
+#[test]
+fn chaos_02_buffer_and_stack_overflow_immunity() {
+    let mut enclave = IsolatedEnclaveCore::new(0, [0x11u8; 32], [0x22u8; 32]);
+    let mut wire = [0u8; CORE_MTU];
+
+    // Intento de desbordamiento con payload de 64 KB
+    let huge_payload = vec![0xFFu8; 65_536];
+    assert_eq!(
+        enclave.seal_static_frame(&huge_payload, &mut wire),
+        Err(CoreSecurityError::BufferOverflowPrevented)
+    );
+
+    // Intento de lectura fuera de limites
+    assert_eq!(
+        enclave.open_static_frame(&mut wire, CORE_MAX_PAYLOAD + 1),
+        Err(CoreSecurityError::BufferOverflowPrevented)
+    );
+}
+
+#[test]
+fn chaos_03_emergency_wipe_and_tamper_lockdown() {
+    let mut enclave = IsolatedEnclaveCore::new(0, [0x77u8; 32], [0x88u8; 32]);
+    assert!(!enclave.is_locked());
+
+    // Simulamos deteccion de anomalia fisica / intrusion -> borrado de emergencia
+    enclave.emergency_wipe();
+    assert!(enclave.is_locked());
+
+    let mut wire = [0u8; CORE_MTU];
+    assert_eq!(
+        enclave.seal_static_frame(b"DATA", &mut wire),
+        Err(CoreSecurityError::EnclaveLockedByTamper)
+    );
+    assert_eq!(
+        enclave.open_static_frame(&mut wire, 4),
+        Err(CoreSecurityError::EnclaveLockedByTamper)
+    );
+}
+
+#[test]
+fn chaos_04_bellcore_fault_shield_signature_verification() {
+    let mut sk = SigningKey::from_bytes(&[0x33u8; 32]);
+    let vk: VerifyingKey = sk.verifying_key();
+    let msg = b"AUTHENTICATED_COMMAND_FRAME";
+
+    let sig_bytes = sign_with_fault_shield(&mut sk, msg).unwrap();
+    let sig = Signature::from_bytes(&sig_bytes);
+    assert!(vk.verify(msg, &sig).is_ok());
+}
+
+#[test]
+fn chaos_05_five_thousand_hostile_fuzz_frames() {
+    let mut receiver = IsolatedEnclaveCore::new(7, [0x12u8; 32], [0x34u8; 32]);
+    let mut state: u64 = 0x9E3779B97F4A7C15;
+
+    for i in 0..5_000usize {
+        let mut hostile_wire = [0u8; CORE_MTU];
+        for b in hostile_wire.iter_mut() {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            *b = (state & 0xFF) as u8;
+        }
+        // Forzamos que algunos tengan la epoca correcta para estresar el descifrado AEAD
+        if i % 2 == 0 {
+            hostile_wire[..4].copy_from_slice(&7u32.to_be_bytes());
+        }
+
+        let res = receiver.open_static_frame(&mut hostile_wire, 64);
+        assert!(res.is_err());
+        assert!(
+            hostile_wire[CORE_HEADER_LEN..CORE_HEADER_LEN + CORE_MAX_PAYLOAD]
+                .iter()
+                .all(|&b| b == 0)
+        );
+    }
+}
