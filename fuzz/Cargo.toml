@@ -1,0 +1,22 @@
+[package]
+name = "h_pqc_transport-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+h_pqc_transport = { path = ".." }
+
+[[bin]]
+name = "fuzz_obfuscator"
+path = "fuzz_targets/fuzz_obfuscator.rs"
+doc = false
+
+[[bin]]
+name = "fuzz_handshake_cookie"
+path = "fuzz_targets/fuzz_handshake_cookie.rs"
+doc = false

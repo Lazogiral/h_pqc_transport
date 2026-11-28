@@ -1,5 +1,6 @@
 #![no_std]
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
+pub mod ffi_hsm;
 
 use aes_gcm::{
     aead::{AeadInPlace, KeyInit},
@@ -145,7 +146,7 @@ impl IsolatedEnclaveCore {
         let mut hdr_epoch = [0u8; 4];
         hdr_epoch.copy_from_slice(&wire_buf[..4]);
         let pkt_epoch = u32::from_be_bytes(hdr_epoch);
-        if pkt_epoch != self.epoch {
+        if self.epoch.to_be_bytes().ct_eq(&pkt_epoch.to_be_bytes()).unwrap_u8() != 1 {
             wire_buf.zeroize();
             return Err(CoreSecurityError::AuthenticationTagMismatch);
         }
@@ -253,4 +254,38 @@ pub fn hash_sha384_static(data: &[u8]) -> [u8; 48] {
     let mut out = [0u8; 48];
     out.copy_from_slice(&result);
     out
+}
+
+#[cfg(kani)]
+mod kani_formal_proofs {
+    use super::*;
+
+    #[kani::proof]
+    fn proof_no_buffer_overflow_and_tamper_lock() {
+        let mut enclave = IsolatedEnclaveCore::new(kani::any(), kani::any(), kani::any());
+        let mut wire = [0u8; CORE_MTU];
+        let invalid_len: usize = kani::any();
+        kani::assume(invalid_len > CORE_MAX_PAYLOAD);
+
+        assert_eq!(
+            enclave.open_static_frame(&mut wire, invalid_len),
+            Err(CoreSecurityError::BufferOverflowPrevented)
+        );
+
+        enclave.emergency_wipe();
+        assert!(enclave.is_locked());
+        assert_eq!(
+            enclave.seal_static_frame(&[0xAAu8; 16], &mut wire),
+            Err(CoreSecurityError::EnclaveLockedByTamper)
+        );
+    }
+
+    #[kani::proof]
+    fn proof_replay_window_no_overflow() {
+        let mut enclave = IsolatedEnclaveCore::new(1, [0x11u8; 32], [0x22u8; 32]);
+        enclave.rx_max_seq = kani::any();
+        enclave.rx_window_bitmap = kani::any();
+        let incoming_seq: u64 = kani::any();
+        let _ = enclave.check_replay_window(incoming_seq);
+    }
 }

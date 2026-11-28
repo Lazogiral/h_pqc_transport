@@ -1,5 +1,7 @@
 target/
 **/target/
+fuzz/corpus/
+fuzz/artifacts/
 *.hpqc_id
 *.enc
 *.bin
