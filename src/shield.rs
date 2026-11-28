@@ -162,9 +162,8 @@ let info = [b"AEAD-SUBKEY-DERIVATION-V4".as_slice()];
     /// Expone una huella derivada (no la llave cruda) para encadenar la siguiente época (Chaining)
     pub fn derive_chaining_secret(&self) -> Result<Zeroizing<Vec<u8>>, &'static str> {
         let salt = Salt::new(HKDF_SHA384, b"HPQC-EPOCH-CHAINING-SALT-V4");
-        let mut combined = Zeroizing::new(Vec::with_capacity(64));
-        combined.extend_from_slice(&self.tx_root_key);
-        combined.extend_from_slice(&self.rx_root_key);
+        let mut combined = Zeroizing::new(vec![0u8; 32]);
+        for i in 0..32 { combined[i] = self.tx_root_key[i] ^ self.rx_root_key[i]; }
 
         let prk = salt.extract(&combined);
 let info2 = [b"EPOCH-CHAINING-SECRET".as_slice()];
