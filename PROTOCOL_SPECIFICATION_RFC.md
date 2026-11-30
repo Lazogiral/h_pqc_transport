@@ -16,3 +16,6 @@
 - **Zero-Key-Export Guarantee**: Private key material resides exclusively inside static slot registers (`MAX_ENCLAVE_SLOTS = 4`) in `crates/hpqc-core/src/ffi_hsm.rs`.
 - **C-ABI Header (`crates/hpqc-core/include/hpqc_hsm.h`)**: Exports 7 opaque functions (`hpqc_hsm_init_slot`, `hpqc_hsm_seal_frame`, `hpqc_hsm_open_frame`, `hpqc_hsm_sign_bellcore`, `hpqc_hsm_ct_equal`, `hpqc_hsm_sha384`, `hpqc_hsm_emergency_wipe`) compiled via `--features c-abi --crate-type=staticlib`.
 - **Side-Channel & Fault Countermeasures**: Constant-time verification (`subtle::ConstantTimeEq`), Bellcore double-sign verification against voltage/laser glitching, and `Zeroize` on drop/tamper.
+
+## 4. Reliable Out-of-Order File Stream Recovery (`FileVault`)
+- Large files are framed with big-endian `u64` chunk sequence IDs, reassembled in strict monotonic order via `BTreeMap`, and verified end-to-end against `EOF_SHA3 || SHA-384` in constant time (`subtle::ConstantTimeEq`) prior to writing to disk.
