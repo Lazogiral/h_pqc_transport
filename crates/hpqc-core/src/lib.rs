@@ -289,3 +289,9 @@ mod kani_formal_proofs {
         let _ = enclave.check_replay_window(incoming_seq);
     }
 }
+
+#[cfg(not(test))]
+#[panic_handler]
+fn enclave_panic_abort(_info: &core::panic::PanicInfo) -> ! {
+    loop {}
+}
