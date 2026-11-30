@@ -118,6 +118,6 @@ pub extern "C" fn hpqc_hsm_emergency_wipe(slot_id: u32) -> i32 {
     0
 }
 
-#[cfg(not(test))]
+#[cfg(feature = "c-abi")]
 #[no_mangle]
 pub extern "C" fn rust_eh_personality() {}

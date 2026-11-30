@@ -290,7 +290,7 @@ mod kani_formal_proofs {
     }
 }
 
-#[cfg(not(test))]
+#[cfg(feature = "c-abi")]
 #[panic_handler]
 fn enclave_panic_abort(_info: &core::panic::PanicInfo) -> ! {
     loop {}
