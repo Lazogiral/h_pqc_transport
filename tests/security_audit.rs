@@ -214,3 +214,46 @@ async fn audit_06_zero_trust_unauthorized_peer_rejection() {
     let srv_res = srv_handle.await.unwrap();
     assert_eq!(srv_res.err(), Some("ERR_UNAUTHORIZED_PEER_IDENTITY"));
 }
+#[test]
+fn audit_07_file_vault_reordering_and_tamper_recovery() {
+    use h_pqc_transport::file_vault::FileVault;
+    use h_pqc_transport::shield::AeadEngine;
+    use h_pqc_transport::transport::{StealthProfile, WIRE_MTU};
+    use std::fs;
+    use zeroize::Zeroizing;
+
+    let mut tx_eng = AeadEngine::initialize(Zeroizing::new(vec![0x42u8; 32]), Zeroizing::new(vec![0x24u8; 32]));
+    let mut rx_eng = AeadEngine::initialize(Zeroizing::new(vec![0x24u8; 32]), Zeroizing::new(vec![0x42u8; 32]));
+    let profile = StealthProfile::default();
+
+    let src_p = "/tmp/hpqc_audit07_src.bin";
+    let enc_p = "/tmp/hpqc_audit07_enc.bin";
+    let out_p = "/tmp/hpqc_audit07_out.bin";
+
+    let original_data = vec![0xA5u8; 4096];
+    fs::write(src_p, &original_data).unwrap();
+
+    let pkts = FileVault::seal_file_to_stream(&mut tx_eng, src_p, enc_p, profile).unwrap();
+    assert!(pkts >= 5);
+    let enc_bytes = fs::read(enc_p).unwrap();
+    assert_eq!(enc_bytes.len() % WIRE_MTU, 0);
+
+    let mut reordered = Vec::with_capacity(enc_bytes.len());
+    for chunk in enc_bytes.chunks(WIRE_MTU).rev() {
+        reordered.extend_from_slice(chunk);
+    }
+    fs::write(enc_p, &reordered).unwrap();
+
+    FileVault::open_stream_to_file(&mut rx_eng, enc_p, out_p).unwrap();
+    assert_eq!(fs::read(out_p).unwrap(), original_data);
+
+    let mut corrupted = reordered.clone();
+    corrupted[0] ^= 0xFF;
+    fs::write(enc_p, &corrupted).unwrap();
+    let mut rx_eng2 = AeadEngine::initialize(Zeroizing::new(vec![0x24u8; 32]), Zeroizing::new(vec![0x42u8; 32]));
+    assert!(FileVault::open_stream_to_file(&mut rx_eng2, enc_p, out_p).is_err());
+
+    let _ = fs::remove_file(src_p);
+    let _ = fs::remove_file(enc_p);
+    let _ = fs::remove_file(out_p);
+}
