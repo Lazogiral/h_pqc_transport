@@ -1,4 +1,4 @@
-name: HPQC-NEXUS V6.0 Institutional Security Assurance Gate
+name: HPQC-NEXUS V6.1 Institutional Security Assurance Gate
 
 on:
   push:
@@ -7,15 +7,15 @@ on:
     branches: [ main ]
 
 jobs:
-  cryptographic-and-chaos-audit:
-    name: FIPS/PQC Protocol, no_std Enclave & nexus_live CLI Audit
+  cryptographic-and-hardware-audit:
+    name: FIPS/PQC Protocol, no_std C-ABI Enclave & nexus_live CLI Audit
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Sovereign Repository
         uses: actions/checkout@v5
 
       - name: Install Native Build Dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential cmake
+        run: sudo apt-get update && sudo apt-get install -y build-essential cmake gcc
 
       - name: Audit 1 - Protocol Security & Anti-DPI Suite (6 Negative Tests)
         run: cargo test --release -- --nocapture
@@ -23,8 +23,11 @@ jobs:
       - name: Audit 2 - Isolated no_std Enclave Chaos, Thermal Bit-Flip & Overflow Suite (5 Tests)
         run: cargo test --release --manifest-path crates/hpqc-core/Cargo.toml -- --nocapture
 
-      - name: Audit 3 - End-to-End Live Tunnel & Post-Quantum Epoch Rekeying Verification
+      - name: Audit 3 - Native C HSM Firmware Static Linkage (libhpqc_core.a)
+        run: cargo build --release --manifest-path crates/hpqc-core/Cargo.toml
+
+      - name: Audit 4 - End-to-End Live Tunnel & Post-Quantum Epoch Rekeying Verification
         run: cargo run --release --bin h_pqc_transport
 
-      - name: Audit 4 - Build Sovereign Operational CLI (nexus_live)
+      - name: Audit 5 - Build Sovereign Operational CLI (nexus_live)
         run: cargo build --release --bin nexus_live
