@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 pub mod file_vault;
 pub mod fips_provider;
 pub mod handshake;
