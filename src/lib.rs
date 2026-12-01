@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod domain_signer;
 pub mod attestation;
 pub mod sas_verify;
 pub mod isochronous;

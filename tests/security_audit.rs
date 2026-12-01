@@ -771,3 +771,22 @@ fn audit_23_model_to_code_binary_attestation() {
     manifest.binary_sha384[0] ^= 0xFF;
     assert_eq!(manifest.verify_runtime_integrity(&ca.ed25519_pk_bytes, &ca.mldsa_pk_bytes, lock_p, spec_p).err(), Some("ERR_BINARY_HASH_MISMATCH"));
 }
+
+#[test]
+fn audit_24_domain_separated_hybrid_signatures() {
+    use h_pqc_transport::domain_signer::{DomainBoundSigner, SignatureDomain};
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+
+    let id = HybridNodeIdentity::generate();
+    let raw_payload = b"ORDEN_EXTRACCION_COORDENADAS_33.4489S_70.6693W";
+
+    let sig_cmd = DomainBoundSigner::sign_in_domain(&id, SignatureDomain::TacticalCommand, raw_payload);
+
+    // 1. Valida en su dominio exacto (TacticalCommand)
+    assert!(DomainBoundSigner::verify_in_domain(&id.ed25519_pk_bytes, &id.mldsa_pk_bytes, SignatureDomain::TacticalCommand, raw_payload, &sig_cmd));
+
+    // 2. Bloquea Cross-Protocol Replay en cualquier otro dominio (HandshakeAuth, SovereignCrl, CrossDomainBridge)
+    assert!(!DomainBoundSigner::verify_in_domain(&id.ed25519_pk_bytes, &id.mldsa_pk_bytes, SignatureDomain::HandshakeAuth, raw_payload, &sig_cmd));
+    assert!(!DomainBoundSigner::verify_in_domain(&id.ed25519_pk_bytes, &id.mldsa_pk_bytes, SignatureDomain::SovereignCrl, raw_payload, &sig_cmd));
+    assert!(!DomainBoundSigner::verify_in_domain(&id.ed25519_pk_bytes, &id.mldsa_pk_bytes, SignatureDomain::CrossDomainBridge, raw_payload, &sig_cmd));
+}
