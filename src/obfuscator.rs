@@ -4,66 +4,71 @@ use ring::{
     hkdf::{Salt, HKDF_SHA384},
     rand::{SecureRandom, SystemRandom},
 };
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 use zeroize::Zeroizing;
 
 pub const WIRE_SALT_LEN: usize = 16;
 pub const OBFUSCATION_TAG_LEN: usize = 16;
 pub const OBFUSCATED_INNER_MTU: usize = WIRE_MTU - WIRE_SALT_LEN - OBFUSCATION_TAG_LEN; // 992 bytes
-const SECS_PER_DAY: u64 = 86_400;
+const TRANSEC_STEP_SECS: u64 = 3_600; // Rotacion horaria monotónica inmune a spoofing GPS/NTP
 
 struct KeyLen32;
 impl ring::hkdf::KeyType for KeyLen32 {
     fn len(&self) -> usize { 32 }
 }
 
-/// Capa Anti-DPI con rotación criptográfica automática cada 24 horas (UTC Epoch Day)
+/// Capa Anti-DPI con rotación monotónica basada en reloj hardware (CLOCK_MONOTONIC)
+/// Inmune a manipulación o spoofing de relojes GPS/GNSS/NTP en guerra electrónica.
 pub struct WireObfuscator {
     master_cloak_seed: Zeroizing<[u8; 32]>,
+    boot_instant: Instant,
+    base_transec_epoch: u64,
 }
 
 impl WireObfuscator {
     pub fn new(master_cloak_seed: [u8; 32]) -> Self {
+        Self::new_with_transec_epoch(master_cloak_seed, 0)
+    }
+
+    pub fn new_with_transec_epoch(master_cloak_seed: [u8; 32], base_transec_epoch: u64) -> Self {
         Self {
             master_cloak_seed: Zeroizing::new(master_cloak_seed),
+            boot_instant: Instant::now(),
+            base_transec_epoch,
         }
     }
 
-    fn current_utc_day() -> u64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs()
-            / SECS_PER_DAY
+    fn current_monotonic_epoch(&self) -> u64 {
+        let elapsed_steps = self.boot_instant.elapsed().as_secs() / TRANSEC_STEP_SECS;
+        self.base_transec_epoch.saturating_add(elapsed_steps)
     }
 
     fn derive_ephemeral_cloak(
         &self,
         wire_salt: &[u8; WIRE_SALT_LEN],
-        epoch_day: u64,
+        epoch_step: u64,
     ) -> Result<Zeroizing<Vec<u8>>, &'static str> {
         let mut salt_material = Vec::with_capacity(WIRE_SALT_LEN + 8);
         salt_material.extend_from_slice(wire_salt);
-        salt_material.extend_from_slice(&epoch_day.to_be_bytes());
+        salt_material.extend_from_slice(&epoch_step.to_be_bytes());
 
         let salt = Salt::new(HKDF_SHA384, &salt_material);
         let prk = salt.extract(&*self.master_cloak_seed);
-        let info = [b"HPQC-ANTI-DPI-DAILY-CLOAK-V5".as_slice()]; let okm = prk
-            .expand(&info, KeyLen32)
-            .map_err(|_| "ERR_CLOAK_HKDF")?;
+        let info = [b"HPQC-ANTI-DPI-MONOTONIC-CLOAK-V7".as_slice()];
+        let okm = prk.expand(&info, KeyLen32).map_err(|_| "ERR_CLOAK_HKDF")?;
 
         let mut key = Zeroizing::new(vec![0u8; 32]);
         okm.fill(&mut key).map_err(|_| "ERR_CLOAK_FILL")?;
         Ok(key)
     }
 
-    fn try_decrypt_with_day(
+    fn try_decrypt_with_epoch(
         &self,
         wire_pkt: &[u8; WIRE_MTU],
         wire_salt: &[u8; WIRE_SALT_LEN],
-        epoch_day: u64,
+        epoch_step: u64,
     ) -> Result<Zeroizing<[u8; OBFUSCATED_INNER_MTU]>, &'static str> {
-        let subkey = self.derive_ephemeral_cloak(wire_salt, epoch_day)?;
+        let subkey = self.derive_ephemeral_cloak(wire_salt, epoch_step)?;
         let unbound = UnboundKey::new(&AES_256_GCM, &subkey).map_err(|_| "ERR_CLOAK_KEY")?;
         let cipher = LessSafeKey::new(unbound);
 
@@ -90,8 +95,8 @@ impl WireObfuscator {
         let mut wire_salt = [0u8; WIRE_SALT_LEN];
         rng.fill(&mut wire_salt).map_err(|_| "ERR_CLOAK_RNG")?;
 
-        let today = Self::current_utc_day();
-        let subkey = self.derive_ephemeral_cloak(&wire_salt, today)?;
+        let epoch = self.current_monotonic_epoch();
+        let subkey = self.derive_ephemeral_cloak(&wire_salt, epoch)?;
         let unbound = UnboundKey::new(&AES_256_GCM, &subkey).map_err(|_| "ERR_CLOAK_KEY")?;
         let cipher = LessSafeKey::new(unbound);
 
@@ -110,14 +115,14 @@ impl WireObfuscator {
         Ok(out)
     }
 
-    /// Desenmascara probando el día UTC actual y ventana de gracia de ±1 día (cruce de medianoche)
+    /// Desenmascara probando la época monotónica actual y ventana de deriva de reloj ±1 paso
     pub fn uncloak_packet(&self, wire_pkt: &[u8; WIRE_MTU]) -> Result<Zeroizing<[u8; OBFUSCATED_INNER_MTU]>, &'static str> {
         let mut wire_salt = [0u8; WIRE_SALT_LEN];
         wire_salt.copy_from_slice(&wire_pkt[..WIRE_SALT_LEN]);
 
-        let today = Self::current_utc_day();
-        for candidate_day in [today, today.saturating_sub(1), today + 1] {
-            if let Ok(inner) = self.try_decrypt_with_day(wire_pkt, &wire_salt, candidate_day) {
+        let current = self.current_monotonic_epoch();
+        for candidate in [current, current.saturating_sub(1), current.saturating_add(1)] {
+            if let Ok(inner) = self.try_decrypt_with_epoch(wire_pkt, &wire_salt, candidate) {
                 return Ok(inner);
             }
         }

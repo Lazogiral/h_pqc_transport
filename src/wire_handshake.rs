@@ -22,8 +22,8 @@ const SUB_CLIENT_AUTH_KEM: u8 = 0x01;
 const SUB_SERVER_AUTH_CONFIRM: u8 = 0x02;
 const SUB_CLIENT_AUTH_ACK: u8 = 0x03;
 
-const HANDSHAKE_FRAG_HEADER: usize = 10;
-const MAX_HANDSHAKE_FRAG_PAYLOAD: usize = OBFUSCATED_INNER_MTU - HANDSHAKE_FRAG_HEADER; // 982B
+const HANDSHAKE_FRAG_HEADER: usize = 12; // [1B type][1B subtype][4B sess][2B idx][2B data_total][2B fec_total]
+const MAX_HANDSHAKE_FRAG_PAYLOAD: usize = OBFUSCATED_INNER_MTU - HANDSHAKE_FRAG_HEADER; // 980B
 const COOKIE_TTL_SECS: u64 = 15;
 
 /// Caché Anti-Replay que impide reutilizar un `client_nonce` dentro del TTL de la Cookie
@@ -33,20 +33,13 @@ pub struct HandshakeReplayCache {
 
 impl HandshakeReplayCache {
     pub fn new() -> Self {
-        Self {
-            seen_nonces: Mutex::new(HashMap::new()),
-        }
+        Self { seen_nonces: Mutex::new(HashMap::new()) }
     }
-
-    /// Devuelve `true` si el nonce es nuevo; `false` si es un replay
     pub fn check_and_insert(&self, nonce: [u8; 16]) -> bool {
         let mut guard = self.seen_nonces.lock().unwrap();
         let now = Instant::now();
         guard.retain(|_, exp| *exp > now);
-
-        if guard.contains_key(&nonce) {
-            return false;
-        }
+        if guard.contains_key(&nonce) { return false; }
         guard.insert(nonce, now + Duration::from_secs(COOKIE_TTL_SECS + 2));
         true
     }
@@ -70,7 +63,6 @@ impl StatelessCookieManager {
         rng.fill(&mut *key_bytes).expect("ERR_COOKIE_KEYGEN");
         hmac::Key::new(hmac::HMAC_SHA384, &*key_bytes)
     }
-
     pub fn new() -> Self {
         let now = Instant::now();
         Self {
@@ -82,59 +74,40 @@ impl StatelessCookieManager {
             }),
         }
     }
-
     pub fn generate_cookie(&self, peer: SocketAddr, client_nonce: &[u8; 16], server_nonce: &[u8; 16]) -> Vec<u8> {
         let mut guard = self.state.lock().unwrap();
         let now = Instant::now();
-
-        // Rotar clave secreta HMAC cada 60 segundos automáticamente
         if now.duration_since(guard.rotated_at) >= Duration::from_secs(60) {
             let old_key = std::mem::replace(&mut guard.current_key, Self::gen_hmac_key());
             guard.previous_key = Some(old_key);
             guard.rotated_at = now;
         }
-
-        // Marca de tiempo monotónica (inmune a saltos NTP del reloj del sistema)
         let mono_secs = now.duration_since(guard.epoch_start).as_secs();
-
         let mut data = Vec::new();
         data.extend_from_slice(&mono_secs.to_be_bytes());
         data.extend_from_slice(peer.to_string().as_bytes());
         data.extend_from_slice(client_nonce);
         data.extend_from_slice(server_nonce);
         data.extend_from_slice(server_nonce);
-
         let tag = hmac::sign(&guard.current_key, &data);
-
         let mut cookie = Vec::with_capacity(8 + tag.as_ref().len());
         cookie.extend_from_slice(&mono_secs.to_be_bytes());
         cookie.extend_from_slice(tag.as_ref());
         cookie
     }
-
     pub fn verify_cookie(&self, peer: SocketAddr, client_nonce: &[u8; 16], server_nonce: &[u8; 16], cookie: &[u8]) -> bool {
-        if cookie.len() != 8 + 48 {
-            return false;
-        }
+        if cookie.len() != 8 + 48 { return false; }
         let guard = self.state.lock().unwrap();
         let ts = u64::from_be_bytes(cookie[0..8].try_into().unwrap());
         let now_mono = Instant::now().duration_since(guard.epoch_start).as_secs();
-
-        if now_mono.saturating_sub(ts) > COOKIE_TTL_SECS {
-            return false;
-        }
-
+        if now_mono.saturating_sub(ts) > COOKIE_TTL_SECS { return false; }
         let mut data = Vec::new();
         data.extend_from_slice(&ts.to_be_bytes());
         data.extend_from_slice(peer.to_string().as_bytes());
         data.extend_from_slice(client_nonce);
         data.extend_from_slice(server_nonce);
         data.extend_from_slice(server_nonce);
-
-        // Verifica contra la clave vigente o la clave anterior en ventana de gracia
-        if hmac::verify(&guard.current_key, &data, &cookie[8..]).is_ok() {
-            return true;
-        }
+        if hmac::verify(&guard.current_key, &data, &cookie[8..]).is_ok() { return true; }
         if let Some(ref prev_key) = guard.previous_key {
             return hmac::verify(prev_key, &data, &cookie[8..]).is_ok();
         }
@@ -142,6 +115,8 @@ impl StatelessCookieManager {
     }
 }
 
+/// Genera N fragmentos de datos + 2 paquetes de paridad FEC entrelazada (P_even y P_odd).
+/// Permite reconstruir en O(1) hasta 2 paquetes consecutivos perdidos por jamming/interferencia RF.
 fn fragment_obfuscated_blob(
     obfuscator: &WireObfuscator,
     subtype: u8,
@@ -149,11 +124,42 @@ fn fragment_obfuscated_blob(
     blob: &[u8],
 ) -> Result<Vec<[u8; WIRE_MTU]>, &'static str> {
     let chunks: Vec<&[u8]> = blob.chunks(MAX_HANDSHAKE_FRAG_PAYLOAD).collect();
-    let total = chunks.len() as u16;
-    let rng = SystemRandom::new();
-    let mut out = Vec::with_capacity(chunks.len());
+    let data_total = chunks.len() as u16;
+    if data_total == 0 || data_total > 64 {
+        return Err("ERR_INVALID_FEC_BLOCK_COUNT");
+    }
 
-    for (idx, chunk) in chunks.into_iter().enumerate() {
+    let mut data_blocks: Vec<Zeroizing<[u8; MAX_HANDSHAKE_FRAG_PAYLOAD]>> =
+        Vec::with_capacity(chunks.len());
+    for chunk in &chunks {
+        let mut blk = Zeroizing::new([0u8; MAX_HANDSHAKE_FRAG_PAYLOAD]);
+        blk[..chunk.len()].copy_from_slice(chunk);
+        data_blocks.push(blk);
+    }
+
+    // Paridad Entrelazada:
+    // parity_even = XOR de bloques pares (0, 2, 4, ...)
+    // parity_odd  = XOR de bloques impares (1, 3, 5, ...)
+    let mut parity_even = Zeroizing::new([0u8; MAX_HANDSHAKE_FRAG_PAYLOAD]);
+    let mut parity_odd = Zeroizing::new([0u8; MAX_HANDSHAKE_FRAG_PAYLOAD]);
+
+    for (i, blk) in data_blocks.iter().enumerate() {
+        let target_parity = if i % 2 == 0 { &mut parity_even } else { &mut parity_odd };
+        for b in 0..MAX_HANDSHAKE_FRAG_PAYLOAD {
+            target_parity[b] ^= blk[b];
+        }
+    }
+
+    let fec_total = data_total + 2;
+    let rng = SystemRandom::new();
+    let mut out = Vec::with_capacity(fec_total as usize);
+
+    let all_blocks = data_blocks
+        .iter()
+        .chain(std::iter::once(&parity_even))
+        .chain(std::iter::once(&parity_odd));
+
+    for (idx, block) in all_blocks.enumerate() {
         let mut inner = Zeroizing::new([0u8; OBFUSCATED_INNER_MTU]);
         rng.fill(&mut *inner).map_err(|_| "ERR_RNG")?;
 
@@ -161,12 +167,81 @@ fn fragment_obfuscated_blob(
         inner[1] = subtype;
         inner[2..6].copy_from_slice(&session_id.to_be_bytes());
         inner[6..8].copy_from_slice(&(idx as u16).to_be_bytes());
-        inner[8..10].copy_from_slice(&total.to_be_bytes());
-        inner[10..10 + chunk.len()].copy_from_slice(chunk);
+        inner[8..10].copy_from_slice(&data_total.to_be_bytes());
+        inner[10..12].copy_from_slice(&fec_total.to_be_bytes());
+        inner[HANDSHAKE_FRAG_HEADER..].copy_from_slice(&**block);
 
         out.push(obfuscator.cloak_packet(&inner)?);
     }
     Ok(out)
+}
+
+/// Reconstrucción FEC O(1): recupera 1 pérdida cualquiera o 2 pérdidas consecutivas (1 par + 1 impar)
+fn try_fec_reconstruct(
+    frags: &mut BTreeMap<u16, Zeroizing<Vec<u8>>>,
+    data_total: u16,
+) -> Option<Zeroizing<Vec<u8>>> {
+    let n = data_total as usize;
+    let mut missing_even: Vec<usize> = Vec::new();
+    let mut missing_odd: Vec<usize> = Vec::new();
+
+    for i in 0..n {
+        if !frags.contains_key(&(i as u16)) {
+            if i % 2 == 0 {
+                missing_even.push(i);
+            } else {
+                missing_odd.push(i);
+            }
+        }
+    }
+
+    // Recuperar bloque par faltante usando parity_even (idx == data_total)
+    if missing_even.len() == 1 {
+        let m = missing_even[0];
+        if let Some(p_even) = frags.get(&data_total) {
+            let mut recovered = Zeroizing::new(vec![0u8; MAX_HANDSHAKE_FRAG_PAYLOAD]);
+            recovered.copy_from_slice(p_even);
+            for i in (0..n).step_by(2) {
+                if i != m {
+                    let blk = frags.get(&(i as u16))?;
+                    for b in 0..MAX_HANDSHAKE_FRAG_PAYLOAD {
+                        recovered[b] ^= blk[b];
+                    }
+                }
+            }
+            frags.insert(m as u16, recovered);
+            missing_even.clear();
+        }
+    }
+
+    // Recuperar bloque impar faltante usando parity_odd (idx == data_total + 1)
+    if missing_odd.len() == 1 {
+        let m = missing_odd[0];
+        if let Some(p_odd) = frags.get(&(data_total + 1)) {
+            let mut recovered = Zeroizing::new(vec![0u8; MAX_HANDSHAKE_FRAG_PAYLOAD]);
+            recovered.copy_from_slice(p_odd);
+            for i in (1..n).step_by(2) {
+                if i != m {
+                    let blk = frags.get(&(i as u16))?;
+                    for b in 0..MAX_HANDSHAKE_FRAG_PAYLOAD {
+                        recovered[b] ^= blk[b];
+                    }
+                }
+            }
+            frags.insert(m as u16, recovered);
+            missing_odd.clear();
+        }
+    }
+
+    if missing_even.is_empty() && missing_odd.is_empty() {
+        let mut full = Zeroizing::new(Vec::with_capacity(n * MAX_HANDSHAKE_FRAG_PAYLOAD));
+        for i in 0..data_total {
+            full.extend_from_slice(frags.get(&i)?);
+        }
+        return Some(full);
+    }
+
+    None
 }
 
 fn push_len_prefixed(buf: &mut Vec<u8>, slice: &[u8]) {
@@ -195,7 +270,8 @@ async fn receive_assembled_obfuscated_blob(
     expected_session: u32,
 ) -> Result<(SocketAddr, Zeroizing<Vec<u8>>), &'static str> {
     let mut frags: BTreeMap<u16, Zeroizing<Vec<u8>>> = BTreeMap::new();
-    let mut locked_total: Option<u16> = None;
+    let mut locked_data_total: Option<u16> = None;
+    let mut locked_fec_total: Option<u16> = None;
     let mut locked_addr: Option<SocketAddr> = None;
     let mut wire_buf = [0u8; WIRE_MTU];
 
@@ -209,7 +285,6 @@ async fn receive_assembled_obfuscated_blob(
             continue;
         }
 
-        // Desenmascara la capa Anti-DPI; si es ruido o escaneo externo se descarta en silencio
         let Ok(inner) = obfuscator.uncloak_packet(&wire_buf) else {
             continue;
         };
@@ -232,28 +307,28 @@ async fn receive_assembled_obfuscated_blob(
         }
 
         let idx = u16::from_be_bytes(inner[6..8].try_into().unwrap());
-        let total = u16::from_be_bytes(inner[8..10].try_into().unwrap());
+        let data_total = u16::from_be_bytes(inner[8..10].try_into().unwrap());
+        let fec_total = u16::from_be_bytes(inner[10..12].try_into().unwrap());
 
-        if total == 0 || idx >= total {
+        if data_total == 0 || fec_total < data_total || idx >= fec_total {
             return Err("ERR_INVALID_FRAG_BOUNDS");
         }
 
-        if let Some(prev_total) = locked_total {
-            if total != prev_total {
+        if let (Some(prev_d), Some(prev_f)) = (locked_data_total, locked_fec_total) {
+            if data_total != prev_d || fec_total != prev_f {
                 return Err("ERR_INCONSISTENT_FRAG_TOTAL");
             }
         } else {
-            locked_total = Some(total);
+            locked_data_total = Some(data_total);
+            locked_fec_total = Some(fec_total);
         }
 
         frags.insert(idx, Zeroizing::new(inner[HANDSHAKE_FRAG_HEADER..].to_vec()));
 
-        if frags.len() as u16 == total {
-            let mut full = Zeroizing::new(Vec::with_capacity((total as usize) * MAX_HANDSHAKE_FRAG_PAYLOAD));
-            for i in 0..total {
-                full.extend_from_slice(frags.get(&i).ok_or("ERR_MISSING_FRAG")?);
+        if (frags.len() as u16) >= data_total {
+            if let Some(full) = try_fec_reconstruct(&mut frags, data_total) {
+                return Ok((addr, full));
             }
-            return Ok((addr, full));
         }
     }
 }

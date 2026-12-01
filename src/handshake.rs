@@ -4,14 +4,14 @@ use ed25519_dalek::{
 };
 use pqcrypto_mldsa::mldsa87;
 use pqcrypto_mlkem::mlkem1024;
-use pqcrypto_traits::kem::{Ciphertext, PublicKey as KemPublicKey, SecretKey as KemSecretKey, SharedSecret};
+use pqcrypto_traits::kem::{Ciphertext, PublicKey as KemPublicKey, SharedSecret};
 use pqcrypto_traits::sign::{DetachedSignature, PublicKey as SignPublicKey, SecretKey as SignSecretKey};
 use ring::{
     agreement::{self, EphemeralPrivateKey, UnparsedPublicKey, X25519},
     hkdf::{Salt, HKDF_SHA384},
     rand::{SecureRandom, SystemRandom},
 };
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroizing;
 
 struct KeyLen32;
 impl ring::hkdf::KeyType for KeyLen32 {
@@ -28,9 +28,15 @@ pub struct HybridNodeIdentity {
 
 impl Drop for HybridNodeIdentity {
     fn drop(&mut self) {
-        // Purga explícita de la clave privada post-cuántica en memoria al destruir la estructura
-        let mut raw_ptr = self.mldsa_sk.as_bytes().to_vec();
-        raw_ptr.zeroize();
+        // Zeroización volátil directa sobre los bytes reales de mldsa_sk en RAM (sin copias)
+        let len = core::mem::size_of_val(&self.mldsa_sk);
+        let ptr = (&mut self.mldsa_sk as *mut mldsa87::SecretKey) as *mut u8;
+        unsafe {
+            for i in 0..len {
+                core::ptr::write_volatile(ptr.add(i), 0x00);
+            }
+        }
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
     }
 }
 
@@ -186,8 +192,15 @@ pub struct HybridInitiatorSession {
 
 impl Drop for HybridInitiatorSession {
     fn drop(&mut self) {
-        let mut raw = self.mlkem_sk.as_bytes().to_vec();
-        raw.zeroize();
+        // Zeroización volátil directa sobre los bytes reales de mlkem_sk en RAM (sin copias)
+        let len = core::mem::size_of_val(&self.mlkem_sk);
+        let ptr = (&mut self.mlkem_sk as *mut mlkem1024::SecretKey) as *mut u8;
+        unsafe {
+            for i in 0..len {
+                core::ptr::write_volatile(ptr.add(i), 0x00);
+            }
+        }
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
     }
 }
 

@@ -943,3 +943,101 @@ fn audit_30_and_31_tactical_command_non_repudiation_and_dead_man_switch() {
     assert_eq!(dms.read_active_secret().err(), Some("ERR_DEAD_MAN_SWITCH_TRIGGERED_WIPED"));
     assert!(dms.is_wiped());
 }
+
+#[tokio::test]
+async fn audit_32_tactical_combat_fec_and_out_of_order_ratchet() {
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+    use h_pqc_transport::obfuscator::WireObfuscator;
+    use h_pqc_transport::packet_ratchet::DestructivePacketRatchet;
+    use h_pqc_transport::transport::WIRE_MTU;
+    use h_pqc_transport::wire_handshake::{HandshakeReplayCache, StatelessCookieManager, WireHandshake};
+    use std::collections::HashSet;
+    use std::sync::Arc;
+    use tokio::net::UdpSocket;
+
+    // 1. Prueba de Ratchet Destructivo bajo pérdida y reordenamiento UDP en combate
+    let seed = [0x7Bu8; 32];
+    let mut tx_r = DestructivePacketRatchet::new(seed);
+    let mut rx_r = DestructivePacketRatchet::new(seed);
+
+    let p0 = tx_r.seal_ratcheted(b"MSG_0_INICIO").unwrap();
+    let _p1_lost = tx_r.seal_ratcheted(b"MSG_1_PERDIDO_POR_JAMMING").unwrap();
+    let p2 = tx_r.seal_ratcheted(b"MSG_2_DESORDENADO").unwrap();
+    let p3 = tx_r.seal_ratcheted(b"MSG_3_ADELANTADO").unwrap();
+
+    // Llega P0, se pierde P1, llega P3 antes que P2, y luego llega P2 retrasado
+    assert_eq!(&*rx_r.open_ratcheted(&p0).unwrap(), b"MSG_0_INICIO");
+    assert_eq!(&*rx_r.open_ratcheted(&p3).unwrap(), b"MSG_3_ADELANTADO");
+    assert_eq!(&*rx_r.open_ratcheted(&p2).unwrap(), b"MSG_2_DESORDENADO");
+
+    // Replay de P2 debe fallar porque su clave fue destruida tras el primer uso
+    assert!(rx_r.open_ratcheted(&p2).is_err());
+
+    // 2. Prueba de Handshake PQC sobre canal UDP con descarte activo de paquetes (FEC recovery)
+    let srv_id = Arc::new(HybridNodeIdentity::generate());
+    let cli_id = HybridNodeIdentity::generate();
+    let mut acl = HashSet::new();
+    acl.insert(cli_id.node_id());
+    let acl = Arc::new(acl);
+
+    let transec_key = [0x91u8; 32];
+    let obf_srv = Arc::new(WireObfuscator::new(transec_key));
+    let obf_cli = WireObfuscator::new(transec_key);
+
+    let real_srv_sock = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
+    let real_srv_addr = real_srv_sock.local_addr().unwrap();
+
+    // Proxy táctico que descarta fragmentos específicos de ráfagas grandes (simula interferencia RF)
+    let jammer_proxy = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
+    let proxy_addr = jammer_proxy.local_addr().unwrap();
+
+    let proxy_clone = jammer_proxy.clone();
+    tokio::spawn(async move {
+        let mut buf = [0u8; WIRE_MTU];
+        let mut cli_real_addr = None;
+        let mut c2s_count = 0u32;
+        let mut s2c_count = 0u32;
+
+        while let Ok((n, src)) = proxy_clone.recv_from(&mut buf).await {
+            if src != real_srv_addr {
+                cli_real_addr = Some(src);
+                c2s_count += 1;
+                // Descartar 2 paquetes consecutivos en la ráfaga ClientAuthKEM (vuelo 3)
+                if c2s_count == 3 || c2s_count == 4 {
+                    continue;
+                }
+                let _ = proxy_clone.send_to(&buf[..n], real_srv_addr).await;
+            } else if let Some(c_addr) = cli_real_addr {
+                s2c_count += 1;
+                // Descartar 2 paquetes consecutivos en la ráfaga ServerAuthConfirm (vuelo 4)
+                if s2c_count == 3 || s2c_count == 4 {
+                    continue;
+                }
+                let _ = proxy_clone.send_to(&buf[..n], c_addr).await;
+            }
+        }
+    });
+
+    let cookie_mgr = Arc::new(StatelessCookieManager::new());
+    let replay_cache = Arc::new(HandshakeReplayCache::new());
+    let srv_id_clone = srv_id.clone();
+    let srv_handle = tokio::spawn(async move {
+        WireHandshake::accept_over_udp(
+            &real_srv_sock, &srv_id_clone, &cookie_mgr, &replay_cache, &acl, &obf_srv,
+        ).await
+    });
+
+    let cli_sock = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let mut cli_aead = WireHandshake::connect_over_udp(
+        &cli_sock,
+        proxy_addr,
+        &cli_id,
+        &srv_id.ed25519_pk_bytes,
+        &srv_id.mldsa_pk_bytes,
+        &obf_cli,
+    ).await.expect("Handshake FEC debe sobrevivir a perdida de 2 paquetes consecutivos");
+
+    let (_, _, mut srv_aead) = srv_handle.await.unwrap().expect("Servidor debe completar handshake FEC");
+    let frame = cli_aead.seal_frame(b"ENLACE_TACTICO_BAJO_JAMMING_OK").unwrap();
+    assert_eq!(&*srv_aead.open_frame(&frame).unwrap(), b"ENLACE_TACTICO_BAJO_JAMMING_OK");
+}
