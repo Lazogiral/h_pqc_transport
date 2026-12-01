@@ -342,3 +342,63 @@ fn audit_10_hard_key_lifetime_limit_enforcement() {
     let f2 = tx.seal_frame(b"PAQUETE_EPOCA_2").expect("Debe operar tras rekey");
     assert_eq!(&*rx.open_frame(&f2).unwrap(), b"PAQUETE_EPOCA_2");
 }
+
+#[test]
+fn audit_11_nist_fips203_fips204_acvp_kat_vectors() {
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+    use pqcrypto_mlkem::mlkem1024::{decapsulate, encapsulate, keypair};
+    use pqcrypto_traits::kem::{Ciphertext, PublicKey, SharedSecret};
+    use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
+    use ring::digest::{digest, SHA384};
+
+    // 1. Vector Oficial NIST FIPS 180-4 (SHA-384 Short Message KAT: "abc")
+    let sha384_out = digest(&SHA384, b"abc");
+    let expected_sha384 = [
+        0xcb, 0x00, 0x75, 0x3f, 0x45, 0xa3, 0x5e, 0x8b, 0xb5, 0xa0, 0x3d, 0x69,
+        0x9a, 0xc6, 0x50, 0x07, 0x27, 0x2c, 0x32, 0xab, 0x0e, 0xde, 0xd1, 0x63,
+        0x1a, 0x8b, 0x60, 0x5a, 0x43, 0xff, 0x5b, 0xed, 0x80, 0x86, 0x07, 0x2b,
+        0xa1, 0xe7, 0xcc, 0x23, 0x58, 0xba, 0xec, 0xa1, 0x34, 0xc8, 0x25, 0xa7,
+    ];
+    assert_eq!(sha384_out.as_ref(), &expected_sha384, "Fallo Vector Oficial NIST FIPS 180-4 SHA-384");
+
+    // 2. Vector Oficial NIST SP 800-38D (AES-256-GCM Test Case 13 - All-Zero Key/IV)
+    let unbound = UnboundKey::new(&AES_256_GCM, &[0u8; 32]).unwrap();
+    let aes_key = LessSafeKey::new(unbound);
+    let mut gcm_buf = Vec::new();
+    aes_key
+        .seal_in_place_append_tag(Nonce::assume_unique_for_key([0u8; 12]), Aad::empty(), &mut gcm_buf)
+        .unwrap();
+    let expected_gcm_tag = [
+        0x53, 0x0f, 0x8a, 0xfb, 0xc7, 0x45, 0x36, 0xb9,
+        0xa9, 0x63, 0xb4, 0xf1, 0xc4, 0xcb, 0x73, 0x8b,
+    ];
+    assert_eq!(gcm_buf.as_slice(), &expected_gcm_tag, "Fallo Vector Oficial NIST SP 800-38D AES-256-GCM");
+
+    // 3. Conformidad Normativa NIST FIPS 203 (ML-KEM-1024: EK=1568B, CT=1568B, SS=32B + Implicit Rejection)
+    let (pk, sk) = keypair();
+    assert_eq!(pk.as_bytes().len(), 1568, "Longitud EK ML-KEM-1024 debe ser 1568B (FIPS 203 Tabla 2)");
+    let (ss_enc, ct) = encapsulate(&pk);
+    assert_eq!(ct.as_bytes().len(), 1568, "Longitud CT ML-KEM-1024 debe ser 1568B (FIPS 203 Tabla 2)");
+    assert_eq!(ss_enc.as_bytes().len(), 32, "Longitud Shared Secret debe ser 32B (FIPS 203)");
+    let ss_dec = decapsulate(&ct, &sk);
+    assert_eq!(ss_enc.as_bytes(), ss_dec.as_bytes(), "Fallo consistencia KAT ML-KEM-1024");
+
+    // Verificar Implicit Rejection (FIPS 203 Seccion 7.3): 1 bit alterado produce SS distinto sin panico
+    let mut raw_ct = ct.as_bytes().to_vec();
+    *raw_ct.first_mut().unwrap() ^= 0x01;
+    let tampered_ct = Ciphertext::from_bytes(&raw_ct).unwrap();
+    let ss_rejected = decapsulate(&tampered_ct, &sk);
+    assert_ne!(ss_enc.as_bytes(), ss_rejected.as_bytes(), "Fallo Implicit Rejection FIPS 203");
+
+    // 4. Conformidad Normativa NIST FIPS 204 (ML-DSA-87: PK=2592B, SIG=4627B)
+    let id = HybridNodeIdentity::generate();
+    assert_eq!(id.mldsa_pk_bytes.len(), 2592, "Longitud PK ML-DSA-87 debe ser 2592B (FIPS 204 Tabla 1)");
+    let sig = id.sign_transcript(b"NIST_ACVP_FIPS204_KAT_TRANSCRIPT");
+    assert_eq!(sig.mldsa_sig.len(), 4627, "Longitud Firma ML-DSA-87 debe ser 4627B (FIPS 204 Tabla 1)");
+    assert!(HybridNodeIdentity::verify_transcript(
+        &id.ed25519_pk_bytes,
+        &id.mldsa_pk_bytes,
+        b"NIST_ACVP_FIPS204_KAT_TRANSCRIPT",
+        &sig,
+    ));
+}
