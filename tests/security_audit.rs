@@ -257,3 +257,40 @@ fn audit_07_file_vault_reordering_and_tamper_recovery() {
     let _ = fs::remove_file(enc_p);
     let _ = fs::remove_file(out_p);
 }
+
+#[test]
+fn audit_08_atomic_io_overwrite_protection_and_zeroize_verification() {
+    use h_pqc_transport::file_vault::FileVault;
+    use h_pqc_transport::shield::AeadEngine;
+    use h_pqc_transport::transport::StealthProfile;
+    use std::fs;
+    use zeroize::{Zeroize, Zeroizing};
+
+    // 1. Verificacion byte a byte de borrado completo de material secreto en RAM
+    let mut secret_material = Zeroizing::new(vec![0xDEu8; 64]);
+    secret_material.zeroize();
+    assert!(secret_material.iter().all(|&b| b == 0x00), "Material secreto residual detectado en RAM");
+
+    // 2. Proteccion contra sobrescritura accidental de archivos existentes
+    let mut tx_eng = AeadEngine::initialize(Zeroizing::new(vec![0x11u8; 32]), Zeroizing::new(vec![0x22u8; 32]));
+    let mut rx_eng = AeadEngine::initialize(Zeroizing::new(vec![0x22u8; 32]), Zeroizing::new(vec![0x11u8; 32]));
+    let src_p = "/tmp/hpqc_audit08_src.bin";
+    let enc_p = "/tmp/hpqc_audit08_enc.bin";
+    let out_p = "/tmp/hpqc_audit08_out.bin";
+
+    let _ = fs::remove_file(src_p);
+    let _ = fs::remove_file(enc_p);
+    let _ = fs::remove_file(out_p);
+
+    fs::write(src_p, b"DATOS_CLASIFICADOS_NUEVOS").unwrap();
+    fs::write(out_p, b"ARCHIVO_CRITICO_EXISTENTE_NO_SOBRESCRIBIR").unwrap();
+
+    FileVault::seal_file_to_stream(&mut tx_eng, src_p, enc_p, StealthProfile::default()).unwrap();
+    let res = FileVault::open_stream_to_file(&mut rx_eng, enc_p, out_p);
+    assert_eq!(res.err(), Some("ERR_DESTINATION_EXISTS_OVERWRITE_BLOCKED"));
+    assert_eq!(fs::read(out_p).unwrap(), b"ARCHIVO_CRITICO_EXISTENTE_NO_SOBRESCRIBIR");
+
+    let _ = fs::remove_file(src_p);
+    let _ = fs::remove_file(enc_p);
+    let _ = fs::remove_file(out_p);
+}

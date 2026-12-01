@@ -137,12 +137,34 @@ impl FileVault {
             return Err("ERR_INTEGRITY_SHA384_MISMATCH");
         }
 
-        let temp_output = File::create(&restored_path).map_err(|_| "ERR_IO_CREATE_RESTORED")?;
-        let mut writer = BufWriter::new(temp_output);
-        for (_, chunk) in ordered_chunks.iter() {
-            writer.write_all(chunk).map_err(|_| "ERR_IO_WRITE_RESTORED")?;
+        if restored_path.as_ref().exists() {
+            return Err("ERR_DESTINATION_EXISTS_OVERWRITE_BLOCKED");
         }
-        writer.flush().map_err(|_| "ERR_IO_FLUSH_RESTORED")?;
+        let mut tmp_os = restored_path.as_ref().as_os_str().to_os_string();
+        tmp_os.push(".hpqc_tmp");
+        let tmp_path = std::path::PathBuf::from(tmp_os);
+        let write_res: Result<(), &'static str> = (|| {
+            let temp_output = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&tmp_path)
+                .map_err(|_| "ERR_IO_CREATE_ATOMIC_TMP")?;
+            let mut writer = BufWriter::new(temp_output);
+            for (_, chunk) in ordered_chunks.iter() {
+                writer.write_all(chunk).map_err(|_| "ERR_IO_WRITE_RESTORED")?;
+            }
+            writer.flush().map_err(|_| "ERR_IO_FLUSH_RESTORED")?;
+            writer.get_ref().sync_all().map_err(|_| "ERR_IO_FSYNC_FAILED")?;
+            Ok(())
+        })();
+        if let Err(e) = write_res {
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(e);
+        }
+        std::fs::rename(&tmp_path, &restored_path).map_err(|_| {
+            let _ = std::fs::remove_file(&tmp_path);
+            "ERR_IO_ATOMIC_RENAME_FAILED"
+        })?;
         wire_buffer.zeroize();
         Ok(total_bytes_restored)
     }
