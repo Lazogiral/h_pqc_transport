@@ -22,3 +22,6 @@
 
 ## 5. OS Physical Memory Hardening & NIST SP 800-38D Hard Epoch Limits
 - Process core dumps are disabled (`RLIMIT_CORE = 0`), sensitive key pages are pinned in physical RAM (`mlock` + `MADV_DONTDUMP`) with volatile zeroization (`src/memory_guard.rs`), and `AeadEngine` enforces a hard monotonic packet ceiling (`DEFAULT_HARD_PACKET_LIMIT = 1,048,576`) requiring post-quantum epoch rekeying.
+
+## 6. Formal Verification Alignment
+- The protocol state machine, hybrid `X25519 || ML-KEM-1024` key exchange, and `Ed25519 + ML-DSA-87` mutual authentication are mechanically verified across **ProVerif 2.05 (INRIA)** (unbounded sessions & injective agreement), **Verifpal 1.6.8**, **Lean 4**, and **AWS Kani**.
