@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod ram_sentinel;
 pub mod ephemeral_file;
 pub mod tactical_bridge;
 pub mod duress_vault;

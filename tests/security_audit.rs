@@ -875,3 +875,18 @@ fn audit_27_burn_after_reading_and_3pass_forensic_shredding() {
     assert_eq!(BurnAfterReadingVault::open_and_burn(expired_path, &key).err(), Some("ERR_EPHEMERAL_FILE_EXPIRED_AND_SHREDDED"));
     assert!(!Path::new(expired_path).exists());
 }
+
+#[test]
+fn audit_28_anti_debug_and_memory_canary_auto_wipe() {
+    use h_pqc_transport::ram_sentinel::{harden_anti_debug_process, CanaryProtectedSecret};
+
+    harden_anti_debug_process().expect("PR_SET_DUMPABLE=0 y TracerPid=0 deben aprobar");
+
+    let mut vault = CanaryProtectedSecret::new(b"CLAVE_SECRETA_INFILTRACION_V7");
+    assert_eq!(vault.access_secret().unwrap(), b"CLAVE_SECRETA_INFILTRACION_V7");
+
+    // Simular corrupcion de memoria adyacente sobre el canario -> autodestruccion volátil inmediata
+    vault.inject_adjacent_memory_corruption_for_test();
+    assert_eq!(vault.access_secret().err(), Some("ERR_MEMORY_CANARY_BREACH_WIPED"));
+    assert!(vault.is_all_zeroed(), "Toda la region secreta debe quedar en 0x00 tras violacion de canario");
+}
