@@ -312,3 +312,33 @@ fn audit_09_os_memory_lock_and_core_dump_shield() {
         "La pagina secreta debe quedar en 0x00 tras wipe_and_unlock"
     );
 }
+
+#[test]
+fn audit_10_hard_key_lifetime_limit_enforcement() {
+    use h_pqc_transport::shield::AeadEngine;
+    use zeroize::Zeroizing;
+
+    let mut tx = AeadEngine::initialize(Zeroizing::new(vec![0x33u8; 32]), Zeroizing::new(vec![0x44u8; 32]));
+    let mut rx = AeadEngine::initialize(Zeroizing::new(vec![0x44u8; 32]), Zeroizing::new(vec![0x33u8; 32]));
+
+    // Fijar limite duro de 3 paquetes en esta epoca NIST
+    tx.set_hard_packet_limit(3);
+
+    for i in 0..3 {
+        let f = tx.seal_frame(b"PAQUETE_EPOCA_1").expect("Debe permitir hasta el limite");
+        assert_eq!(&*rx.open_frame(&f).unwrap(), b"PAQUETE_EPOCA_1");
+        assert_eq!(tx.current_tx_sequence(), i + 1);
+    }
+
+    // El 4to paquete debe ser bloqueado por expiracion dura de epoca
+    assert_eq!(
+        tx.seal_frame(b"EXCEDE_LIMITE").err(),
+        Some("ERR_KEY_EPOCH_EXPIRED_REKEY_REQUIRED")
+    );
+
+    // Tras rotar llaves post-cuanticas (Rekey), el canal vuelve a operar con epoca limpia
+    tx.rotate_keys(Zeroizing::new(vec![0x55u8; 32]), Zeroizing::new(vec![0x66u8; 32]));
+    rx.rotate_keys(Zeroizing::new(vec![0x66u8; 32]), Zeroizing::new(vec![0x55u8; 32]));
+    let f2 = tx.seal_frame(b"PAQUETE_EPOCA_2").expect("Debe operar tras rekey");
+    assert_eq!(&*rx.open_frame(&f2).unwrap(), b"PAQUETE_EPOCA_2");
+}

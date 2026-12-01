@@ -10,6 +10,7 @@ impl ring::hkdf::KeyType for KeyLen32 {
 }
 
 const REPLAY_WINDOW_SIZE: u64 = 128;
+pub const DEFAULT_HARD_PACKET_LIMIT: u64 = 1_048_576;
 
 pub struct AeadEngine {
     tx_root_key: Zeroizing<Vec<u8>>,
@@ -18,6 +19,7 @@ pub struct AeadEngine {
     rx_max_seq: u64,
     rx_bitmap: u128,
     rx_initialized: bool,
+    hard_packet_limit: u64,
 }
 
 impl AeadEngine {
@@ -29,6 +31,7 @@ impl AeadEngine {
             rx_max_seq: 0,
             rx_bitmap: 0,
             rx_initialized: false,
+            hard_packet_limit: DEFAULT_HARD_PACKET_LIMIT,
         }
 }
 
@@ -88,7 +91,14 @@ let info = [b"AEAD-SUBKEY-DERIVATION-V4".as_slice()];
         }
     }
 
+    pub fn set_hard_packet_limit(&mut self, limit: u64) {
+        self.hard_packet_limit = limit;
+    }
+
     pub fn seal_frame(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, &'static str> {
+        if self.tx_sequence >= self.hard_packet_limit {
+            return Err("ERR_KEY_EPOCH_EXPIRED_REKEY_REQUIRED");
+        }
         let seq = self.tx_sequence;
         self.tx_sequence = self.tx_sequence.checked_add(1).ok_or("ERR_SEQUENCE_OVERFLOW")?;
 
