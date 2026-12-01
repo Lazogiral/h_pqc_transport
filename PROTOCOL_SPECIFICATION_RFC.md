@@ -25,3 +25,6 @@
 
 ## 6. Formal Verification Alignment
 - The protocol state machine, hybrid `X25519 || ML-KEM-1024` key exchange, and `Ed25519 + ML-DSA-87` mutual authentication are mechanically verified across **ProVerif 2.05 (INRIA)** (unbounded sessions & injective agreement), **Verifpal 1.6.8**, **Lean 4**, and **AWS Kani**.
+
+## 7. Architectural Hardening & Attestation Modules
+- Includes bounded UDP fragment reassembly (`fragment_guard`), mandatory FIPS 140-3 POST/PCT startup checks (`fips_post`), heap-pinned `mlock` secret containers (`PinnedSecretBox`), `ML-DSA-87` signed CRL revocation (`revocation`), isochronous CBR cell pacing (`isochronous`), 6-word mutual SAS verification (`sas_verify`), and `SHA-384` binary-to-formal-spec attestation (`attestation`).
