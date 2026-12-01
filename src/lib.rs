@@ -1,4 +1,6 @@
 #![allow(dead_code)]
+pub mod tactical_command;
+pub mod dead_man_switch;
 pub mod packet_ratchet;
 pub mod ram_sentinel;
 pub mod ephemeral_file;

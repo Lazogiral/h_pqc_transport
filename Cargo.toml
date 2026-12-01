@@ -1,6 +1,6 @@
 [package]
 name = "h_pqc_transport"
-version = "6.1.0"
+version = "7.0.0"
 edition = "2021"
 default-run = "h_pqc_transport"
 

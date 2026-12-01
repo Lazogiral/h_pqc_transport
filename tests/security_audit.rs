@@ -914,3 +914,32 @@ fn audit_29_per_packet_destructive_ratchet_forward_secrecy() {
     assert_eq!(&*rx.open_ratcheted(&p0).unwrap(), b"PAQUETE_0_COORDENADAS");
     assert_eq!(&*rx.open_ratcheted(&p1).unwrap(), b"PAQUETE_1_EXTRACCION");
 }
+
+#[test]
+fn audit_30_and_31_tactical_command_non_repudiation_and_dead_man_switch() {
+    use h_pqc_transport::dead_man_switch::DeadManWatchdog;
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+    use h_pqc_transport::tactical_command::TacticalCommandEnvelope;
+    use std::time::Duration;
+
+    // 1. Ordenes de mando multi-salto firmadas con no-repudio (Subsanacion 8/9)
+    let commander = HybridNodeIdentity::generate();
+    let mut seq = 0u64;
+    let mut order = TacticalCommandEnvelope::issue(&commander, 707, 1, 60, b"EXTRACCION_PUNTO_BRAVO_0400Z");
+    assert_eq!(order.verify_and_execute(&commander.ed25519_pk_bytes, &commander.mldsa_pk_bytes, 707, &mut seq).unwrap(), b"EXTRACCION_PUNTO_BRAVO_0400Z");
+    // Repeticion bloqueada
+    assert_eq!(order.verify_and_execute(&commander.ed25519_pk_bytes, &commander.mldsa_pk_bytes, 707, &mut seq).err(), Some("ERR_COMMAND_REPLAY_DETECTED"));
+    // Modificacion de 1 bit en coordenadas bloqueada
+    order.command_seq = 2;
+    order.order_payload[0] ^= 0x01;
+    assert_eq!(order.verify_and_execute(&commander.ed25519_pk_bytes, &commander.mldsa_pk_bytes, 707, &mut seq).err(), Some("ERR_TACTICAL_ORDER_FORGED_OR_MODIFIED"));
+
+    // 2. Watchdog de Hombre Muerto / Dead-Man Switch (Subsanacion 9/9)
+    let pin = [0x88u8; 32];
+    let mut dms = DeadManWatchdog::arm(b"CLAVE_OPERACION_RESCATE_V7", pin, Duration::from_millis(40));
+    assert_eq!(dms.read_active_secret().unwrap(), b"CLAVE_OPERACION_RESCATE_V7");
+    std::thread::sleep(Duration::from_millis(60));
+    // Al vencer timeout sin pulso del operador -> borrado volatil total de RAM
+    assert_eq!(dms.read_active_secret().err(), Some("ERR_DEAD_MAN_SWITCH_TRIGGERED_WIPED"));
+    assert!(dms.is_wiped());
+}
