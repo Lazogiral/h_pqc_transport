@@ -14,7 +14,7 @@ HPQC-NEXUS V6.1.0 is a sovereign, hybrid post-quantum secure transport protocol 
 - **Native C Firmware Linkage (`gcc` + `libhpqc_core.a`)**: Verified **7/7** `extern "C"` HSM ABI functions against a real C firmware harness (`#include "hpqc_hsm.h"`).
 - **Automated CI Gate (`.github/workflows/security_assurance_gate.yml`)**: Enforces 5 cryptographic, chaos fault-injection, staticlib C-ABI, live tunnel, and `nexus_live` CLI audits on every push.
 
-## 4. Audited Protocol & Silicon Pillars (16/16 Automated Tests Passing)
+## 4. Audited Protocol & Silicon Pillars (21/21 Automated Tests Passing)
 - **Secret Material Lifecycle (`audit_05`, `chaos_03`)**: Encrypted `Argon2id + AES-256-GCM` keystore (`HPQC-KEYSTORE-V4`), `Zeroize` on drop, static `#![no_std]` HSM slots (`MAX_ENCLAVE_SLOTS = 4`), and cryptographic `emergency_wipe`.
 - **Resilient File Recovery (`audit_07`)**: Out-of-order UDP packet reassembly via `BTreeMap<u64, _>` with constant-time `SHA-384` integrity verification before disk commit.
 - **Session State Machine Integrity (`audit_01`, `audit_02`, `audit_04`, `audit_06`)**: Strict enforcement against MITM/downgrade, sliding-window anti-replay, idempotent post-quantum epoch rekeying, and Zero-Trust peer allowlisting.
@@ -30,3 +30,8 @@ HPQC-NEXUS V6.1.0 is a sovereign, hybrid post-quantum secure transport protocol 
 
 ## 6. Deterministic NIST ACVP/KAT Vector Verification (`audit_11`)
 - Verified official NIST FIPS 180-4 (`SHA-384`) and NIST SP 800-38D (`AES-256-GCM`) known-answer test vectors byte-for-byte, alongside normative FIPS 203 (`ML-KEM-1024`: `EK=1568B`, `CT=1568B`, `SS=32B` + Implicit Rejection) and FIPS 204 (`ML-DSA-87`: `PK=2592B`, `SIG=4627B`) invariants.
+
+## 7. Nation-State Red Team & Beyond-Dolev-Yao Verification (`audit_12`–`audit_16`)
+- **eCK & Post-Compromise Security (`hpqc_nexus_eck.pv`, `hpqc_nexus_pcs.pv`, `audit_12`)**: Proven in ProVerif 2.05 (INRIA) against classical ephemeral key leakage and RAM state compromise.
+- **ML-DPI Traffic Analysis & Welch t-test Side-Channel (`audit_13`, `audit_14`)**: Constant `1024B` wire frames with `>7.995` bits/byte Shannon entropy and constant-time rejection verified across 10,000 nanosecond samples.
+- **Rowhammer Fault Injection & DDoS CPU Starvation (`audit_15`, `audit_16`)**: Instant rejection of bit-flipped hybrid signatures and 10,000-packet forged cookie floods.

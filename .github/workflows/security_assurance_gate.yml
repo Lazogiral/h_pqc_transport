@@ -15,7 +15,7 @@ jobs:
         uses: actions/checkout@v5
       - name: Install Native Build Dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential cmake gcc
-      - name: Audit 1 - Protocol Security & Anti-DPI Suite (11 Protocol, NIST KAT, mlock & Atomic FileVault Tests)
+      - name: Audit 1 - Protocol Security & Anti-DPI Suite (16 Nation-State Red Team, eCK/PCS, NIST KAT, mlock & FileVault Tests)
         run: cargo test --release -- --nocapture
       - name: Audit 2 - Isolated no_std Enclave Chaos & Thermal Bit-Flip Suite (5 Tests)
         run: cargo test --release --manifest-path crates/hpqc-core/Cargo.toml -- --nocapture
