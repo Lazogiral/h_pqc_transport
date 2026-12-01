@@ -57,6 +57,7 @@ fn print_public_card(label: &str, id: &HybridNodeIdentity) {
 #[tokio::main]
 async fn main() {
     let _ = h_pqc_transport::memory_guard::disable_process_core_dumps();
+    h_pqc_transport::fips_post::run_power_on_self_tests().expect("FIPS 140-3 POST obligatorio fallido");
     let args: Vec<String> = env::args().collect();
     let mode = args.get(1).map(String::as_str).unwrap_or("");
     if mode.is_empty() {

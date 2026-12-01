@@ -636,3 +636,17 @@ fn audit_17_fragment_flood_memory_exhaustion_defense() {
     );
     assert_eq!(guard.active_count(), MAX_GLOBAL_PENDING);
 }
+
+#[test]
+fn audit_18_fips140_3_power_on_self_tests_and_pct() {
+    use h_pqc_transport::fips_post::{
+        ensure_fips_operational, run_pairwise_consistency_test, run_power_on_self_tests,
+    };
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+
+    run_power_on_self_tests().expect("FIPS 140-3 POST debe aprobar KAT SHA-384, AES-GCM, ML-KEM y PCT");
+    ensure_fips_operational().expect("Modulo debe quedar en estado operacional");
+
+    let id = HybridNodeIdentity::generate();
+    run_pairwise_consistency_test(&id).expect("PCT de par hibrido debe aprobar");
+}

@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+mod fips_post;
 mod memory_guard;
 mod file_vault;
 mod handshake;
@@ -65,6 +66,7 @@ async fn recv_tunnel_message(
 #[tokio::main]
 async fn main() {
     let _ = memory_guard::disable_process_core_dumps();
+    fips_post::run_power_on_self_tests().expect("FIPS 140-3 POST obligatorio fallido");
     println!("=== HPQC-NEXUS V6.1.0: MILITARY-GRADE POST-QUANTUM STEALTH PROTOCOL ===\n");
 
     // 1. KEYSTORE CIFRADO EN DISCO (ARGON2ID + AES-256-GCM + PERMISOS 0600)
