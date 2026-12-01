@@ -717,3 +717,28 @@ fn audit_20_sovereign_pqc_crl_revocation_and_anti_rollback() {
         Some("ERR_CRL_ROLLBACK_DETECTED")
     );
 }
+
+#[test]
+fn audit_21_isochronous_cbr_anti_burst_traffic_shaping() {
+    use h_pqc_transport::isochronous::IsochronousCellScheduler;
+    use h_pqc_transport::shield::AeadEngine;
+    use h_pqc_transport::transport::{CovertTransport, WIRE_MTU};
+    use zeroize::Zeroizing;
+
+    let mut tx = AeadEngine::initialize(Zeroizing::new(vec![0x12u8; 32]), Zeroizing::new(vec![0x34u8; 32]));
+    let mut pacer = IsochronousCellScheduler::new();
+
+    // Ticks 0..2 en silencio -> emite Chaff de 1024B
+    for _ in 0..3 {
+        let cell = pacer.next_isochronous_tick(&mut tx).unwrap();
+        assert_eq!(cell.len(), WIRE_MTU);
+    }
+    assert_eq!(pacer.chaff_cells_sent, 3);
+
+    // Encolar rafaga de datos reales -> intercalada sin alterar el ritmo constante de 1 celda/tick
+    let real_cells = CovertTransport::encapsulate_stream(&mut tx, b"MENSAJE_ISOCRONO_CBR").unwrap();
+    pacer.enqueue_real_cells(real_cells);
+    let cell_real = pacer.next_isochronous_tick(&mut tx).unwrap();
+    assert_eq!(cell_real.len(), WIRE_MTU);
+    assert_eq!(pacer.real_cells_sent, 1);
+}

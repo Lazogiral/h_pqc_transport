@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod isochronous;
 pub mod revocation;
 pub mod fips_post;
 pub mod fragment_guard;
