@@ -851,3 +851,27 @@ fn audit_26_port_hopping_ew_evasion_and_red_black_bridge_guard() {
     let black_pkt = guard.relay_red_to_black(&red_pkt2, &bridge_id).unwrap();
     assert_eq!(&*black_rx.open_frame(&black_pkt).unwrap(), b"INTELIGENCIA_SATELITAL_ROJA");
 }
+
+#[test]
+fn audit_27_burn_after_reading_and_3pass_forensic_shredding() {
+    use h_pqc_transport::ephemeral_file::BurnAfterReadingVault;
+    use std::path::Path;
+
+    let key = [0x9Au8; 32];
+    let fpath = "/tmp/hpqc_v7_burn_after_read.bin";
+    let expired_path = "/tmp/hpqc_v7_expired.bin";
+
+    // 1. Lectura unica valida -> devuelve secreto y destruye fisicamente el archivo en disco
+    BurnAfterReadingVault::seal_ephemeral(fpath, &key, 60, b"PLAN_RESCATE_NOCTURNO_ALFA").unwrap();
+    assert!(Path::new(fpath).exists());
+    let recovered = BurnAfterReadingVault::open_and_burn(fpath, &key).unwrap();
+    assert_eq!(&*recovered, b"PLAN_RESCATE_NOCTURNO_ALFA");
+    assert!(!Path::new(fpath).exists(), "El archivo debe quedar destruido fisicamente tras leerse");
+    assert_eq!(BurnAfterReadingVault::open_and_burn(fpath, &key).err(), Some("ERR_FILE_ALREADY_BURNED_OR_MISSING"));
+
+    // 2. Archivo con TTL = 0 (expirado) -> se destruye y rechaza lectura
+    BurnAfterReadingVault::seal_ephemeral(expired_path, &key, 0, b"DATOS_VENCIDOS").unwrap();
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    assert_eq!(BurnAfterReadingVault::open_and_burn(expired_path, &key).err(), Some("ERR_EPHEMERAL_FILE_EXPIRED_AND_SHREDDED"));
+    assert!(!Path::new(expired_path).exists());
+}
