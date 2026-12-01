@@ -1,5 +1,5 @@
 # HPQC-NEXUS V6.1.0 (`h_pqc_transport` + `hpqc-core` + `nexus_live`)
-[![HPQC-NEXUS V6.1 Institutional Security Assurance Gate](https://github.com/badge.svg)](https://github.com)
+[![HPQC-NEXUS V6.1.0 Institutional Security Assurance Gate](https://github.com/badge.svg)](https://github.com)
 
 **Arquitectura Soberana de Transporte Post-Cuántico Híbrido, Anti-DPI y Enclave Aislado `#![no_std]` de Grado Silicio**, alineada con **NSA CNSA 2.0**, **NIST FIPS 203 (ML-KEM-1024)**, **NIST FIPS 204 (ML-DSA-87)** y los criterios **FIPS 140-3 Nivel 3/4** y **Common Criteria (EAL5+/EAL6+)**.
 

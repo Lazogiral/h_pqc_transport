@@ -1,4 +1,4 @@
-name: HPQC-NEXUS V6.1 Institutional Security Assurance Gate
+name: HPQC-NEXUS V6.1.0 Institutional Security Assurance Gate
 
 on:
   push:

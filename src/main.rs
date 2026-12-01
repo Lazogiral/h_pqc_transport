@@ -65,7 +65,7 @@ async fn recv_tunnel_message(
 #[tokio::main]
 async fn main() {
     let _ = memory_guard::disable_process_core_dumps();
-    println!("=== HPQC-NEXUS V6.1: MILITARY-GRADE POST-QUANTUM STEALTH PROTOCOL ===\n");
+    println!("=== HPQC-NEXUS V6.1.0: MILITARY-GRADE POST-QUANTUM STEALTH PROTOCOL ===\n");
 
     // 1. KEYSTORE CIFRADO EN DISCO (ARGON2ID + AES-256-GCM + PERMISOS 0600)
     let srv_ks_path = "node_server.hpqc_id";
@@ -220,5 +220,5 @@ async fn main() {
         "[5/6] Bóveda Streaming en Epoch 1 verificada: {} bytes en {} datagramas con Chaff Jitter.",
         restored_len, total_wire
     );
-    println!("[6/6] HPQC-NEXUS V6.1: Todas las capas verificadas y memoria purgada.");
+    println!("[6/6] HPQC-NEXUS V6.1.0: Todas las capas verificadas y memoria purgada.");
 }
