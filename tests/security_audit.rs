@@ -790,3 +790,30 @@ fn audit_24_domain_separated_hybrid_signatures() {
     assert!(!DomainBoundSigner::verify_in_domain(&id.ed25519_pk_bytes, &id.mldsa_pk_bytes, SignatureDomain::SovereignCrl, raw_payload, &sig_cmd));
     assert!(!DomainBoundSigner::verify_in_domain(&id.ed25519_pk_bytes, &id.mldsa_pk_bytes, SignatureDomain::CrossDomainBridge, raw_payload, &sig_cmd));
 }
+
+#[test]
+fn audit_25_duress_panic_password_silent_shred_and_decoy() {
+    use h_pqc_transport::duress_vault::{DualSlotDuressVault, DuressUnlockOutcome};
+    use std::fs;
+
+    let vpath = "/tmp/hpqc_v7_duress_vault.bin";
+    let _ = fs::remove_file(vpath);
+
+    DualSlotDuressVault::create_vault(vpath, b"CLAVE_OPERATIVA_REAL", b"LLAVE_MAESTRA_COMANDO_SUR", b"CLAVE_COACCION_911", b"IDENTIDAD_SENUELO_METEO").unwrap();
+
+    // 1. Acceso normal con clave operativa
+    match DualSlotDuressVault::unlock_vault(vpath, b"CLAVE_OPERATIVA_REAL").unwrap() {
+        DuressUnlockOutcome::OperationalSecret(s) => assert_eq!(&*s, b"LLAVE_MAESTRA_COMANDO_SUR"),
+        _ => panic!("Debio abrir ranura real"),
+    }
+
+    // 2. Ingreso de clave de coaccion bajo captura -> devuelve senuelo y destruye ranura real
+    match DualSlotDuressVault::unlock_vault(vpath, b"CLAVE_COACCION_911").unwrap() {
+        DuressUnlockOutcome::DuressDecoyTriggered(d) => assert_eq!(&*d, b"IDENTIDAD_SENUELO_METEO"),
+        _ => panic!("Debio activar modo coaccion"),
+    }
+
+    // 3. Incluso si el captor obtiene despues la clave real, la ranura real fue destruida en disco
+    assert!(DualSlotDuressVault::unlock_vault(vpath, b"CLAVE_OPERATIVA_REAL").is_err());
+    let _ = fs::remove_file(vpath);
+}
