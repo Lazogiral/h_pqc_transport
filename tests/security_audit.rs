@@ -669,3 +669,51 @@ fn audit_19_pinned_secret_box_zero_stack_copy_lifecycle() {
 
     drop(moved_pinned);
 }
+
+#[test]
+fn audit_20_sovereign_pqc_crl_revocation_and_anti_rollback() {
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+    use h_pqc_transport::revocation::{
+        compute_node_fingerprint, SignedCrl, SovereignRevocationRegistry,
+    };
+
+    let ca_authority = HybridNodeIdentity::generate();
+    let rogue_ca = HybridNodeIdentity::generate();
+    let compromised_node = HybridNodeIdentity::generate();
+    let healthy_node = HybridNodeIdentity::generate();
+
+    let mut registry = SovereignRevocationRegistry::new(
+        ca_authority.ed25519_pk_bytes.clone(),
+        ca_authority.mldsa_pk_bytes.clone(),
+    );
+
+    let comp_fp = compute_node_fingerprint(
+        &compromised_node.ed25519_pk_bytes,
+        &compromised_node.mldsa_pk_bytes,
+    );
+
+    // 1. CRL falsificada por autoridad no autorizada es rechazada
+    let forged_crl = SignedCrl::issue(&rogue_ca, 1, vec![comp_fp]);
+    assert_eq!(
+        registry.apply_signed_crl(&forged_crl).err(),
+        Some("ERR_CRL_INVALID_AUTHORITY_SIGNATURE")
+    );
+
+    // 2. CRL legitima firmada con ML-DSA-87 revoca inmediatamente al nodo capturado
+    let valid_crl_v1 = SignedCrl::issue(&ca_authority, 1, vec![comp_fp]);
+    registry.apply_signed_crl(&valid_crl_v1).unwrap();
+    assert!(registry.is_peer_revoked(
+        &compromised_node.ed25519_pk_bytes,
+        &compromised_node.mldsa_pk_bytes
+    ));
+    assert!(!registry.is_peer_revoked(
+        &healthy_node.ed25519_pk_bytes,
+        &healthy_node.mldsa_pk_bytes
+    ));
+
+    // 3. Intento de ataque Rollback con CRL vieja o repetida (seq <= 1) es bloqueado
+    assert_eq!(
+        registry.apply_signed_crl(&valid_crl_v1).err(),
+        Some("ERR_CRL_ROLLBACK_DETECTED")
+    );
+}
