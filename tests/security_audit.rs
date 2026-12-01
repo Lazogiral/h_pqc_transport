@@ -890,3 +890,27 @@ fn audit_28_anti_debug_and_memory_canary_auto_wipe() {
     assert_eq!(vault.access_secret().err(), Some("ERR_MEMORY_CANARY_BREACH_WIPED"));
     assert!(vault.is_all_zeroed(), "Toda la region secreta debe quedar en 0x00 tras violacion de canario");
 }
+
+#[test]
+fn audit_29_per_packet_destructive_ratchet_forward_secrecy() {
+    use h_pqc_transport::packet_ratchet::DestructivePacketRatchet;
+
+    let seed = [0x4Cu8; 32];
+    let mut tx = DestructivePacketRatchet::new(seed);
+    let mut rx = DestructivePacketRatchet::new(seed);
+
+    let p0 = tx.seal_ratcheted(b"PAQUETE_0_COORDENADAS").unwrap();
+    let p1 = tx.seal_ratcheted(b"PAQUETE_1_EXTRACCION").unwrap();
+
+    // El estado de cadena avanzo y destruyo la clave del paquete 0
+    let leaked_state_after_p1 = tx.export_current_chain_state_for_audit();
+    assert_ne!(leaked_state_after_p1, seed);
+
+    // Un atacante que captura la RAM tras P1 NO puede descifrar P0
+    let mut attacker_from_later_state = DestructivePacketRatchet::new(leaked_state_after_p1);
+    assert!(attacker_from_later_state.open_ratcheted(&p0).is_err());
+
+    // El receptor legitimo descifra P0 y P1 en secuencia
+    assert_eq!(&*rx.open_ratcheted(&p0).unwrap(), b"PAQUETE_0_COORDENADAS");
+    assert_eq!(&*rx.open_ratcheted(&p1).unwrap(), b"PAQUETE_1_EXTRACCION");
+}

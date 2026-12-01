@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod packet_ratchet;
 pub mod ram_sentinel;
 pub mod ephemeral_file;
 pub mod tactical_bridge;
