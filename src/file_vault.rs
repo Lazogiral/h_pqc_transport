@@ -150,7 +150,7 @@ impl FileVault {
                 .open(&tmp_path)
                 .map_err(|_| "ERR_IO_CREATE_ATOMIC_TMP")?;
             let mut writer = BufWriter::new(temp_output);
-            for (_, chunk) in ordered_chunks.iter() {
+            for chunk in ordered_chunks.values() {
                 writer.write_all(chunk).map_err(|_| "ERR_IO_WRITE_RESTORED")?;
             }
             writer.flush().map_err(|_| "ERR_IO_FLUSH_RESTORED")?;

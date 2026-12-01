@@ -81,7 +81,7 @@ impl BoundedFragmentReassembler {
         entry.chunks.insert(frag_idx, Zeroizing::new(payload.to_vec()));
 
         if entry.chunks.len() == (total_frags as usize) {
-            let completed = self.assemblies.remove(&msg_id).unwrap();
+            let completed = self.assemblies.remove(&msg_id).ok_or("ERR_ASSEMBLY_VANISHED")?;
             let mut full_msg = Zeroizing::new(Vec::new());
             for idx in 0..total_frags {
                 let part = completed.chunks.get(&idx).ok_or("ERR_FRAGMENT_GAP")?;

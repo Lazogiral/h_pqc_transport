@@ -43,7 +43,7 @@ impl DualSlotDuressVault {
         let unbound = UnboundKey::new(&AES_256_GCM, key).map_err(|_| "ERR_AES_KEY")?;
         let cipher = LessSafeKey::new(unbound);
         let pt = cipher.open_in_place(Nonce::assume_unique_for_key(*nonce_bytes), Aad::empty(), &mut buf).map_err(|_| "ERR_INVALID_PASSWORD")?;
-        let len = u32::from_be_bytes(pt[..4].try_into().unwrap()) as usize;
+        let len = u32::from_be_bytes(pt[..4].try_into().map_err(|_| "ERR_SLOT_HDR")?) as usize;
         if len > pt.len() - 4 { return Err("ERR_CORRUPT_SLOT_LEN"); }
         Ok(Zeroizing::new(pt[4..4 + len].to_vec()))
     }

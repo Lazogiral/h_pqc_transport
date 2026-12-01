@@ -29,7 +29,7 @@ fn to_hex(bytes: &[u8]) -> String {
 
 fn from_hex(hex: &str) -> Result<Vec<u8>, &'static str> {
     let clean = hex.trim();
-    if clean.len() % 2 != 0 {
+    if !clean.len().is_multiple_of(2) {
         return Err("ERR_HEX_LEN");
     }
     (0..clean.len())
@@ -57,6 +57,7 @@ fn print_public_card(label: &str, id: &HybridNodeIdentity) {
 #[tokio::main]
 async fn main() {
     let _ = h_pqc_transport::memory_guard::disable_process_core_dumps();
+    h_pqc_transport::ram_sentinel::harden_anti_debug_process().expect("Anti-debug PR_SET_DUMPABLE=0 fallido");
     h_pqc_transport::fips_post::run_power_on_self_tests().expect("FIPS 140-3 POST obligatorio fallido");
     let args: Vec<String> = env::args().collect();
     let mode = args.get(1).map(String::as_str).unwrap_or("");

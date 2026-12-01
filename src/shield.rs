@@ -127,7 +127,7 @@ let info = [b"AEAD-SUBKEY-DERIVATION-V4".as_slice()];
         }
 
         let (seq_bytes, ciphertext) = frame.split_at(8);
-        let seq = u64::from_be_bytes(seq_bytes.try_into().unwrap());
+        let seq = u64::from_be_bytes(seq_bytes.try_into().map_err(|_| "ERR_SEQ_BYTES")?);
 
         if !self.check_replay_window(seq) {
             return Err("ERR_REPLAY_OR_WINDOW_EXCEEDED");

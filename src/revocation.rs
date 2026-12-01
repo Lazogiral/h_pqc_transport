@@ -44,7 +44,7 @@ pub struct SovereignRevocationRegistry {
 
 impl SovereignRevocationRegistry {
     pub fn new(authority_ed25519_pk: Vec<u8>, authority_mldsa_pk: Vec<u8>) -> Self {
-        Self { authority_ed25519_pk, authority_mldsa_pk: authority_mldsa_pk, current_crl_seq: 0, revoked_set: HashSet::new() }
+        Self { authority_ed25519_pk, authority_mldsa_pk, current_crl_seq: 0, revoked_set: HashSet::new() }
     }
     pub fn apply_signed_crl(&mut self, crl: &SignedCrl) -> Result<(), &'static str> {
         if crl.crl_seq <= self.current_crl_seq { return Err("ERR_CRL_ROLLBACK_DETECTED"); }

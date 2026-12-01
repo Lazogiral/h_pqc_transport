@@ -58,7 +58,7 @@ impl BurnAfterReadingVault {
         let mut buf = Zeroizing::new(data[12..].to_vec());
         let unbound = UnboundKey::new(&AES_256_GCM, key).map_err(|_| "ERR_KEY")?;
         let pt = LessSafeKey::new(unbound).open_in_place(Nonce::assume_unique_for_key(nonce), Aad::empty(), &mut buf).map_err(|_| "ERR_AUTH_TAG")?;
-        let exp = u64::from_be_bytes(pt[..8].try_into().unwrap());
+        let exp = u64::from_be_bytes(pt[..8].try_into().map_err(|_| "ERR_CAPSULE_HDR")?);
         if Self::now_secs() > exp {
             return Err("ERR_EPHEMERAL_FILE_EXPIRED_AND_SHREDDED");
         }

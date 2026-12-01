@@ -43,7 +43,7 @@ impl DestructivePacketRatchet {
     }
     pub fn open_ratcheted(&mut self, frame: &[u8]) -> Result<Zeroizing<Vec<u8>>, &'static str> {
         if frame.len() < 24 { return Err("ERR_FRAME_SHORT"); }
-        let seq = u64::from_be_bytes(frame[..8].try_into().unwrap());
+        let seq = u64::from_be_bytes(frame[..8].try_into().map_err(|_| "ERR_RATCHET_SEQ")?);
         if seq != self.step_counter { return Err("ERR_RATCHET_OUT_OF_SYNC"); }
         let mk = self.advance_and_destroy_previous()?;
         let unbound = UnboundKey::new(&AES_256_GCM, &*mk).map_err(|_| "ERR_AES_KEY")?;

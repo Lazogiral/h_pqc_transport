@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 mod fips_post;
+mod ram_sentinel;
 mod memory_guard;
 mod file_vault;
 mod handshake;
@@ -66,6 +67,7 @@ async fn recv_tunnel_message(
 #[tokio::main]
 async fn main() {
     let _ = memory_guard::disable_process_core_dumps();
+    ram_sentinel::harden_anti_debug_process().expect("Anti-debug PR_SET_DUMPABLE=0 fallido");
     fips_post::run_power_on_self_tests().expect("FIPS 140-3 POST obligatorio fallido");
     println!("=== HPQC-NEXUS V7.0.0: MILITARY-GRADE POST-QUANTUM STEALTH PROTOCOL ===\n");
 
