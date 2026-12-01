@@ -604,3 +604,35 @@ fn audit_16_ddos_cpu_starvation_stateless_cookie_flood() {
         elapsed_ms
     );
 }
+
+#[test]
+fn audit_17_fragment_flood_memory_exhaustion_defense() {
+    use h_pqc_transport::fragment_guard::{
+        BoundedFragmentReassembler, MAX_GLOBAL_PENDING, MAX_PENDING_PER_IP,
+    };
+    use std::net::{IpAddr, Ipv4Addr};
+
+    let mut guard = BoundedFragmentReassembler::new();
+    let attacker_ip = IpAddr::V4(Ipv4Addr::new(198, 51, 100, 77));
+
+    // 1. Bloquear abuso de cuota por IP (maximo 2 ensamblajes incompletos por IP)
+    for id in 0..MAX_PENDING_PER_IP as u64 {
+        assert!(guard.ingest_fragment(attacker_ip, id, 0, 4, b"FRAG0").unwrap().is_none());
+    }
+    assert_eq!(
+        guard.ingest_fragment(attacker_ip, 999, 0, 4, b"FRAG0").err(),
+        Some("ERR_PER_IP_FRAGMENT_QUOTA_EXCEEDED")
+    );
+
+    // 2. Bloquear Flood Distribuido de IPs falsificadas mas alla del tope global (256)
+    for idx in MAX_PENDING_PER_IP..MAX_GLOBAL_PENDING {
+        let spoof_ip = IpAddr::V4(Ipv4Addr::new(10, (idx >> 8) as u8, (idx & 0xFF) as u8, 1));
+        assert!(guard.ingest_fragment(spoof_ip, 10_000 + idx as u64, 0, 3, b"X").unwrap().is_none());
+    }
+    let overflow_ip = IpAddr::V4(Ipv4Addr::new(172, 16, 0, 1));
+    assert_eq!(
+        guard.ingest_fragment(overflow_ip, 99_999, 0, 3, b"X").err(),
+        Some("ERR_GLOBAL_FRAGMENT_QUOTA_EXCEEDED")
+    );
+    assert_eq!(guard.active_count(), MAX_GLOBAL_PENDING);
+}
