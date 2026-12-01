@@ -116,3 +116,20 @@ fn chaos_05_five_thousand_hostile_fuzz_frames() {
         );
     }
 }
+
+#[test]
+fn chaos_06_nist_sp800_90b_trng_health_and_dual_conditioning() {
+    use hpqc_core::entropy_health::{condition_dual_entropy, validate_trng_health_sp800_90b};
+
+    // 1. Fallo fisico TRNG congelado (ataque laser/termico -> all zeros) es bloqueado al instante
+    let stuck_trng = [0x00u8; 64];
+    assert_eq!(validate_trng_health_sp800_90b(&stuck_trng).err(), Some("ERR_NIST_SP800_90B_RCT_TRNG_STUCK"));
+
+    // 2. TRNG sano + entropia auxiliar -> semilla acondicionada de 32B y borrado en cero de entradas
+    let mut healthy_hw = [0u8; 64];
+    for i in 0..64 { healthy_hw[i] = ((i * 37 + 13) & 0xFF) as u8; }
+    let mut aux = [0x5Au8; 64];
+    let seed = condition_dual_entropy(&mut healthy_hw, &mut aux).unwrap();
+    assert_ne!(seed, [0u8; 32]);
+    assert!(healthy_hw.iter().all(|&b| b == 0x00), "Buffer TRNG debe quedar borrado en 0x00");
+}

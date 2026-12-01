@@ -1,5 +1,6 @@
 #![no_std]
 #![deny(unsafe_code)]
+pub mod entropy_health;
 pub mod ffi_hsm;
 
 use aes_gcm::{
