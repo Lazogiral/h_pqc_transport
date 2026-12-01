@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod sas_verify;
 pub mod isochronous;
 pub mod revocation;
 pub mod fips_post;
