@@ -744,24 +744,30 @@ fn audit_21_isochronous_cbr_anti_burst_traffic_shaping() {
 }
 
 #[test]
-fn audit_22_and_23_sas_anti_mitm_and_reproducible_lock_integrity() {
+fn audit_22_sas_anti_mitm_verification() {
     use h_pqc_transport::handshake::HybridNodeIdentity;
     use h_pqc_transport::sas_verify::compute_mutual_sas_words;
-
     let alice = HybridNodeIdentity::generate();
     let bob = HybridNodeIdentity::generate();
     let mallory = HybridNodeIdentity::generate();
-
-    // 1. Simetria SAS entre Alice y Bob (Subsanacion 6/7)
     let sas_ab = compute_mutual_sas_words(&alice.ed25519_pk_bytes, &alice.mldsa_pk_bytes, &bob.ed25519_pk_bytes, &bob.mldsa_pk_bytes);
     let sas_ba = compute_mutual_sas_words(&bob.ed25519_pk_bytes, &bob.mldsa_pk_bytes, &alice.ed25519_pk_bytes, &alice.mldsa_pk_bytes);
-    assert_eq!(sas_ab, sas_ba, "El codigo SAS debe ser identico en ambos extremos");
+    assert_eq!(sas_ab, sas_ba);
     assert_eq!(sas_ab.split('-').count(), 6);
-
-    // 2. Deteccion inmediata de sustitucion MITM en intercambio inicial TOFU
     let sas_mitm = compute_mutual_sas_words(&alice.ed25519_pk_bytes, &alice.mldsa_pk_bytes, &mallory.ed25519_pk_bytes, &mallory.mldsa_pk_bytes);
-    assert_ne!(sas_ab, sas_mitm, "MITM debe alterar las palabras SAS");
+    assert_ne!(sas_ab, sas_mitm);
+}
 
-    // 3. Verificacion de existencia de Cargo.lock determinista (Subsanacion 7/7)
-    assert!(std::path::Path::new("Cargo.lock").exists(), "Cargo.lock debe existir para builds reproducibles --locked");
+#[test]
+fn audit_23_model_to_code_binary_attestation() {
+    use h_pqc_transport::attestation::BuildAttestationManifest;
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+    use std::path::Path;
+    let ca = HybridNodeIdentity::generate();
+    let lock_p = Path::new("Cargo.lock");
+    let spec_p = Path::new("formal_verification/hpqc_nexus.pv");
+    let mut manifest = BuildAttestationManifest::sign_current_build(&ca, lock_p, spec_p).unwrap();
+    assert!(manifest.verify_runtime_integrity(&ca.ed25519_pk_bytes, &ca.mldsa_pk_bytes, lock_p, spec_p).is_ok());
+    manifest.binary_sha384[0] ^= 0xFF;
+    assert_eq!(manifest.verify_runtime_integrity(&ca.ed25519_pk_bytes, &ca.mldsa_pk_bytes, lock_p, spec_p).err(), Some("ERR_BINARY_HASH_MISMATCH"));
 }

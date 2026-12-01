@@ -14,7 +14,7 @@ HPQC-NEXUS V6.1.0 is a sovereign, hybrid post-quantum secure transport protocol 
 - **Native C Firmware Linkage (`gcc` + `libhpqc_core.a`)**: Verified **7/7** `extern "C"` HSM ABI functions against a real C firmware harness (`#include "hpqc_hsm.h"`).
 - **Automated CI Gate (`.github/workflows/security_assurance_gate.yml`)**: Enforces 5 cryptographic, chaos fault-injection, staticlib C-ABI, live tunnel, and `nexus_live` CLI audits on every push.
 
-## 4. Audited Protocol & Silicon Pillars (21/21 Automated Tests Passing)
+## 4. Audited Protocol & Silicon Pillars (28/28 Automated Tests Passing)
 - **Secret Material Lifecycle (`audit_05`, `chaos_03`)**: Encrypted `Argon2id + AES-256-GCM` keystore (`HPQC-KEYSTORE-V4`), `Zeroize` on drop, static `#![no_std]` HSM slots (`MAX_ENCLAVE_SLOTS = 4`), and cryptographic `emergency_wipe`.
 - **Resilient File Recovery (`audit_07`)**: Out-of-order UDP packet reassembly via `BTreeMap<u64, _>` with constant-time `SHA-384` integrity verification before disk commit.
 - **Session State Machine Integrity (`audit_01`, `audit_02`, `audit_04`, `audit_06`)**: Strict enforcement against MITM/downgrade, sliding-window anti-replay, idempotent post-quantum epoch rekeying, and Zero-Trust peer allowlisting.
@@ -35,3 +35,12 @@ HPQC-NEXUS V6.1.0 is a sovereign, hybrid post-quantum secure transport protocol 
 - **eCK & Post-Compromise Security (`hpqc_nexus_eck.pv`, `hpqc_nexus_pcs.pv`, `audit_12`)**: Proven in ProVerif 2.05 (INRIA) against classical ephemeral key leakage and RAM state compromise.
 - **ML-DPI Traffic Analysis & Welch t-test Side-Channel (`audit_13`, `audit_14`)**: Constant `1024B` wire frames with `>7.995` bits/byte Shannon entropy and constant-time rejection verified across 10,000 nanosecond samples.
 - **Rowhammer Fault Injection & DDoS CPU Starvation (`audit_15`, `audit_16`)**: Instant rejection of bit-flipped hybrid signatures and 10,000-packet forged cookie floods.
+
+## 8. All 7 Architectural Weaknesses Remediated (`audit_17`–`audit_23`)
+- **1/7 Bounded UDP Fragmentation (`src/fragment_guard.rs` / `audit_17`)**: Per-IP quota (`2`), global cap (`256`), and `2,000 ms` TTL.
+- **2/7 Mandatory FIPS 140-3 POST & PCT (`src/fips_post.rs` / `audit_18`)**: Power-on KAT self-tests and pairwise key consistency checks with error-state lockdown.
+- **3/7 Zero-Stack-Copy Heap Pinning (`PinnedSecretBox` / `audit_19`)**: Fixed heap address with `mlock`, `MADV_DONTDUMP`, and volatile drop wipe.
+- **4/7 Dynamic Sovereign CRL (`src/revocation.rs` / `audit_20`)**: `ML-DSA-87` signed revocation lists with monotonic anti-rollback.
+- **5/7 Isochronous CBR Traffic Pacer (`src/isochronous.rs` / `audit_21`)**: Constant-rate `1024B` cell emission eliminating burst metadata leakage.
+- **6/7 6-Word Mutual SAS Anti-MITM (`src/sas_verify.rs` / `audit_22`)**: Phonetic `SHA-384` Short Authentication String against TOFU substitution.
+- **7/7 Model-to-Code Binary Attestation (`src/attestation.rs` / `audit_23`)**: `ML-DSA-87` signed `SHA-384` manifest binding the running executable, `Cargo.lock`, and formal ProVerif/Verifpal/Lean4 specifications.
