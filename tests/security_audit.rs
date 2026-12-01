@@ -294,3 +294,21 @@ fn audit_08_atomic_io_overwrite_protection_and_zeroize_verification() {
     let _ = fs::remove_file(enc_p);
     let _ = fs::remove_file(out_p);
 }
+
+#[test]
+fn audit_09_os_memory_lock_and_core_dump_shield() {
+    use h_pqc_transport::memory_guard::{
+        disable_process_core_dumps, lock_secret_slice, wipe_and_unlock_secret_slice,
+    };
+
+    disable_process_core_dumps().expect("Debe desactivar RLIMIT_CORE=0");
+
+    let mut pqc_secret_page = vec![0x99u8; 4096];
+    lock_secret_slice(&pqc_secret_page).expect("mlock debe fijar la pagina en RAM fisica");
+    wipe_and_unlock_secret_slice(&mut pqc_secret_page);
+
+    assert!(
+        pqc_secret_page.iter().all(|&b| b == 0x00),
+        "La pagina secreta debe quedar en 0x00 tras wipe_and_unlock"
+    );
+}

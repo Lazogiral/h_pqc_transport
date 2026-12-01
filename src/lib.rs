@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod memory_guard;
 pub mod file_vault;
 pub mod fips_provider;
 pub mod handshake;

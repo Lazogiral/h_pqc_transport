@@ -5,6 +5,7 @@ edition = "2021"
 default-run = "h_pqc_transport"
 
 [dependencies]
+libc = "0.2"
 ring = "0.17"
 pqcrypto-mlkem = "0.1"
 pqcrypto-mldsa = "0.1"

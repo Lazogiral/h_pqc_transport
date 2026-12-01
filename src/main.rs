@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+mod memory_guard;
 mod file_vault;
 mod handshake;
 mod keystore;
@@ -63,6 +64,7 @@ async fn recv_tunnel_message(
 
 #[tokio::main]
 async fn main() {
+    let _ = memory_guard::disable_process_core_dumps();
     println!("=== HPQC-NEXUS V6.1: MILITARY-GRADE POST-QUANTUM STEALTH PROTOCOL ===\n");
 
     // 1. KEYSTORE CIFRADO EN DISCO (ARGON2ID + AES-256-GCM + PERMISOS 0600)

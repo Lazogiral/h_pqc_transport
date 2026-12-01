@@ -250,6 +250,7 @@ version = "6.1.0"
 dependencies = [
  "argon2",
  "ed25519-dalek",
+ "libc",
  "pqcrypto-mldsa",
  "pqcrypto-mlkem",
  "pqcrypto-traits",
