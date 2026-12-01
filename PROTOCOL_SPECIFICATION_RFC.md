@@ -19,3 +19,6 @@
 
 ## 4. Reliable Out-of-Order File Stream Recovery (`FileVault`)
 - Large files are framed with big-endian `u64` chunk sequence IDs, reassembled in strict monotonic order via `BTreeMap`, and verified end-to-end against `EOF_SHA3 || SHA-384` in constant time (`subtle::ConstantTimeEq`) prior to writing to disk.
+
+## 5. OS Physical Memory Hardening & NIST SP 800-38D Hard Epoch Limits
+- Process core dumps are disabled (`RLIMIT_CORE = 0`), sensitive key pages are pinned in physical RAM (`mlock` + `MADV_DONTDUMP`) with volatile zeroization (`src/memory_guard.rs`), and `AeadEngine` enforces a hard monotonic packet ceiling (`DEFAULT_HARD_PACKET_LIMIT = 1,048,576`) requiring post-quantum epoch rekeying.
