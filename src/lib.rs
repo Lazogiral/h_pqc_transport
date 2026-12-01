@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod tactical_bridge;
 pub mod duress_vault;
 pub mod domain_signer;
 pub mod attestation;

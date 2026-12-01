@@ -817,3 +817,37 @@ fn audit_25_duress_panic_password_silent_shred_and_decoy() {
     assert!(DualSlotDuressVault::unlock_vault(vpath, b"CLAVE_OPERATIVA_REAL").is_err());
     let _ = fs::remove_file(vpath);
 }
+
+#[test]
+fn audit_26_port_hopping_ew_evasion_and_red_black_bridge_guard() {
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+    use h_pqc_transport::shield::AeadEngine;
+    use h_pqc_transport::tactical_bridge::{RedBlackCrossDomainGuard, TacticalPortHopper};
+    use zeroize::Zeroizing;
+
+    // 1. Salto determinista de puertos anti-EW
+    let hopper = TacticalPortHopper::new(&[0x55u8; 32]);
+    let p0 = hopper.compute_epoch_port(100);
+    let p1 = hopper.compute_epoch_port(101);
+    assert!(p0 >= 10_000 && p1 >= 10_000);
+    assert_ne!(p0, p1, "El puerto debe saltar pseudoaleatoriamente entre epocas");
+
+    // 2. Guardia aislada Rojo/Negro sin compartir llaves entre dominios
+    let bridge_id = HybridNodeIdentity::generate();
+    let rogue_id = HybridNodeIdentity::generate();
+    let mut red_tx = AeadEngine::initialize(Zeroizing::new(vec![0x11u8; 32]), Zeroizing::new(vec![0x22u8; 32]));
+    let red_rx = AeadEngine::initialize(Zeroizing::new(vec![0x22u8; 32]), Zeroizing::new(vec![0x11u8; 32]));
+    let black_tx = AeadEngine::initialize(Zeroizing::new(vec![0x77u8; 32]), Zeroizing::new(vec![0x88u8; 32]));
+    let mut black_rx = AeadEngine::initialize(Zeroizing::new(vec![0x88u8; 32]), Zeroizing::new(vec![0x77u8; 32]));
+
+    let mut guard = RedBlackCrossDomainGuard::new(red_rx, black_tx, bridge_id.ed25519_pk_bytes.clone(), bridge_id.mldsa_pk_bytes.clone());
+    let red_pkt = red_tx.seal_frame(b"INTELIGENCIA_SATELITAL_ROJA").unwrap();
+
+    // Intento con autoridad no autorizada en el puente -> bloqueado
+    assert_eq!(guard.relay_red_to_black(&red_pkt, &rogue_id).err(), Some("ERR_BRIDGE_DOMAIN_POLICY_VIOLATION"));
+
+    // Retransmision autorizada -> recifrada con clave Negra independiente
+    let red_pkt2 = red_tx.seal_frame(b"INTELIGENCIA_SATELITAL_ROJA").unwrap();
+    let black_pkt = guard.relay_red_to_black(&red_pkt2, &bridge_id).unwrap();
+    assert_eq!(&*black_rx.open_frame(&black_pkt).unwrap(), b"INTELIGENCIA_SATELITAL_ROJA");
+}
