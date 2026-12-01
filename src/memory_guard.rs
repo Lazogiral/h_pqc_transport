@@ -55,3 +55,32 @@ pub fn wipe_and_unlock_secret_slice(buf: &mut [u8]) {
         let _ = libc::munlock(ptr, buf.len());
     }
 }
+
+/// Contenedor de material secreto alojado en dirección fija de Heap (sin copias en Stack al moverse),
+/// bloqueado automáticamente con mlock/MADV_DONTDUMP y borrado volátilmente en Drop (Debilidad #3).
+pub struct PinnedSecretBox {
+    data: Box<[u8]>,
+    locked: bool,
+}
+
+impl PinnedSecretBox {
+    pub fn from_slice(secret: &[u8]) -> Self {
+        let boxed = secret.to_vec().into_boxed_slice();
+        let locked = lock_secret_slice(&boxed).is_ok();
+        Self { data: boxed, locked }
+    }
+
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.data
+    }
+
+    pub fn is_physically_locked(&self) -> bool {
+        self.locked
+    }
+}
+
+impl Drop for PinnedSecretBox {
+    fn drop(&mut self) {
+        wipe_and_unlock_secret_slice(&mut self.data);
+    }
+}

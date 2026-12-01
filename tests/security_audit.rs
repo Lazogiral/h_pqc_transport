@@ -650,3 +650,22 @@ fn audit_18_fips140_3_power_on_self_tests_and_pct() {
     let id = HybridNodeIdentity::generate();
     run_pairwise_consistency_test(&id).expect("PCT de par hibrido debe aprobar");
 }
+
+#[test]
+fn audit_19_pinned_secret_box_zero_stack_copy_lifecycle() {
+    use h_pqc_transport::memory_guard::PinnedSecretBox;
+
+    // Simular clave privada ML-DSA-87 de 4,896 bytes
+    let raw_pqc_sk = vec![0x7Eu8; 4896];
+    let pinned = PinnedSecretBox::from_slice(&raw_pqc_sk);
+    assert!(pinned.is_physically_locked(), "La clave PQC debe estar fijada con mlock");
+
+    // Mover PinnedSecretBox entre funciones solo mueve el puntero (direccion fija en heap)
+    let addr_before = pinned.as_bytes().as_ptr() as usize;
+    let moved_pinned = pinned;
+    let addr_after = moved_pinned.as_bytes().as_ptr() as usize;
+    assert_eq!(addr_before, addr_after, "La direccion fisica de la clave PQC no debe copiarse");
+    assert_eq!(moved_pinned.as_bytes().len(), 4896);
+
+    drop(moved_pinned);
+}
