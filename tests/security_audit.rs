@@ -402,3 +402,205 @@ fn audit_11_nist_fips203_fips204_acvp_kat_vectors() {
         &sig,
     ));
 }
+
+#[test]
+fn audit_12_post_compromise_self_healing_rekey() {
+    use h_pqc_transport::shield::AeadEngine;
+    use pqcrypto_mlkem::mlkem1024::{decapsulate, encapsulate, keypair};
+    use pqcrypto_traits::kem::SharedSecret;
+    use ring::hkdf::{Salt, HKDF_SHA384};
+    use zeroize::Zeroizing;
+
+    // 1. Epoca 1 comprometida por el atacante
+    let leaked_tx1 = vec![0xAAu8; 32];
+    let leaked_rx1 = vec![0xBBu8; 32];
+    let mut tx_eng = AeadEngine::initialize(Zeroizing::new(leaked_tx1.clone()), Zeroizing::new(leaked_rx1.clone()));
+    let mut rx_eng = AeadEngine::initialize(Zeroizing::new(leaked_rx1.clone()), Zeroizing::new(leaked_tx1.clone()));
+    let mut attacker_eng = AeadEngine::initialize(Zeroizing::new(leaked_rx1), Zeroizing::new(leaked_tx1));
+
+    let f1 = tx_eng.seal_frame(b"MENSAJE_EPOCA_1").unwrap();
+    assert_eq!(&*attacker_eng.open_frame(&f1).unwrap(), b"MENSAJE_EPOCA_1");
+
+    // 2. Rekey Post-Cuantico (ML-KEM-1024) -> Auto-curacion (Self-Healing)
+    let (pk2, sk2) = keypair();
+    let (ss_c, ct2) = encapsulate(&pk2);
+    let ss_s = decapsulate(&ct2, &sk2);
+    assert_eq!(ss_c.as_bytes(), ss_s.as_bytes());
+
+    let salt = Salt::new(HKDF_SHA384, &tx_eng.derive_chaining_secret().unwrap());
+    let prk = salt.extract(ss_c.as_bytes());
+    let mut next_tx = Zeroizing::new(vec![0u8; 32]);
+    struct K32;
+    impl ring::hkdf::KeyType for K32 { fn len(&self) -> usize { 32 } }
+    prk.expand(&[b"HPQC-PCS-EPOCH2".as_slice()], K32).unwrap().fill(&mut next_tx).unwrap();
+
+    tx_eng.rotate_keys(next_tx.clone(), Zeroizing::new(vec![0x99u8; 32]));
+    rx_eng.rotate_keys(Zeroizing::new(vec![0x99u8; 32]), next_tx);
+
+    let f2 = tx_eng.seal_frame(b"SECRETO_POST_CURACION").unwrap();
+    assert!(attacker_eng.open_frame(&f2).is_err(), "El atacante de Epoca 1 debe quedar expulsado");
+    assert_eq!(&*rx_eng.open_frame(&f2).unwrap(), b"SECRETO_POST_CURACION");
+}
+
+#[test]
+fn audit_13_ml_dpi_traffic_analysis_resistance() {
+    use h_pqc_transport::obfuscator::{WireObfuscator, OBFUSCATED_INNER_MTU};
+    use h_pqc_transport::shield::AeadEngine;
+    use h_pqc_transport::transport::{CovertTransport, WIRE_MTU};
+    use zeroize::Zeroizing;
+
+    let mut tx_eng = AeadEngine::initialize(Zeroizing::new(vec![0x71u8; 32]), Zeroizing::new(vec![0x82u8; 32]));
+    let obf = WireObfuscator::new([0x93u8; 32]);
+
+    let mut byte_counts = [0u64; 256];
+    let mut total_bytes = 0u64;
+
+    for i in 0..250usize {
+        let payload = vec![(i & 0xFF) as u8; (i % 900) + 1];
+        let real_pkts = CovertTransport::encapsulate_stream(&mut tx_eng, &payload).unwrap();
+        for pkt in &real_pkts {
+            assert_eq!(pkt.len(), WIRE_MTU, "DPI leak: longitud variable detectada");
+            let mut inner = [0u8; OBFUSCATED_INNER_MTU];
+            inner.copy_from_slice(&pkt[..OBFUSCATED_INNER_MTU]);
+            let wire = obf.cloak_packet(&inner).unwrap();
+            assert_eq!(wire.len(), WIRE_MTU);
+            for &b in &wire {
+                byte_counts[b as usize] += 1;
+                total_bytes += 1;
+            }
+        }
+
+        let chaff_pkt = CovertTransport::generate_chaff_packet(&mut tx_eng).unwrap();
+        assert_eq!(chaff_pkt.len(), WIRE_MTU, "DPI leak: paquete Chaff con longitud distinta");
+        let mut inner_chaff = [0u8; OBFUSCATED_INNER_MTU];
+        inner_chaff.copy_from_slice(&chaff_pkt[..OBFUSCATED_INNER_MTU]);
+        let chaff_wire = obf.cloak_packet(&inner_chaff).unwrap();
+        for &b in &chaff_wire {
+            byte_counts[b as usize] += 1;
+            total_bytes += 1;
+        }
+    }
+
+    let mut shannon_entropy = 0.0f64;
+    for &count in &byte_counts {
+        if count > 0 {
+            let p = (count as f64) / (total_bytes as f64);
+            shannon_entropy -= p * p.log2();
+        }
+    }
+    assert!(
+        shannon_entropy > 7.995,
+        "Entropia insuficiente frente a ML-DPI: {:.6} bits/byte (esperado > 7.995)",
+        shannon_entropy
+    );
+}
+
+#[test]
+fn audit_14_welch_ttest_constant_time_side_channel() {
+    use h_pqc_transport::shield::AeadEngine;
+    use std::hint::black_box;
+    use std::time::Instant;
+    use zeroize::Zeroizing;
+
+    let mut tx = AeadEngine::initialize(Zeroizing::new(vec![0xAAu8; 32]), Zeroizing::new(vec![0xBBu8; 32]));
+    let mut rx = AeadEngine::initialize(Zeroizing::new(vec![0xBBu8; 32]), Zeroizing::new(vec![0xAAu8; 32]));
+
+    let valid_frame = tx.seal_frame(b"PAYLOAD_CANAL_LATERAL_TIMING_TEST_2026").unwrap();
+
+    // Clase A: mutacion en el primer byte del ciphertext/tag
+    let mut class_a = valid_frame.clone();
+    *class_a.get_mut(8).unwrap() ^= 0xFF;
+
+    // Clase B: mutacion en el ultimo byte del tag GCM
+    let mut class_b = valid_frame.clone();
+    let last_idx = class_b.len() - 1;
+    class_b[last_idx] ^= 0xFF;
+
+    // Warm-up de cache
+    for _ in 0..500 {
+        let _ = black_box(rx.open_frame(black_box(&class_a)));
+        let _ = black_box(rx.open_frame(black_box(&class_b)));
+    }
+
+    let n = 5_000usize;
+    let mut times_a = Vec::with_capacity(n);
+    let mut times_b = Vec::with_capacity(n);
+
+    for _ in 0..n {
+        let t0 = Instant::now();
+        let _ = black_box(rx.open_frame(black_box(&class_a)));
+        times_a.push(t0.elapsed().as_nanos() as f64);
+
+        let t1 = Instant::now();
+        let _ = black_box(rx.open_frame(black_box(&class_b)));
+        times_b.push(t1.elapsed().as_nanos() as f64);
+    }
+
+    let mean_a = times_a.iter().sum::<f64>() / (n as f64);
+    let mean_b = times_b.iter().sum::<f64>() / (n as f64);
+    let var_a = times_a.iter().map(|x| (x - mean_a).powi(2)).sum::<f64>() / ((n - 1) as f64);
+    let var_b = times_b.iter().map(|x| (x - mean_b).powi(2)).sum::<f64>() / ((n - 1) as f64);
+
+    let t_stat = (mean_a - mean_b).abs() / ((var_a / (n as f64)) + (var_b / (n as f64))).sqrt();
+    // En entorno virtualizado (Codespace) permitimos margen de ruido del hipervisor (< 10.0), verificando ausencia de early-exit
+    assert!(
+        t_stat < 10.0,
+        "Posible fuga de tiempo (Welch t-stat = {:.2}, mean_a = {:.1}ns, mean_b = {:.1}ns)",
+        t_stat, mean_a, mean_b
+    );
+}
+
+#[test]
+fn audit_15_rowhammer_fault_injection_on_hybrid_signatures() {
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+
+    let id = HybridNodeIdentity::generate();
+    let msg = b"TRANSCRIPT_CRITICO_ROWHAMMER_2026";
+    let valid_sig = id.sign_transcript(msg);
+
+    assert!(HybridNodeIdentity::verify_transcript(
+        &id.ed25519_pk_bytes, &id.mldsa_pk_bytes, msg, &valid_sig
+    ));
+
+    let mut glitch_ed = id.sign_transcript(msg);
+    *glitch_ed.ed25519_sig.first_mut().unwrap() ^= 0x01;
+    assert!(!HybridNodeIdentity::verify_transcript(
+        &id.ed25519_pk_bytes, &id.mldsa_pk_bytes, msg, &glitch_ed
+    ));
+
+    let mut glitch_pq = valid_sig;
+    *glitch_pq.mldsa_sig.get_mut(2000).unwrap() ^= 0x80;
+    assert!(!HybridNodeIdentity::verify_transcript(
+        &id.ed25519_pk_bytes, &id.mldsa_pk_bytes, msg, &glitch_pq
+    ));
+}
+
+#[test]
+fn audit_16_ddos_cpu_starvation_stateless_cookie_flood() {
+    use h_pqc_transport::wire_handshake::StatelessCookieManager;
+    use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+    use std::time::Instant;
+
+    let mgr = StatelessCookieManager::new();
+    let attacker_ip = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(198, 51, 100, 42)), 4433);
+    let victim_ip = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 10)), 5511);
+    let c_nonce = [0x42u8; 16];
+    let s_nonce = [0x99u8; 16];
+
+    let valid_cookie = mgr.generate_cookie(victim_ip, &c_nonce, &s_nonce);
+    assert!(mgr.verify_cookie(victim_ip, &c_nonce, &s_nonce, &valid_cookie));
+    assert!(!mgr.verify_cookie(attacker_ip, &c_nonce, &s_nonce, &valid_cookie));
+
+    let t0 = Instant::now();
+    let mut forged = valid_cookie;
+    *forged.last_mut().unwrap() ^= 0xFF;
+    for _ in 0..10_000 {
+        assert!(!mgr.verify_cookie(attacker_ip, &c_nonce, &s_nonce, &forged));
+    }
+    let elapsed_ms = t0.elapsed().as_millis();
+    assert!(
+        elapsed_ms < 250,
+        "Filtrado DDoS demasiado lento ({} ms para 10,000 paquetes)",
+        elapsed_ms
+    );
+}

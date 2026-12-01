@@ -1,0 +1,71 @@
+(* ============================================================================ *)
+(* ATAQUE 1 (Modelo eCK): Compromiso de Aleatoriedad Efímera Clásica (X25519)   *)
+(* + Compromiso de Claves de Largo Plazo en Fase 1 (CRQC / Fallo RNG Clásico)   *)
+(* ============================================================================ *)
+
+free c: channel.
+type key. type skey. type pkey. type kem_sk. type kem_pk. type kem_ct. type nonce.
+
+fun pk(skey): pkey.
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, sk: skey; checksign(sign(m, sk), m, pk(sk)) = true.
+
+fun dh_pk(skey): pkey.
+fun dh(skey, pkey): bitstring.
+equation forall a: skey, b: skey; dh(a, dh_pk(b)) = dh(b, dh_pk(a)).
+
+fun kem_pub(kem_sk): kem_pk.
+fun kem_enc(bitstring, kem_pk): kem_ct.
+fun kem_ss(bitstring, kem_pk): bitstring.
+reduc forall r: bitstring, sk: kem_sk; kem_dec(kem_enc(r, kem_pub(sk)), sk) = kem_ss(r, kem_pub(sk)).
+
+fun hkdf_sha384(bitstring, bitstring): key.
+fun aead_enc(bitstring, nonce, key): bitstring.
+reduc forall m: bitstring, n: nonce, k: key; aead_dec(aead_enc(m, n, k), n, k) = m.
+
+free eck_classified_payload: bitstring [private].
+free eck_session_key: key [private].
+
+query attacker(eck_classified_payload).
+query attacker(eck_session_key).
+
+let Client_eCK(skC: skey, pkS: pkey) =
+    let pkC = pk(skC) in
+    new eph_x: skey;
+    new eph_kem_sk: kem_sk;
+    let gx = dh_pk(eph_x) in
+    let ek = kem_pub(eph_kem_sk) in
+    (* ATAQUE eCK: El adversario roba la clave efímera clásica eph_x en vivo *)
+    out(c, eph_x);
+    let sigC = sign((pkC, pkS, gx, ek), skC) in
+    out(c, (pkC, gx, ek, sigC));
+    in(c, (gy: pkey, ct: kem_ct, sigS: bitstring));
+    if checksign(sigS, (pkS, pkC, gx, ek, gy, ct), pkS) = true then
+    let ss_cl = dh(eph_x, gy) in
+    let ss_pq = kem_dec(ct, eph_kem_sk) in
+    let k_sess = hkdf_sha384(ss_cl, ss_pq) in
+    new n1: nonce;
+    out(c, (n1, aead_enc(eck_classified_payload, n1, k_sess))).
+
+let Server_eCK(skS: skey, pkC_allowed: pkey) =
+    let pkS = pk(skS) in
+    in(c, (pkC: pkey, gx: pkey, ek: kem_pk, sigC: bitstring));
+    if pkC = pkC_allowed then
+    if checksign(sigC, (pkC, pkS, gx, ek), pkC) = true then
+    new eph_y: skey;
+    new rand_kem: bitstring;
+    let gy = dh_pk(eph_y) in
+    let ct = kem_enc(rand_kem, ek) in
+    let ss_cl = dh(eph_y, gx) in
+    let ss_pq = kem_ss(rand_kem, ek) in
+    let k_sess = hkdf_sha384(ss_cl, ss_pq) in
+    let sigS = sign((pkS, pkC, gx, ek, gy, ct), skS) in
+    out(c, (gy, ct, sigS));
+    in(c, (n1: nonce, cipher: bitstring));
+    let _ = aead_dec(cipher, n1, k_sess) in 0.
+
+process
+    new skC_long: skey; new skS_long: skey;
+    let pkC_long = pk(skC_long) in let pkS_long = pk(skS_long) in
+    out(c, (pkC_long, pkS_long));
+    ((!Client_eCK(skC_long, pkS_long)) | (!Server_eCK(skS_long, pkC_long)) | (phase 1; out(c, (skC_long, skS_long))))

@@ -1,0 +1,40 @@
+(* ============================================================================ *)
+(* ATAQUE 2 (Post-Compromise Security - PCS): Robo de Clave de Epoca 1 en RAM   *)
+(* y Verificacion de Auto-Curacion (Self-Healing) tras Rekey Hibrido PQC        *)
+(* ============================================================================ *)
+
+free c: channel.
+type key. type skey. type pkey. type kem_sk. type kem_pk. type kem_ct. type nonce.
+
+fun dh_pk(skey): pkey.
+fun dh(skey, pkey): bitstring.
+equation forall a: skey, b: skey; dh(a, dh_pk(b)) = dh(b, dh_pk(a)).
+
+fun kem_pub(kem_sk): kem_pk.
+fun kem_enc(bitstring, kem_pk): kem_ct.
+fun kem_ss(bitstring, kem_pk): bitstring.
+reduc forall r: bitstring, sk: kem_sk; kem_dec(kem_enc(r, kem_pub(sk)), sk) = kem_ss(r, kem_pub(sk)).
+
+fun hkdf_rekey(key, bitstring, bitstring): key.
+fun aead_enc(bitstring, nonce, key): bitstring.
+reduc forall m: bitstring, n: nonce, k: key; aead_dec(aead_enc(m, n, k), n, k) = m.
+
+free k_epoch1_compromised: key.
+free pcs_epoch2_secret: bitstring [private].
+
+query attacker(pcs_epoch2_secret).
+
+process
+    (* El atacante conoce k_epoch1_compromised desde el inicio *)
+    out(c, k_epoch1_compromised);
+
+    (* Rekey Hibrido a Epoca 2 con nueva entropia efimera X25519 + ML-KEM-1024 *)
+    new eph_x2: skey; new eph_y2: skey;
+    new eph_kem2: kem_sk; new rand_kem2: bitstring;
+    let gx2 = dh_pk(eph_x2) in let gy2 = dh_pk(eph_y2) in
+    let ek2 = kem_pub(eph_kem2) in let ct2 = kem_enc(rand_kem2, ek2) in
+    out(c, (gx2, gy2, ek2, ct2));
+
+    let k_epoch2 = hkdf_rekey(k_epoch1_compromised, dh(eph_x2, gy2), kem_dec(ct2, eph_kem2)) in
+    new n2: nonce;
+    out(c, (n2, aead_enc(pcs_epoch2_secret, n2, k_epoch2)))
