@@ -18,3 +18,11 @@ HPQC-NEXUS V6.1.0 is a sovereign, hybrid post-quantum secure transport protocol 
 - **Resilient File Recovery (`audit_07`)**: Out-of-order UDP packet reassembly via `BTreeMap<u64, _>` with constant-time `SHA-384` integrity verification before disk commit.
 - **Session State Machine Integrity (`audit_01`, `audit_02`, `audit_04`, `audit_06`)**: Strict enforcement against MITM/downgrade, sliding-window anti-replay, idempotent post-quantum epoch rekeying, and Zero-Trust peer allowlisting.
 - **Formal-to-Executable Correspondence**: 1:1 alignment between `Lean 4` / `Verifpal 1.6.8` / `AWS Kani` specifications and `WIRE_MTU = 1024B`, `HKDF-SHA384`, and Bellcore fault countermeasures.
+
+## 5. FIPS 140-3 (ISO/IEC 19790) & Common Criteria (ISO/IEC 15408) Laboratory Roadmap
+- **Software & Formal Assurance Completed (15/15 Automated Audits Passing)**:
+  - *Cryptographic Module Ports & Interfaces*: Opaque `extern "C"` ABI (`hpqc_hsm.h`) over `#![no_std]` static slots (`MAX_ENCLAVE_SLOTS = 4`) with zero key export (`chaos_01`–`chaos_05`).
+  - *SSP (Sensitive Security Parameters) Lifecycle & Zeroization*: `Argon2id + AES-256-GCM` keystore (`audit_05`), `mlock` + `MADV_DONTDUMP` + `RLIMIT_CORE=0` (`audit_09`), volatile byte-level zeroization (`audit_08`), emergency tamper wipe (`chaos_03`), and hard NIST SP 800-38D packet epoch limits (`audit_10`).
+  - *Atomic I/O & Integrity*: `BTreeMap` out-of-order reassembly, constant-time `SHA-384` verification (`audit_07`), and `fsync` atomic commit with overwrite protection (`audit_08`).
+- **Physical Silicon & Accredited Lab Phase (CST / CMVP / CCRA)**:
+  - Port `libhpqc_core.a` (`--features c-abi --crate-type=staticlib`) onto physical HSM/FPGA with active tamper-detection mesh, hardware TRNG (NIST SP 800-90B), and masked PQC arithmetic for side-channel SPA/DPA certification, alongside independent third-party ProVerif/Tamarin review.
