@@ -216,3 +216,81 @@ fn chaos_11_hedged_entropy_pool_survives_stuck_zero_trng() {
     assert_ne!(s1, [0u8; 32]);
     assert_ne!(s1, s2);
 }
+
+#[test]
+fn chaos_12_rop_hijack_and_voltage_glitch_blocked_by_hardware_interlock() {
+    use hpqc_core::hardware_interlock::SovereignHardwareInterlock;
+
+    let nonce = [0x11u8; 32];
+    let quorum_commit = [0x22u8; 32];
+    let cmd_hash = [0x33u8; 32];
+
+    // ATAQUE 1: Bot/Exploit ROP en firmware C intenta saltar directo a Etapa 3 sin verificar firmas
+    let mut interlock_attacked = SovereignHardwareInterlock::new(nonce, quorum_commit);
+    assert_eq!(
+        interlock_attacked.stage3_release_hardware_actuator(&cmd_hash).unwrap_err(),
+        "ERR_ROP_JOP_BYPASS_BLOCKED_IRREVERSIBLE_LOCKDOWN"
+    );
+    assert!(interlock_attacked.is_locked_down(), "El enclave debe quedar bloqueado irreversiblemente");
+
+    // ATAQUE 2: Flujo legitimo completo de 3 etapas encadenadas -> produce testigo hardware de 64 bits
+    let mut interlock_valid = SovereignHardwareInterlock::new(nonce, quorum_commit);
+    interlock_valid.stage1_physical_arm(&[0x44u8; 32]).unwrap();
+    interlock_valid.stage2_bind_pqc_quorum(&quorum_commit).unwrap();
+    let hw_word = interlock_valid.stage3_release_hardware_actuator(&cmd_hash).unwrap();
+    assert_ne!(hw_word, 0);
+
+    // ATAQUE 3: Reutilizacion (Replay) de la etapa 3 tras disparo -> bloqueado
+    assert!(interlock_valid.stage3_release_hardware_actuator(&cmd_hash).is_err());
+    assert!(interlock_valid.is_locked_down());
+}
+
+#[test]
+fn chaos_13_c_buffer_overflow_and_dma_toctou_mailbox_shield() {
+    use hpqc_core::dma_mailbox::{SovereignDmaMailbox, MAILBOX_PAYLOAD_CAP};
+
+    let mut mailbox = SovereignDmaMailbox::new();
+    let mut private_buf = [0u8; MAILBOX_PAYLOAD_CAP];
+
+    // 1. Transferencia legitima desde driver C hacia enclave Rust
+    mailbox.c_side_deposit(1, b"TELEMETRIA_ORBITAL_SEGURA").unwrap();
+    let n = mailbox.rust_enclave_extract_isolated(0, &mut private_buf).unwrap();
+    assert_eq!(&private_buf[..n], b"TELEMETRIA_ORBITAL_SEGURA");
+
+    // 2. Ataque de desbordamiento en firmware C que pisa el canario del buzon -> detectado y purgado
+    mailbox.c_side_deposit(2, b"COMANDO_MALICIOSO").unwrap();
+    mailbox.simulate_c_overflow_corrupt_tail();
+    assert_eq!(
+        mailbox.rust_enclave_extract_isolated(1, &mut private_buf).unwrap_err(),
+        "ERR_C_BUFFER_OVERFLOW_CANARY_BREACH"
+    );
+}
+
+#[test]
+fn chaos_14_byzantine_dual_enclave_voter_blocks_single_chip_compromise() {
+    use hpqc_core::dual_enclave_voter::{byzantine_hardware_comparator, IsolatedHardwareEnclaveVoter};
+
+    let shared_mission_key = [0x99u8; 32];
+    let mut alpha = IsolatedHardwareEnclaveVoter::new(shared_mission_key);
+    let mut bravo = IsolatedHardwareEnclaveVoter::new(shared_mission_key);
+
+    let legit_cmd = [0xABu8; 32];
+    let rogue_cmd = [0xFFu8; 32]; // Enclave Bravo hackeado intenta inyectar otra orden
+
+    let vote_a = alpha.compute_independent_vote_token(101, 1, &legit_cmd).unwrap();
+    let vote_b_rogue = bravo.compute_independent_vote_token(101, 1, &rogue_cmd).unwrap();
+
+    // El comparador detecta discrepancia -> bloquea y purga ambos enclaves
+    assert_eq!(
+        byzantine_hardware_comparator(&mut alpha, &mut bravo, &vote_a, &vote_b_rogue).unwrap_err(),
+        "ERR_BYZANTINE_SPLIT_BRAIN_DISCREPANCY_MUTUAL_WIPE"
+    );
+    assert!(alpha.compromised_lockdown && bravo.compromised_lockdown);
+
+    // Con dos enclaves limpios en unanimidad -> libera testigo valido
+    let mut a_clean = IsolatedHardwareEnclaveVoter::new(shared_mission_key);
+    let mut b_clean = IsolatedHardwareEnclaveVoter::new(shared_mission_key);
+    let va = a_clean.compute_independent_vote_token(101, 2, &legit_cmd).unwrap();
+    let vb = b_clean.compute_independent_vote_token(101, 2, &legit_cmd).unwrap();
+    assert_eq!(byzantine_hardware_comparator(&mut a_clean, &mut b_clean, &va, &vb).unwrap(), va);
+}

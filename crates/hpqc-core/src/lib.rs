@@ -304,3 +304,9 @@ pub mod power_masking;
 pub mod ffi_guard;
 
 pub mod hedged_entropy;
+
+pub mod hardware_interlock;
+
+pub mod dma_mailbox;
+
+pub mod dual_enclave_voter;
