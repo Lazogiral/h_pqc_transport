@@ -45,11 +45,15 @@ jobs:
       - name: Checkout Sovereign Repository
         uses: actions/checkout@v4
 
-      - name: Verify All 10 Formal Theorems in Lean 4 (Official lean-action)
+      - name: Install Lean 4 Compiler
         uses: leanprover/lean-action@v1
         with:
-          use-github-cache: false
+          auto-config: false
+          build: false
+          test: false
+          lint: false
           axiom-audit: false
+          use-github-cache: false
 
       - name: Verify All 10 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
         run: |
