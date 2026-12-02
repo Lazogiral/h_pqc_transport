@@ -1,0 +1,6 @@
+name = "hpqc_nexus_spec"
+version = "9.2.0"
+
+[[lean_lib]]
+name = "HpqcNexusSpec"
+srcDir = "lean_proofs"
