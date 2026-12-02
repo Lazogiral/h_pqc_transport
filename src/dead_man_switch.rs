@@ -42,3 +42,26 @@ impl DeadManWatchdog {
         self.triggered && self.secret.is_all_zeroed()
     }
 }
+
+/// Ejecuta autodestrucción criptográfica persistente en disco (3 pasadas + fsync + unlink)
+/// cuando expira el Dead-Man Switch y el operador no confirma su identidad.
+pub fn shred_vault_files_on_deadman_trigger(vault_paths: &[&str]) {
+    use std::fs::{self, OpenOptions};
+    use std::io::{Seek, SeekFrom, Write};
+
+    let patterns = [0x00u8, 0xFFu8, 0xAAu8];
+    for &path in vault_paths {
+        if let Ok(meta) = fs::metadata(path) {
+            let len = meta.len() as usize;
+            if let Ok(mut file) = OpenOptions::new().write(true).open(path) {
+                for &pat in &patterns {
+                    let buf = vec![pat; len.max(4096)];
+                    let _ = file.seek(SeekFrom::Start(0));
+                    let _ = file.write_all(&buf);
+                    let _ = file.sync_all();
+                }
+            }
+            let _ = fs::remove_file(path);
+        }
+    }
+}

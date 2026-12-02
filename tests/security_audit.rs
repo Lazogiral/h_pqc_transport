@@ -1279,3 +1279,39 @@ fn audit_39_persistent_anti_rollback_store_across_node_reboot() {
     let _ = std::fs::remove_file(path);
 }
 
+
+#[test]
+fn audit_41_hardware_tpm2_sealing_and_silicon_otp_anti_rollback() {
+    use h_pqc_transport::hardware_hsm_provider::{
+        bind_state_to_silicon_otp, HardwareRootOfTrust, SiliconOtpCounter, SimulatedSiliconOtp,
+        Tpm2HardwareEnclave,
+    };
+
+    let hsm = Tpm2HardwareEnclave::initialize_with_hardware_probe([0x42u8; 32]);
+    let master_csp = b"CLAVE_PRIVADA_MAESTRA_EN_SILICIO_TPM2";
+    let sealed = hsm.seal_csp_to_hardware(master_csp).unwrap();
+    assert_ne!(sealed, master_csp);
+
+    let unsealed = hsm.unseal_csp_from_hardware(&sealed).unwrap();
+    assert_eq!(&*unsealed, master_csp);
+
+    // Anclaje a contador eFuse OTP de silicio
+    let mut otp = SimulatedSiliconOtp::new(10);
+    assert!(bind_state_to_silicon_otp(&[0x77u8; 32], 10, &otp).is_ok());
+    otp.burn_next_fuse().unwrap(); // Fusible OTP avanza a 11
+    assert_eq!(
+        bind_state_to_silicon_otp(&[0x77u8; 32], 10, &otp).unwrap_err(),
+        "ERR_SILICON_OTP_ROLLBACK_DETECTED"
+    );
+}
+
+#[test]
+fn audit_42_dead_man_switch_physical_disk_vault_shredding() {
+    use h_pqc_transport::dead_man_switch::shred_vault_files_on_deadman_trigger;
+    let vault_path = "/tmp/hpqc_deadman_vault_test.hpqc_id";
+    std::fs::write(vault_path, b"SECRET_IDENTITY_MATERIAL_ON_SSD").unwrap();
+    assert!(std::path::Path::new(vault_path).exists());
+
+    shred_vault_files_on_deadman_trigger(&[vault_path]);
+    assert!(!std::path::Path::new(vault_path).exists());
+}

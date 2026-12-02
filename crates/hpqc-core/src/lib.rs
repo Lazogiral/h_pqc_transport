@@ -298,3 +298,5 @@ fn enclave_panic_abort(_info: &core::panic::PanicInfo) -> ! {
 }
 
 pub mod pqc_kem_core;
+
+pub mod power_masking;

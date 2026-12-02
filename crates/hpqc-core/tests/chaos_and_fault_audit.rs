@@ -150,3 +150,16 @@ fn chaos_07_silicon_no_std_hybrid_mlkem1024_x25519_key_exchange() {
     assert_eq!(ss_sat, ss_gnd);
     assert_ne!(ss_sat, [0u8; 32]);
 }
+
+#[test]
+fn chaos_08_dpa_ema_boolean_secret_masking_and_power_noise() {
+    use hpqc_core::power_masking::MaskedSecret32;
+
+    let secret = [0xC3u8; 32];
+    let mut masked = MaskedSecret32::from_secret(&secret, &[0x5Au8; 32]);
+    masked.refresh_masks(&[0x99u8; 32]);
+    masked.refresh_masks(&[0x12u8; 32]);
+
+    let recovered = masked.reconstruct_with_power_noise(&[0x77u8; 32]);
+    assert_eq!(recovered, secret);
+}

@@ -1,5 +1,6 @@
 use h_pqc_transport::{
-    dead_man_switch::DeadManWatchdog,
+    dead_man_switch::{shred_vault_files_on_deadman_trigger, DeadManWatchdog},
+    hardware_hsm_provider::{HardwareRootOfTrust, Tpm2HardwareEnclave},
     duress_vault::{DualSlotDuressVault, DuressUnlockOutcome},
     anti_rollback_store::AntiRollbackStore,
     handshake::{HybridNodeIdentity, HybridSignature},
@@ -343,6 +344,10 @@ async fn main() {
                 (s, engine, target_addr)
             };
 
+            let tpm_enclave = Tpm2HardwareEnclave::initialize_with_hardware_probe(transec_seed);
+            println!("[HARDWARE ROOT] Backend de confianza: {}", tpm_enclave.hardware_backend_name());
+            let vault_id_path = id_file.to_string();
+            let vault_state_path = format!("{}.state", id_file);
             let mut rollback_store = AntiRollbackStore::open_or_create(&format!("{}.state", id_file), &transec_seed).expect("Error almacen anti-rollback");
             let sas_code = compute_mutual_sas_words(
                 &local_id.ed25519_pk_bytes, &local_id.mldsa_pk_bytes, &peer_ed, &peer_mldsa,
@@ -366,7 +371,8 @@ async fn main() {
                     let mut wd = wd_monitor.lock().await;
                     wd.enforce_timeout();
                     if wd.is_wiped() {
-                        eprintln!("\r[ALERTA CRITICA] DEAD-MAN SWITCH ACTIVADO: Timeout sin pulso del operador. RAM purgada.");
+                        shred_vault_files_on_deadman_trigger(&[&vault_id_path, &vault_state_path]);
+                        eprintln!("\r[ALERTA CRITICA] DEAD-MAN SWITCH ACTIVADO: Bovedas en disco trituradas (3 pasadas) y RAM purgada.");
                         std::process::exit(1);
                     }
                 }

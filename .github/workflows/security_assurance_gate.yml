@@ -1,4 +1,4 @@
-name: HPQC-NEXUS V11.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V12.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -30,7 +30,7 @@ jobs:
         with:
           targets: thumbv7em-none-eabihf,riscv64gc-unknown-none-elf
 
-      - name: Run Embedded Silicon Core Chaos & PQC KEM Audits (7/7)
+      - name: Run Embedded Silicon Core Chaos & PQC KEM Audits (8/8)
         run: cargo test --manifest-path crates/hpqc-core/Cargo.toml --release
 
       - name: Cross-Compile Silicon Core for ARM Cortex-M4/M7 (Drones & Avionics)
@@ -45,7 +45,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (49/49)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (51/51)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
