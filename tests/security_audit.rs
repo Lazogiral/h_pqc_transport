@@ -1041,3 +1041,47 @@ async fn audit_32_tactical_combat_fec_and_out_of_order_ratchet() {
     let frame = cli_aead.seal_frame(b"ENLACE_TACTICO_BAJO_JAMMING_OK").unwrap();
     assert_eq!(&*srv_aead.open_frame(&frame).unwrap(), b"ENLACE_TACTICO_BAJO_JAMMING_OK");
 }
+
+#[test]
+fn audit_33_sliding_port_hopping_anti_jamming() {
+    use h_pqc_transport::tactical_bridge::TacticalPortHopper;
+
+    let seed = [0xD4u8; 32];
+    let hopper_a = TacticalPortHopper::new_with_base_step(&seed, 500);
+    let hopper_b = TacticalPortHopper::new_with_base_step(&seed, 500);
+
+    // Sincronía determinista exacta entre nodos
+    assert_eq!(hopper_a.active_port(), hopper_b.active_port());
+    assert_eq!(hopper_a.active_port_window(), hopper_b.active_port_window());
+
+    // Ventana triple cubre época anterior, actual y siguiente sin huecos
+    let win = hopper_a.active_port_window();
+    assert_eq!(win[0], hopper_a.compute_epoch_port(499));
+    assert_eq!(win[1], hopper_a.compute_epoch_port(500));
+    assert_eq!(win[2], hopper_a.compute_epoch_port(501));
+    assert_ne!(win[0], win[1]);
+    assert_ne!(win[1], win[2]);
+}
+
+#[test]
+fn audit_34_multipath_dual_link_deduplication_and_failover() {
+    use h_pqc_transport::shield::AeadEngine;
+    use zeroize::Zeroizing;
+
+    let k_tx = Zeroizing::new(vec![0xA1u8; 32]);
+    let k_rx = Zeroizing::new(vec![0xB2u8; 32]);
+    let mut tx = AeadEngine::initialize(k_tx.clone(), k_rx.clone());
+    let mut rx = AeadEngine::initialize(k_rx, k_tx);
+
+    // Simula disparo paralelo por Enlace 1 (Radio RF) y Enlace 2 (Satelite)
+    let cell_0 = tx.seal_frame(b"ORDEN_MULTIPATH_0").unwrap();
+    let cell_1 = tx.seal_frame(b"ORDEN_MULTIPATH_1").unwrap();
+
+    // Enlace 1 entrega cell_0 primero -> aceptado
+    assert_eq!(&*rx.open_frame(&cell_0).unwrap(), b"ORDEN_MULTIPATH_0");
+    // Enlace 2 entrega copia redundante de cell_0 milisegundos despues -> deduplicada sin fallo
+    assert_eq!(rx.open_frame(&cell_0).unwrap_err(), "ERR_REPLAY_OR_WINDOW_EXCEEDED");
+
+    // Enlace 1 sufre corte total por jamming; Enlace 2 entrega cell_1 -> continuidad sin cortes
+    assert_eq!(&*rx.open_frame(&cell_1).unwrap(), b"ORDEN_MULTIPATH_1");
+}

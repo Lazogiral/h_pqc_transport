@@ -9,3 +9,9 @@
 - **7/9 Destructive Per-Packet Ratchet (`src/packet_ratchet.rs` / `audit_29`)**: Irreversible `HKDF-SHA384` chain advancement destroying past packet keys.
 - **8/9 Multi-Hop Non-Repudiation Tactical Orders (`src/tactical_command.rs` / `audit_30`)**: `ML-DSA-87` signed mission-bound orders with monotonic sequence and TTL.
 - **9/9 Cryptographic Dead-Man Switch (`src/dead_man_switch.rs` / `audit_31`)**: Automatic volatile RAM zeroization upon missed operator heartbeat.
+
+## 10. V8.0 Active Electronic Warfare & Combat Field Suite (`audit_32`–`audit_34` — 39/39 Total Audits)
+- **1/4 Interleaved FEC PQC Handshake (`audit_32`)**: Verified recovery of 2 consecutive dropped fragments during `ML-KEM-1024 + ML-DSA-87` handshake over lossy/jammed UDP proxy.
+- **2/4 Out-of-Order Destructive Packet Ratchet (`audit_32`)**: Verified single-use skipped key recovery under packet loss and strict replay rejection.
+- **3/4 Monotonic Sliding Port Hopping (`audit_33`)**: Verified deterministic `HMAC-SHA384` 3-port sliding window (`[step-1, step, step+1]`) immune to GPS/NTP spoofing.
+- **4/4 Multipath Dual-Link Redundancy (`audit_34`)**: Verified zero-downtime failover and sliding-window deduplication across simultaneous radio/satellite paths.

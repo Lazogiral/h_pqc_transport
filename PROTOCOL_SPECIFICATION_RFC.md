@@ -28,3 +28,9 @@
 
 ## 7. Architectural Hardening & Attestation Modules
 - Includes bounded UDP fragment reassembly (`fragment_guard`), mandatory FIPS 140-3 POST/PCT startup checks (`fips_post`), heap-pinned `mlock` secret containers (`PinnedSecretBox`), `ML-DSA-87` signed CRL revocation (`revocation`), isochronous CBR cell pacing (`isochronous`), 6-word mutual SAS verification (`sas_verify`), and `SHA-384` binary-to-formal-spec attestation (`attestation`).
+
+## 8. V8.0 Combat & Electronic Warfare Hardening Extensions
+- **Interleaved FEC Handshake (`wire_handshake.rs`)**: Even/Odd XOR parity blocks (`P_even`, `P_odd`) recover up to 2 consecutive lost fragments under RF jamming without retransmission.
+- **In-Place Volatile Zeroization (`handshake.rs`)**: Direct `write_volatile` + `compiler_fence` overwrite on `ML-DSA-87` and `ML-KEM-1024` private key memory upon drop.
+- **Out-of-Order Destructive Ratchet (`packet_ratchet.rs`)**: Bounded skipped-key window (`MAX_SKIP_AHEAD = 64`, 5s TTL) tolerating UDP packet loss/reordering while preserving per-packet forward secrecy.
+- **Monotonic Anti-Spoofing TRANSEC & Sliding Port Hopping (`obfuscator.rs`, `tactical_bridge.rs`)**: Uses `CLOCK_MONOTONIC` (`Instant`) immune to GPS/GNSS/NTP clock spoofing, paired with 30s `HMAC-SHA384` port hopping and multipath dual-link deduplication.

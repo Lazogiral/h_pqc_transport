@@ -1,9 +1,12 @@
 use h_pqc_transport::{
+    dead_man_switch::DeadManWatchdog,
+    duress_vault::{DualSlotDuressVault, DuressUnlockOutcome},
     handshake::HybridNodeIdentity,
     keystore::EncryptedKeystore,
     obfuscator::{WireObfuscator, OBFUSCATED_INNER_MTU},
     rekey::{EpochTunnelEngine, RekeyPolicy, CTRL_APP_DATA, CTRL_REKEY_INIT, CTRL_REKEY_RESP},
     revocation::SovereignRevocationRegistry,
+    tactical_bridge::TacticalPortHopper,
     shield::AeadEngine,
     transport::WIRE_MTU,
     wire_handshake::{HandshakeReplayCache, StatelessCookieManager, WireHandshake},
@@ -61,6 +64,28 @@ fn load_or_create_identity(path: &str, pass: &str) -> HybridNodeIdentity {
     EncryptedKeystore::load_from_file(path, pass.as_bytes()).expect("Error cargando keystore")
 }
 
+fn load_identity_smart(path: &str, pass: &str) -> HybridNodeIdentity {
+    if path.ends_with(".vault") {
+        match DualSlotDuressVault::unlock_vault(path, pass.as_bytes()).expect("Error abriendo boveda de coaccion") {
+            DuressUnlockOutcome::OperationalSecret(blob) | DuressUnlockOutcome::DuressDecoyTriggered(blob) => {
+                let mut cur = 0;
+                let read_part = |b: &[u8], c: &mut usize| -> Vec<u8> {
+                    let l = u16::from_be_bytes([b[*c], b[*c + 1]]) as usize;
+                    *c += 2;
+                    let s = b[*c..*c + l].to_vec();
+                    *c += l;
+                    s
+                };
+                let ed = read_part(&blob, &mut cur);
+                let pq_sk = read_part(&blob, &mut cur);
+                let pq_pk = read_part(&blob, &mut cur);
+                return HybridNodeIdentity::from_raw_keypairs(&ed, &pq_sk, &pq_pk).expect("Blob de identidad invalido");
+            }
+        }
+    }
+    load_or_create_identity(path, pass)
+}
+
 fn print_public_card(label: &str, id: &HybridNodeIdentity) {
     println!("==================================================================");
     println!(" IDENTIDAD HIBRIDA POST-CUANTICA ({})", label);
@@ -108,6 +133,9 @@ async fn main() {
         eprintln!("  2) Generar identidad:   nexus_live init <archivo.hpqc_id> <clave>");
         eprintln!("  3) Modo Servidor:       nexus_live server <bind_ip:port> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
         eprintln!("  4) Modo Cliente:        nexus_live client <server_ip:port> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
+        eprintln!("  5) Salto Puertos Srv:   nexus_live hop-server <bind_ip> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
+        eprintln!("  6) Salto Puertos Cli:   nexus_live hop-client <server_ip> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
+        eprintln!("  7) Boveda Coaccion:     nexus_live duress-init <archivo.vault> <clave_real> <clave_coaccion>");
         return;
     }
 
@@ -117,13 +145,39 @@ async fn main() {
             SystemRandom::new().fill(&mut key).expect("ERR_RNG");
             println!("CLAVE TRANSEC DE MISION (32B Hex): {}", to_hex(&key));
         }
+        "duress-init" => {
+            if args.len() < 5 {
+                eprintln!("Uso: nexus_live duress-init <archivo.vault> <clave_real> <clave_coaccion>");
+                return;
+            }
+            let vpath = args.get(2).unwrap();
+            let real_pw = args.get(3).unwrap().as_bytes();
+            let duress_pw = args.get(4).unwrap().as_bytes();
+            let pack_id = |id: &HybridNodeIdentity| -> Zeroizing<Vec<u8>> {
+                let (ed, pq_sk) = id.export_pkcs8_and_pqc().expect("Export error");
+                let mut out = Zeroizing::new(Vec::new());
+                out.extend_from_slice(&(ed.len() as u16).to_be_bytes());
+                out.extend_from_slice(&ed);
+                out.extend_from_slice(&(pq_sk.len() as u16).to_be_bytes());
+                out.extend_from_slice(&pq_sk);
+                out.extend_from_slice(&(id.mldsa_pk_bytes.len() as u16).to_be_bytes());
+                out.extend_from_slice(&id.mldsa_pk_bytes);
+                out
+            };
+            let real_id = HybridNodeIdentity::generate();
+            let decoy_id = HybridNodeIdentity::generate();
+            DualSlotDuressVault::create_vault(vpath, real_pw, &pack_id(&real_id), duress_pw, &pack_id(&decoy_id))
+                .expect("Error creando boveda dual");
+            print_public_card("IDENTIDAD REAL (Ranura 1)", &real_id);
+            print_public_card("IDENTIDAD SENUELO (Ranura 2 - Coaccion)", &decoy_id);
+        }
         "init" => {
             let file = args.get(2).map(String::as_str).unwrap_or("mi_nodo.hpqc_id");
             let pass = args.get(3).map(String::as_str).unwrap_or("ClaveTactica2026!");
             let id = load_or_create_identity(file, pass);
             print_public_card(file, &id);
         }
-        "server" | "client" => {
+        "server" | "client" | "hop-server" | "hop-client" => {
             if args.len() < 8 {
                 eprintln!("Faltan argumentos: <ip:port> <archivo.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
                 return;
@@ -135,7 +189,7 @@ async fn main() {
             let peer_mldsa = from_hex(args.get(6).unwrap()).expect("ML-DSA-87 PK hex invalido");
             let transec_seed = derive_transec_seed(args.get(7).unwrap());
 
-            let local_id = load_or_create_identity(id_file, pass);
+            let local_id = load_identity_smart(id_file, pass);
             let crl_registry = SovereignRevocationRegistry::new(
                 local_id.ed25519_pk_bytes.clone(),
                 local_id.mldsa_pk_bytes.clone(),
@@ -150,12 +204,21 @@ async fn main() {
             acl.insert(peer_node_id);
 
             let obf = Arc::new(WireObfuscator::new(transec_seed));
+            let hopper = Arc::new(TacticalPortHopper::new(&transec_seed));
+            let is_hopping = mode.starts_with("hop-");
+            let is_server = mode.ends_with("server");
 
-            let (sock, aead_engine, peer_addr) = if mode == "server" {
-                let s = Arc::new(UdpSocket::bind(addr_str).await.expect("No se pudo abrir puerto UDP"));
+            let resolved_addr_str = if is_hopping {
+                format!("{}:{}", addr_str, hopper.active_port())
+            } else {
+                addr_str.to_string()
+            };
+
+            let (sock, aead_engine, peer_addr) = if is_server {
+                let s = Arc::new(UdpSocket::bind(&resolved_addr_str).await.expect("No se pudo abrir puerto UDP"));
                 let cookie_mgr = StatelessCookieManager::new();
                 let replay_cache = HandshakeReplayCache::new();
-                println!("[SERVIDOR] Escuchando en {} (TRANSEC + Zero-Trust ACL + FEC)...", addr_str);
+                println!("[SERVIDOR] Escuchando en {} (TRANSEC + Zero-Trust ACL + FEC + Hop={})...", resolved_addr_str, is_hopping);
                 let (p_addr, _nid, engine) = WireHandshake::accept_over_udp(
                     &s, &local_id, &cookie_mgr, &replay_cache, &acl, &obf,
                 )
@@ -164,7 +227,8 @@ async fn main() {
                 println!("[SERVIDOR] Tunel Post-Cuantico Isocrono establecido con {}!", p_addr);
                 (s, engine, p_addr)
             } else {
-                let target_addr: SocketAddr = addr_str.parse().expect("Direccion ip:port invalida");
+                let primary_str = resolved_addr_str.split(',').next().unwrap();
+                let target_addr: SocketAddr = primary_str.parse().expect("Direccion ip:port invalida");
                 let s = Arc::new(UdpSocket::bind("0.0.0.0:0").await.expect("Error socket local"));
                 println!("[CLIENTE] Iniciando Handshake Hibrido Post-Cuantico hacia {}...", target_addr);
                 let engine = WireHandshake::connect_over_udp(
@@ -179,6 +243,23 @@ async fn main() {
             let tunnel = Arc::new(Mutex::new(EpochTunnelEngine::new(
                 aead_engine, RekeyPolicy::default(),
             )));
+            let dms_pin = [0x42u8; 32];
+            let watchdog = Arc::new(Mutex::new(DeadManWatchdog::arm(
+                &transec_seed, dms_pin, Duration::from_secs(120),
+            )));
+            let wd_monitor = watchdog.clone();
+            tokio::spawn(async move {
+                let mut check_iv = tokio::time::interval(Duration::from_secs(2));
+                loop {
+                    check_iv.tick().await;
+                    let mut wd = wd_monitor.lock().await;
+                    wd.enforce_timeout();
+                    if wd.is_wiped() {
+                        eprintln!("\r[ALERTA CRITICA] DEAD-MAN SWITCH ACTIVADO: Timeout sin pulso del operador. RAM purgada.");
+                        std::process::exit(1);
+                    }
+                }
+            });
             let tx_queue: Arc<Mutex<std::collections::VecDeque<Vec<u8>>>> =
                 Arc::new(Mutex::new(std::collections::VecDeque::new()));
 
@@ -187,6 +268,8 @@ async fn main() {
             let tx_tunnel = tunnel.clone();
             let tx_q = tx_queue.clone();
             let tx_obf = obf.clone();
+            let tx_hopper = hopper.clone();
+            let tx_backup_addr: Option<String> = addr_str.split(',').nth(1).map(|s| s.trim().to_string());
             tokio::spawn(async move {
                 let mut ticker = tokio::time::interval(Duration::from_millis(50));
                 loop {
@@ -201,7 +284,18 @@ async fn main() {
                     if let Ok(inner_992) = seal_inner_992(&mut t_guard.active_engine, &next_payload) {
                         drop(t_guard);
                         if let Ok(wire_1024) = tx_obf.cloak_packet(&inner_992) {
-                            let _ = tx_sock.send_to(&wire_1024, peer_addr).await;
+                            let dest_addr = if is_hopping && !is_server {
+                                SocketAddr::new(peer_addr.ip(), tx_hopper.active_port())
+                            } else {
+                                peer_addr
+                            };
+                            let _ = tx_sock.send_to(&wire_1024, dest_addr).await;
+                            // Si hay enlace secundario Multipath (ej. Radio + Satelite), dispara copia redundante
+                            if let Some(backup_str) = tx_backup_addr.as_ref() {
+                                if let Ok(b_addr) = backup_str.parse::<SocketAddr>() {
+                                    let _ = tx_sock.send_to(&wire_1024, b_addr).await;
+                                }
+                            }
                         }
                     }
                 }
@@ -293,6 +387,16 @@ async fn main() {
             while let Ok(Some(line)) = lines.next_line().await {
                 let trimmed = line.trim();
                 if trimmed.is_empty() { continue; }
+                let _ = watchdog.lock().await.operator_heartbeat(&dms_pin);
+                if trimmed == "/panico" {
+                    watchdog.lock().await.trigger_immediate_wipe();
+                    eprintln!("[PANICO] Autodestruccion volatil ejecutada.");
+                    std::process::exit(0);
+                }
+                if trimmed == "/pulso" {
+                    println!("[WATCHDOG] Pulso de operador confirmado (+120s).");
+                    continue;
+                }
                 if let Some(file_path) = trimmed.strip_prefix("/enviar ") {
                     let path = Path::new(file_path.trim());
                     let Ok(bytes) = fs::read(path) else {

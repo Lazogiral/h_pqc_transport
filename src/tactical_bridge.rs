@@ -2,20 +2,53 @@ use crate::domain_signer::{DomainBoundSigner, SignatureDomain};
 use crate::handshake::HybridNodeIdentity;
 use crate::shield::AeadEngine;
 use ring::hmac;
+use std::time::Instant;
 use zeroize::Zeroizing;
+
+pub const HOP_INTERVAL_SECS: u64 = 30;
 
 pub struct TacticalPortHopper {
     hop_key: hmac::Key,
+    boot_instant: Instant,
+    base_step: u64,
 }
 
 impl TacticalPortHopper {
     pub fn new(shared_hop_seed: &[u8; 32]) -> Self {
-        Self { hop_key: hmac::Key::new(hmac::HMAC_SHA384, shared_hop_seed) }
+        Self::new_with_base_step(shared_hop_seed, 0)
     }
+
+    pub fn new_with_base_step(shared_hop_seed: &[u8; 32], base_step: u64) -> Self {
+        Self {
+            hop_key: hmac::Key::new(hmac::HMAC_SHA384, shared_hop_seed),
+            boot_instant: Instant::now(),
+            base_step,
+        }
+    }
+
+    pub fn current_monotonic_step(&self) -> u64 {
+        let elapsed = self.boot_instant.elapsed().as_secs() / HOP_INTERVAL_SECS;
+        self.base_step.saturating_add(elapsed)
+    }
+
     pub fn compute_epoch_port(&self, epoch_step: u64) -> u16 {
         let tag = hmac::sign(&self.hop_key, &epoch_step.to_be_bytes());
         let raw = u16::from_be_bytes([tag.as_ref()[0], tag.as_ref()[1]]);
         10_000 + (raw % 55_000)
+    }
+
+    pub fn active_port(&self) -> u16 {
+        self.compute_epoch_port(self.current_monotonic_step())
+    }
+
+    /// Devuelve los 3 puertos activos en ventana de gracia [step-1, step, step+1]
+    pub fn active_port_window(&self) -> [u16; 3] {
+        let step = self.current_monotonic_step();
+        [
+            self.compute_epoch_port(step.saturating_sub(1)),
+            self.compute_epoch_port(step),
+            self.compute_epoch_port(step.saturating_add(1)),
+        ]
     }
 }
 
