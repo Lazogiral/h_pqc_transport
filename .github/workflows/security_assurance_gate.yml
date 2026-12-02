@@ -45,15 +45,12 @@ jobs:
       - name: Checkout Sovereign Repository
         uses: actions/checkout@v4
 
-      - name: Install Lean 4 Compiler
-        uses: leanprover/lean-action@v1
-        with:
-          auto-config: false
-          build: false
-          test: false
-          lint: false
-          axiom-audit: false
-          use-github-cache: false
+      - name: Install Lean 4 Compiler via Official Elan Release
+        run: |
+          curl -fL https://github.com -o /tmp/elan.tar.gz
+          tar -xzf /tmp/elan.tar.gz -C /tmp
+          /tmp/elan-init -y --default-toolchain leanprover/lean4:stable
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
 
       - name: Verify All 10 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
         run: |
