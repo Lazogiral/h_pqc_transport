@@ -2,6 +2,7 @@ use h_pqc_transport::{
     dead_man_switch::DeadManWatchdog,
     duress_vault::{DualSlotDuressVault, DuressUnlockOutcome},
     handshake::{HybridNodeIdentity, HybridSignature},
+    mesh_router::{MeshAction, TacticalMeshRouter},
     tactical_command::TacticalCommandEnvelope,
     keystore::EncryptedKeystore,
     obfuscator::{WireObfuscator, OBFUSCATED_INNER_MTU},
@@ -195,6 +196,7 @@ async fn main() {
         eprintln!("  5) Salto Puertos Srv:   nexus_live hop-server <bind_ip> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
         eprintln!("  6) Salto Puertos Cli:   nexus_live hop-client <server_ip> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
         eprintln!("  7) Boveda Coaccion:     nexus_live duress-init <archivo.vault> <clave_real> <clave_coaccion>");
+        eprintln!("  8) Dron Rele Malla:     nexus_live mesh-relay <bind_ip:port> <mi.hpqc_id> <clave> <dest_node_id_hex> <next_hop_ip:port> <transec_psk>");
         return;
     }
 
@@ -203,6 +205,44 @@ async fn main() {
             let mut key = [0u8; 32];
             SystemRandom::new().fill(&mut key).expect("ERR_RNG");
             println!("CLAVE TRANSEC DE MISION (32B Hex): {}", to_hex(&key));
+        }
+        "mesh-relay" => {
+            if args.len() < 8 {
+                eprintln!("Uso: nexus_live mesh-relay <bind_ip:port> <mi.hpqc_id> <clave> <dest_node_id_hex> <next_hop_ip:port> <transec_psk>");
+                return;
+            }
+            let bind_str = args.get(2).unwrap();
+            let id_file = args.get(3).unwrap();
+            let pass = args.get(4).unwrap();
+            let dest_hex = from_hex(args.get(5).unwrap()).expect("dest_node_id_hex invalido");
+            let mut dest_nid = [0u8; 48];
+            dest_nid.copy_from_slice(&dest_hex[..48]);
+            let next_hop: SocketAddr = args.get(6).unwrap().parse().expect("next_hop ip:port invalido");
+            let transec_seed = derive_transec_seed(args.get(7).unwrap());
+
+            let local_id = load_identity_smart(id_file, pass);
+            let obf = WireObfuscator::new(transec_seed);
+            let mut router = TacticalMeshRouter::new(local_id.node_id());
+            router.add_route(dest_nid, next_hop);
+
+            let sock = UdpSocket::bind(bind_str).await.expect("No se pudo abrir socket mesh-relay");
+            println!("[MESH-RELAY V8.0.0] Dron/Repetidor ciego activo en {} -> reenviando hacia {}", bind_str, next_hop);
+            let mut buf = [0u8; WIRE_MTU];
+            loop {
+                let Ok((n, src)) = sock.recv_from(&mut buf).await else { continue };
+                if n != WIRE_MTU { continue; }
+                let Ok(inner_992) = obf.uncloak_packet(&buf) else { continue };
+                match router.process_incoming_cell(&inner_992) {
+                    MeshAction::ForwardTo { next_hop: hop, cell_992 } => {
+                        if let Ok(recloaked) = obf.cloak_packet(&cell_992) {
+                            let _ = sock.send_to(&recloaked, hop).await;
+                            println!("[MESH-RELAY] Celda re-ofuscada y reenviada desde {} -> {} (TTL={})", src, hop, cell_992[1]);
+                        }
+                    }
+                    MeshAction::DeliverLocal(_) => println!("[MESH-RELAY] Celda recibida para este nodo local."),
+                    MeshAction::Drop => {}
+                }
+            }
         }
         "duress-init" => {
             if args.len() < 5 {

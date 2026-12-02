@@ -1095,7 +1095,7 @@ fn audit_35_blind_multihop_tactical_mesh_routing() {
     use std::net::{IpAddr, Ipv4Addr, SocketAddr};
     use zeroize::Zeroizing;
 
-    let patrol = HybridNodeIdentity::generate();
+    let _patrol = HybridNodeIdentity::generate();
     let drone_relay = HybridNodeIdentity::generate();
     let hq_command = HybridNodeIdentity::generate();
 

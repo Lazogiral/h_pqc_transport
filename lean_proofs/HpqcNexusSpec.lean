@@ -1,5 +1,5 @@
 /-
-  HPQC-NEXUS V7.0.0 - ESPECIFICACION FORMAL Y TEOREMAS VERIFICADOS EN LEAN 4
+  HPQC-NEXUS V8.0.0 - ESPECIFICACION FORMAL Y TEOREMAS VERIFICADOS EN LEAN 4
   Verificacion mecanizada de invariantes de transporte, anti-replay,
   no-desbordamiento y bloqueo irreversible post-purga.
 -/
