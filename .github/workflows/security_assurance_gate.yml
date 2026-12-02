@@ -1,4 +1,4 @@
-name: HPQC-NEXUS V15.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V16.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -30,7 +30,7 @@ jobs:
         with:
           targets: thumbv7em-none-eabihf,riscv64gc-unknown-none-elf
 
-      - name: Run Embedded Silicon Core Chaos & PQC KEM Audits (14/14)
+      - name: Run Embedded Silicon Core Chaos & PQC KEM Audits (15/15)
         run: cargo test --manifest-path crates/hpqc-core/Cargo.toml --release
 
       - name: Cross-Compile Silicon Core for ARM Cortex-M4/M7 (Drones & Avionics)

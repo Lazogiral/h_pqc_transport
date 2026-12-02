@@ -1421,3 +1421,15 @@ fn audit_47_strict_anti_downgrade_rejects_classical_only_or_null_pqc() {
         "ERR_QUANTUM_DOWNGRADE_ATTEMPT_MLDSA87_MISSING_OR_TRUNCATED"
     );
 }
+
+#[test]
+fn audit_48_real_linux_tpm2_nv_counter_probe_fails_closed_without_chip() {
+    use h_pqc_transport::tpm2_real_nv_counter::LinuxTpm2NvCounter;
+    // En entornos virtuales sin chip TPM 2.0 físico en /dev/tpmrm0 debe fallar cerrado de forma segura
+    if !std::path::Path::new("/dev/tpmrm0").exists() && !std::path::Path::new("/dev/tpm0").exists() {
+        assert_eq!(
+            LinuxTpm2NvCounter::connect("0x01800001").unwrap_err(),
+            "ERR_NO_PHYSICAL_TPM2_DEVICE_IN_DEV"
+        );
+    }
+}

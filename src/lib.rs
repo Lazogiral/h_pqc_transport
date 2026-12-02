@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod tpm2_real_nv_counter;
 pub mod hybrid_downgrade_guard;
 pub mod crypto_shred_storage;
 pub mod rf_link_shield;

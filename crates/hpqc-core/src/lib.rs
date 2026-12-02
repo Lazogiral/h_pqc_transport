@@ -310,3 +310,5 @@ pub mod hardware_interlock;
 pub mod dma_mailbox;
 
 pub mod dual_enclave_voter;
+
+pub mod hil_trigger;

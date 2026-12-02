@@ -294,3 +294,29 @@ fn chaos_14_byzantine_dual_enclave_voter_blocks_single_chip_compromise() {
     let vb = b_clean.compute_independent_vote_token(101, 2, &legit_cmd).unwrap();
     assert_eq!(byzantine_hardware_comparator(&mut a_clean, &mut b_clean, &va, &vb).unwrap(), va);
 }
+
+#[test]
+fn chaos_15_hil_oscilloscope_trigger_wraps_critical_crypto() {
+    use hpqc_core::hil_trigger::{measure_with_hardware_trigger, OscilloscopeTriggerPin};
+
+    struct MockScopePin {
+        pub transitions: u32,
+        pub is_high: bool,
+    }
+    impl OscilloscopeTriggerPin for MockScopePin {
+        fn set_trigger_high(&mut self) {
+            self.is_high = true;
+            self.transitions += 1;
+        }
+        fn set_trigger_low(&mut self) {
+            self.is_high = false;
+            self.transitions += 1;
+        }
+    }
+
+    let mut pin = MockScopePin { transitions: 0, is_high: false };
+    let out = measure_with_hardware_trigger(&mut pin, || 0x1337_BEEF_u32);
+    assert_eq!(out, 0x1337_BEEF);
+    assert_eq!(pin.transitions, 2);
+    assert!(!pin.is_high);
+}
