@@ -48,7 +48,6 @@ jobs:
       - name: Install Lean 4 Toolchain (Official lean-action)
         uses: leanprover/lean-action@v1
         with:
-          lean-version: leanprover/lean4:stable
           use-github-cache: false
           build: false
 
