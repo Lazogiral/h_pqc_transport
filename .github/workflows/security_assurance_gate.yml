@@ -45,7 +45,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (44/44)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (49/49)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary

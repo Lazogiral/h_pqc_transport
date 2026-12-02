@@ -3,7 +3,7 @@ use h_pqc_transport::{
     duress_vault::{DualSlotDuressVault, DuressUnlockOutcome},
     anti_rollback_store::AntiRollbackStore,
     handshake::{HybridNodeIdentity, HybridSignature},
-    mesh_router::{MeshAction, TacticalMeshRouter, MESH_MAGIC},
+    mesh_router::{MeshAction, TacticalMeshRouter},
     tactical_command::TacticalCommandEnvelope,
     tun_device::TacticalTunInterface,
     keystore::EncryptedKeystore,
@@ -426,7 +426,7 @@ async fn main() {
             println!("\n[CANAL ACTIVO] Escribe un mensaje y presiona ENTER, o usa: /enviar <ruta_archivo>\n");
 
             // TAREA 2: Receptor con desenmascarado TRANSEC, Rekeying automático y validación SHA-384
-            let via_relay: Option<(SocketAddr, [u8; 48])> = args.windows(3).find(|w| w[0] == "--via-relay").map(|w| {
+            let _via_relay: Option<(SocketAddr, [u8; 48])> = args.windows(3).find(|w| w[0] == "--via-relay").map(|w| {
                 let r_addr: SocketAddr = w[1].parse().expect("relay ip:port invalido");
                 let d_hex = from_hex(&w[2]).expect("dest_node_id_hex invalido");
                 let mut nid = [0u8; 48];
@@ -434,7 +434,7 @@ async fn main() {
                 println!("[MALLA E2E] Enrutamiento ciego activado via Dron Rele {}", r_addr);
                 (r_addr, nid)
             });
-            let mut local_mesh_rx = TacticalMeshRouter::new(local_id.node_id());
+            let _local_mesh_rx = TacticalMeshRouter::new(local_id.node_id());
 
             let tun_ifname: Option<String> = args.windows(2).find(|w| w[0] == "--tun").map(|w| w[1].clone());
             let tun_dev: Option<Arc<std::sync::Mutex<TacticalTunInterface>>> = tun_ifname.map(|name| {
@@ -502,7 +502,7 @@ async fn main() {
             let rx_q = tx_queue.clone();
             let rx_obf = obf.clone();
             let rx_tun = tun_dev.clone();
-            let mut local_mesh_rx = TacticalMeshRouter::new(local_id.node_id());
+            let _local_mesh_rx = TacticalMeshRouter::new(local_id.node_id());
             let rx_peer_ed = peer_ed.clone();
             let rx_peer_pq = peer_mldsa.clone();
             tokio::spawn(async move {
