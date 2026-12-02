@@ -296,3 +296,5 @@ mod kani_formal_proofs {
 fn enclave_panic_abort(_info: &core::panic::PanicInfo) -> ! {
     loop {}
 }
+
+pub mod pqc_kem_core;

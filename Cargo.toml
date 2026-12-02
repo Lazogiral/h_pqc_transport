@@ -1,0 +1,27 @@
+[package]
+name = "h_pqc_transport"
+version = "11.0.0"
+edition = "2021"
+description = "HPQC-NEXUS V11.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
+
+[dependencies]
+ring = "0.17.8"
+pqcrypto-mlkem = "0.1.0"
+pqcrypto-mldsa = "0.1.1"
+pqcrypto-traits = "0.3.5"
+ed25519-dalek = { version = "2.1.1", features = ["rand_core", "pkcs8"] }
+subtle = "2.5.0"
+zeroize = { version = "1.8.1", features = ["derive"] }
+rand_core = "0.6.4"
+argon2 = "0.5.3"
+tokio = { version = "1.41.1", features = ["full"] }
+libc = "0.2.164"
+
+[dev-dependencies]
+hpqc-core = { path = "crates/hpqc-core" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

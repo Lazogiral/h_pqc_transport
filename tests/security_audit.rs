@@ -1255,3 +1255,27 @@ fn audit_38_post_quantum_m_of_n_threshold_command_quorum() {
     order.add_cosignature(&cmd2);
     assert_eq!(order.verify_quorum(&council, 2, 900, &mut last_seq).unwrap(), b"MANIOBRA_ORBITAL_SAT_LEO_01");
 }
+
+#[test]
+fn audit_39_persistent_anti_rollback_store_across_node_reboot() {
+    use h_pqc_transport::anti_rollback_store::AntiRollbackStore;
+    let path = "/tmp/hpqc_audit39_state.bin";
+    let _ = std::fs::remove_file(path);
+    let seed = [0x91u8; 32];
+
+    {
+        let mut store = AntiRollbackStore::open_or_create(path, &seed).unwrap();
+        store.advance_command_seq(15).unwrap();
+        store.advance_crl_version(4).unwrap();
+    }
+
+    // Simula reinicio completo del nodo en terreno
+    let mut rebooted = AntiRollbackStore::open_or_create(path, &seed).unwrap();
+    assert_eq!(rebooted.last_command_seq, 15);
+    assert_eq!(rebooted.last_crl_version, 4);
+    assert_eq!(rebooted.advance_command_seq(15).unwrap_err(), "ERR_PERSISTENT_COMMAND_REPLAY_BLOCKED");
+    assert_eq!(rebooted.advance_crl_version(3).unwrap_err(), "ERR_PERSISTENT_CRL_ROLLBACK_BLOCKED");
+    rebooted.advance_command_seq(16).unwrap();
+    let _ = std::fs::remove_file(path);
+}
+

@@ -133,3 +133,20 @@ fn chaos_06_nist_sp800_90b_trng_health_and_dual_conditioning() {
     assert_ne!(seed, [0u8; 32]);
     assert!(healthy_hw.iter().all(|&b| b == 0x00), "Buffer TRNG debe quedar borrado en 0x00");
 }
+
+#[test]
+fn chaos_07_silicon_no_std_hybrid_mlkem1024_x25519_key_exchange() {
+    use hpqc_core::pqc_kem_core::{silicon_hybrid_encapsulate, SiliconHybridKemInitiator};
+    use rand_chacha::rand_core::SeedableRng;
+    use rand_chacha::ChaCha20Rng;
+
+    let mut rng_sat = ChaCha20Rng::from_seed([0x11u8; 32]);
+    let mut rng_gnd = ChaCha20Rng::from_seed([0x22u8; 32]);
+
+    let sat_init = SiliconHybridKemInitiator::generate(&mut rng_sat);
+    let (ct_bundle, ss_gnd) = silicon_hybrid_encapsulate(&mut rng_gnd, &sat_init.public_bundle).unwrap();
+    let ss_sat = sat_init.decapsulate(&ct_bundle);
+
+    assert_eq!(ss_sat, ss_gnd);
+    assert_ne!(ss_sat, [0u8; 32]);
+}

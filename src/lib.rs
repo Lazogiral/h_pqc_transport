@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod anti_rollback_store;
 pub mod threshold_command;
 pub mod tun_device;
 pub mod mesh_router;

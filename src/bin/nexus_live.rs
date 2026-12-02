@@ -1,8 +1,9 @@
 use h_pqc_transport::{
     dead_man_switch::DeadManWatchdog,
     duress_vault::{DualSlotDuressVault, DuressUnlockOutcome},
+    anti_rollback_store::AntiRollbackStore,
     handshake::{HybridNodeIdentity, HybridSignature},
-    mesh_router::{MeshAction, TacticalMeshRouter},
+    mesh_router::{MeshAction, TacticalMeshRouter, MESH_MAGIC},
     tactical_command::TacticalCommandEnvelope,
     tun_device::TacticalTunInterface,
     keystore::EncryptedKeystore,
@@ -342,6 +343,7 @@ async fn main() {
                 (s, engine, target_addr)
             };
 
+            let mut rollback_store = AntiRollbackStore::open_or_create(&format!("{}.state", id_file), &transec_seed).expect("Error almacen anti-rollback");
             let sas_code = compute_mutual_sas_words(
                 &local_id.ed25519_pk_bytes, &local_id.mldsa_pk_bytes, &peer_ed, &peer_mldsa,
             );
@@ -378,6 +380,14 @@ async fn main() {
             let tx_q = tx_queue.clone();
             let tx_obf = obf.clone();
             let tx_hopper = hopper.clone();
+            let tx_via_relay: Option<(SocketAddr, [u8; 48])> = args.windows(3).find(|w| w[0] == "--via-relay").map(|w| {
+                let r_addr: SocketAddr = w[1].parse().expect("relay ip:port invalido");
+                let d_hex = from_hex(&w[2]).expect("dest_node_id_hex invalido");
+                let mut nid = [0u8; 48];
+                nid.copy_from_slice(&d_hex[..48]);
+                println!("[MALLA E2E] Enrutamiento ciego activado via Dron Rele {}", r_addr);
+                (r_addr, nid)
+            });
             let tx_backup_addr: Option<String> = addr_str.split(',').nth(1).map(|s| s.trim().to_string());
             tokio::spawn(async move {
                 let mut ticker = tokio::time::interval(Duration::from_millis(50));
@@ -392,12 +402,15 @@ async fn main() {
                     let next_payload = tx_q.lock().await.pop_front().unwrap_or_default();
                     if let Ok(inner_992) = seal_inner_992(&mut t_guard.active_engine, &next_payload) {
                         drop(t_guard);
-                        if let Ok(wire_1024) = tx_obf.cloak_packet(&inner_992) {
-                            let dest_addr = if is_hopping && !is_server {
-                                SocketAddr::new(peer_addr.ip(), tx_hopper.active_port())
-                            } else {
-                                peer_addr
-                            };
+                        let out_cell = if let Some((_, dest_nid)) = tx_via_relay {
+                            let mut pkt_id = [0u8; 16];
+                            use ring::rand::SecureRandom; let _ = ring::rand::SystemRandom::new().fill(&mut pkt_id);
+                            TacticalMeshRouter::wrap_for_mesh(pkt_id, dest_nid, &inner_992).unwrap_or(inner_992)
+                        } else { inner_992 };
+                        if let Ok(wire_1024) = tx_obf.cloak_packet(&out_cell) {
+                            let dest_addr = if let Some((r_addr, _)) = tx_via_relay { r_addr }
+                            else if is_hopping && !is_server { SocketAddr::new(peer_addr.ip(), tx_hopper.active_port()) }
+                            else { peer_addr };
                             let _ = tx_sock.send_to(&wire_1024, dest_addr).await;
                             // Si hay enlace secundario Multipath (ej. Radio + Satelite), dispara copia redundante
                             if let Some(backup_str) = tx_backup_addr.as_ref() {
@@ -413,6 +426,16 @@ async fn main() {
             println!("\n[CANAL ACTIVO] Escribe un mensaje y presiona ENTER, o usa: /enviar <ruta_archivo>\n");
 
             // TAREA 2: Receptor con desenmascarado TRANSEC, Rekeying automático y validación SHA-384
+            let via_relay: Option<(SocketAddr, [u8; 48])> = args.windows(3).find(|w| w[0] == "--via-relay").map(|w| {
+                let r_addr: SocketAddr = w[1].parse().expect("relay ip:port invalido");
+                let d_hex = from_hex(&w[2]).expect("dest_node_id_hex invalido");
+                let mut nid = [0u8; 48];
+                nid.copy_from_slice(&d_hex[..48]);
+                println!("[MALLA E2E] Enrutamiento ciego activado via Dron Rele {}", r_addr);
+                (r_addr, nid)
+            });
+            let mut local_mesh_rx = TacticalMeshRouter::new(local_id.node_id());
+
             let tun_ifname: Option<String> = args.windows(2).find(|w| w[0] == "--tun").map(|w| w[1].clone());
             let tun_dev: Option<Arc<std::sync::Mutex<TacticalTunInterface>>> = tun_ifname.map(|name| {
                 let dev = TacticalTunInterface::create(&name).expect("Error creando interfaz TUN (requiere CAP_NET_ADMIN)");
@@ -447,11 +470,39 @@ async fn main() {
                 });
             }
 
+            if is_hopping && is_server {
+                let hop_ref = hopper.clone();
+                let bind_ip = sock.local_addr().unwrap().ip();
+                let fwd_sock = sock.clone();
+                let local_dest = sock.local_addr().unwrap();
+                tokio::spawn(async move {
+                    let mut bound_ports = std::collections::HashSet::new();
+                    bound_ports.insert(local_dest.port());
+                    loop {
+                        for p in hop_ref.active_port_window() {
+                            if bound_ports.insert(p) {
+                                if let Ok(extra_s) = UdpSocket::bind(format!("{}:{}", bind_ip, p)).await {
+                                    let f_sock = fwd_sock.clone();
+                                    tokio::spawn(async move {
+                                        let mut b = [0u8; WIRE_MTU];
+                                        while let Ok((n, _)) = extra_s.recv_from(&mut b).await {
+                                            if n == WIRE_MTU { let _ = f_sock.send_to(&b, local_dest).await; }
+                                        }
+                                    });
+                                }
+                            }
+                        }
+                        tokio::time::sleep(Duration::from_secs(5)).await;
+                    }
+                });
+            }
+
             let rx_sock = sock.clone();
             let rx_tunnel = tunnel.clone();
             let rx_q = tx_queue.clone();
             let rx_obf = obf.clone();
             let rx_tun = tun_dev.clone();
+            let mut local_mesh_rx = TacticalMeshRouter::new(local_id.node_id());
             let rx_peer_ed = peer_ed.clone();
             let rx_peer_pq = peer_mldsa.clone();
             tokio::spawn(async move {
@@ -461,7 +512,7 @@ async fn main() {
                 let mut current_file_data: Vec<u8> = Vec::new();
                 let mut file_hasher = Context::new(&SHA384);
                 let mut stream_reassembly: std::collections::HashMap<u32, std::collections::BTreeMap<u16, Vec<u8>>> = std::collections::HashMap::new();
-                let mut last_cmd_seq: u64 = 0;
+                let mut last_cmd_seq: u64 = rollback_store.last_command_seq;
 
                 loop {
                     let Ok((n, _)) = rx_sock.recv_from(&mut rx_buf).await else { continue };
@@ -516,7 +567,7 @@ async fn main() {
                                 APP_TACTICAL_CMD => {
                                     if let Ok(env) = deserialize_tactical_order(final_body) {
                                         match env.verify_and_execute(&rx_peer_ed, &rx_peer_pq, env.mission_id, &mut last_cmd_seq) {
-                                            Ok(cmd_b) => println!("\r[ORDEN MANDO VERIFICADA | Mision #{} | Seq #{}]: {}\n> ", env.mission_id, env.command_seq, String::from_utf8_lossy(cmd_b)),
+                                            Ok(cmd_b) => { let _ = rollback_store.advance_command_seq(last_cmd_seq); println!("\r[ORDEN MANDO VERIFICADA | Mision #{} | Seq #{}]: {}\n> ", env.mission_id, env.command_seq, String::from_utf8_lossy(cmd_b)); },
                                             Err(e) => println!("\r[ALERTA ORDEN RECHAZADA]: {}\n> ", e),
                                         }
                                     }
