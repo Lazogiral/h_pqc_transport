@@ -1,4 +1,6 @@
 #![allow(dead_code)]
+pub mod hybrid_downgrade_guard;
+pub mod crypto_shred_storage;
 pub mod rf_link_shield;
 pub mod human_factor_mfa;
 pub mod hardware_hsm_provider;

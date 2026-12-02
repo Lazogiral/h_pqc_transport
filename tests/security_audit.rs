@@ -1383,3 +1383,41 @@ fn audit_45_macsec_l2_encryption_fhss_and_adaptive_jamming_control() {
     assert_eq!(jam.record_link_sample(20, 12), ElectronicWarfareProfile::SevereJammingSurvival250ms);
     assert_eq!(jam.active_tick_ms(), 250);
 }
+
+#[test]
+fn audit_46_instant_o1_crypto_shredding_defeats_ssd_nand_wear_leveling() {
+    use h_pqc_transport::crypto_shred_storage::VolatileKekVault;
+
+    let ssd_path = "/tmp/hpqc_nand_wear_leveling_sim.bin";
+    let mut vault = VolatileKekVault::initialize_in_locked_ram().unwrap();
+    let sealed_on_nand = vault.seal_record_for_ssd(b"LLAVE_MAESTRA_MISION_ESPACIAL").unwrap();
+    std::fs::write(ssd_path, &sealed_on_nand).unwrap();
+
+    // Simula copia residual recuperada forensemente desde celdas NAND tras wear leveling
+    let forensic_nand_clone = std::fs::read(ssd_path).unwrap();
+
+    // Dispara Crypto-Shredding O(1)
+    vault.instant_crypto_shred(Some(ssd_path));
+    assert!(vault.wiped);
+    assert!(vault.open_record_from_ssd(&forensic_nand_clone).is_err());
+}
+
+#[test]
+fn audit_47_strict_anti_downgrade_rejects_classical_only_or_null_pqc() {
+    use h_pqc_transport::hybrid_downgrade_guard::{
+        enforce_strict_hybrid_identity_and_sig, enforce_strict_hybrid_kem_offer,
+    };
+
+    assert_eq!(
+        enforce_strict_hybrid_kem_offer(&[0x11u8; 32], &[]).unwrap_err(),
+        "ERR_QUANTUM_DOWNGRADE_ATTEMPT_MLKEM1024_MISSING_OR_TRUNCATED"
+    );
+    assert_eq!(
+        enforce_strict_hybrid_kem_offer(&[0x11u8; 32], &[0u8; 1568]).unwrap_err(),
+        "ERR_ZEROIZED_KEY_INJECTION_BLOCKED"
+    );
+    assert_eq!(
+        enforce_strict_hybrid_identity_and_sig(&[0x22u8; 32], &[0x33u8; 2592], &[0x44u8; 64], &[]).unwrap_err(),
+        "ERR_QUANTUM_DOWNGRADE_ATTEMPT_MLDSA87_MISSING_OR_TRUNCATED"
+    );
+}

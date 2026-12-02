@@ -1,6 +1,8 @@
 //! Contramedida Side-Channel DPA/EMA: Enmascaramiento Booleano de Primer Orden
 //! y Ecualización de Consumo Eléctrico (Balanced Hamming Weight + Dummy Noise).
 
+use core::hint::black_box;
+use core::sync::atomic::{compiler_fence, Ordering};
 use zeroize::Zeroize;
 
 /// Secreto de 32 bytes dividido en dos comparticiones booleanas: S = share_a ^ share_b
@@ -41,12 +43,14 @@ impl MaskedSecret32 {
         let mut dummy_acc = 0xA5u8;
         for i in 0..32 {
             // Operación real + operación señuelo complementaria para equilibrar consumo ALU
-            let real_byte = self.share_a[i] ^ self.share_b[i];
-            let decoy_byte = (!real_byte).wrapping_add(noise_seed[i]);
-            dummy_acc ^= decoy_byte.rotate_left(3);
-            out[i] = real_byte;
+            let real_byte = black_box(self.share_a[i]) ^ black_box(self.share_b[i]);
+            let decoy_byte = black_box(!real_byte).wrapping_add(black_box(noise_seed[i]));
+            dummy_acc = black_box(dummy_acc ^ decoy_byte.rotate_left(3));
+            out[i] = black_box(real_byte);
         }
         dummy_acc.zeroize();
+        black_box(&dummy_acc);
+        compiler_fence(Ordering::SeqCst);
         out
     }
 }

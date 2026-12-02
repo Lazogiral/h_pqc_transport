@@ -176,3 +176,43 @@ fn chaos_09_arithmetic_blinding_and_faraday_enclosure_tamper_sensor() {
     assert!(!faraday.poll_tamper_pin(false));
     assert!(faraday.poll_tamper_pin(true));
 }
+
+#[test]
+fn chaos_10_c_abi_disjoint_buffer_guard_and_generational_handles() {
+    use hpqc_core::ffi_guard::{validate_disjoint_c_buffers, GenerationSlotHandle};
+
+    // Puntero nulo -> rechazado
+    assert_eq!(
+        validate_disjoint_c_buffers(0, 1024, 0x2000, 1024, 1024).unwrap_err(),
+        "ERR_C_ABI_NULL_POINTER"
+    );
+    // Punteros solapados -> rechazado
+    assert_eq!(
+        validate_disjoint_c_buffers(0x1000, 1024, 0x1200, 1024, 1024).unwrap_err(),
+        "ERR_C_ABI_OVERLAPPING_POINTERS_REJECTED"
+    );
+    // Punteros disjuntos validos -> aprobado
+    assert!(validate_disjoint_c_buffers(0x1000, 1024, 0x2000, 1024, 1024).is_ok());
+
+    // Handle generacional: rechaza token antiguo tras wipe
+    let h = GenerationSlotHandle::encode(1, 0xABCD_1234).unwrap();
+    assert_eq!(h.decode_and_verify(&[0, 0xABCD_1234, 0, 0]).unwrap(), 1);
+    assert_eq!(
+        h.decode_and_verify(&[0, 0x9999_8888, 0, 0]).unwrap_err(),
+        "ERR_STALE_OR_WIPED_SLOT_HANDLE"
+    );
+}
+
+#[test]
+fn chaos_11_hedged_entropy_pool_survives_stuck_zero_trng() {
+    use hpqc_core::hedged_entropy::HedgedSiliconEntropyPool;
+
+    let mut pool = HedgedSiliconEntropyPool::new([0x7Fu8; 32]);
+    // Simula TRNG hardware atascado en 100% ceros por fallo termico
+    let stuck_zero_trng = [0u8; 32];
+    let s1 = pool.derive_hedged_seed(&stuck_zero_trng, 104_921).unwrap();
+    let s2 = pool.derive_hedged_seed(&stuck_zero_trng, 104_922).unwrap();
+
+    assert_ne!(s1, [0u8; 32]);
+    assert_ne!(s1, s2);
+}
