@@ -163,3 +163,16 @@ fn chaos_08_dpa_ema_boolean_secret_masking_and_power_noise() {
     let recovered = masked.reconstruct_with_power_noise(&[0x77u8; 32]);
     assert_eq!(recovered, secret);
 }
+
+#[test]
+fn chaos_09_arithmetic_blinding_and_faraday_enclosure_tamper_sensor() {
+    use hpqc_core::power_masking::{ArithmeticBlindedSecret32, FaradayEnclosureSensor};
+
+    let secret = [0xFEu8; 32];
+    let blinded = ArithmeticBlindedSecret32::new(&secret, &[0x79u8; 32]);
+    assert_eq!(blinded.unblind(), secret);
+
+    let mut faraday = FaradayEnclosureSensor::new();
+    assert!(!faraday.poll_tamper_pin(false));
+    assert!(faraday.poll_tamper_pin(true));
+}

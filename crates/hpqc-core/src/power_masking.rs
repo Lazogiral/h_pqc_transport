@@ -50,3 +50,53 @@ impl MaskedSecret32 {
         out
     }
 }
+
+/// Enmascaramiento Aritmético (Arithmetic Blinding) para operaciones sobre secretos:
+/// Almacena (secret + blind) mod 256 por byte para destruir correlaciones DPA/EMA.
+pub struct ArithmeticBlindedSecret32 {
+    blinded: [u8; 32],
+    blind: [u8; 32],
+}
+
+impl Drop for ArithmeticBlindedSecret32 {
+    fn drop(&mut self) {
+        self.blinded.zeroize();
+        self.blind.zeroize();
+    }
+}
+
+impl ArithmeticBlindedSecret32 {
+    pub fn new(secret: &[u8; 32], blind_rng: &[u8; 32]) -> Self {
+        let mut blinded = [0u8; 32];
+        for i in 0..32 {
+            blinded[i] = secret[i].wrapping_add(blind_rng[i]);
+        }
+        Self { blinded, blind: *blind_rng }
+    }
+
+    pub fn unblind(&self) -> [u8; 32] {
+        let mut out = [0u8; 32];
+        for i in 0..32 {
+            out[i] = self.blinded[i].wrapping_sub(self.blind[i]);
+        }
+        out
+    }
+}
+
+/// Sensor de Intrusión de Caja de Faraday (GPIO / Reed Switch / Malla Conductiva)
+pub struct FaradayEnclosureSensor {
+    pub enclosure_breached: bool,
+}
+
+impl FaradayEnclosureSensor {
+    pub fn new() -> Self {
+        Self { enclosure_breached: false }
+    }
+
+    pub fn poll_tamper_pin(&mut self, pin_voltage_high: bool) -> bool {
+        if pin_voltage_high {
+            self.enclosure_breached = true;
+        }
+        self.enclosure_breached
+    }
+}

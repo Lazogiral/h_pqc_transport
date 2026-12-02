@@ -1315,3 +1315,71 @@ fn audit_42_dead_man_switch_physical_disk_vault_shredding() {
     shred_vault_files_on_deadman_trigger(&[vault_path]);
     assert!(!std::path::Path::new(vault_path).exists());
 }
+
+#[test]
+fn audit_43_physical_mfa_token_and_zero_layer_luks_derivation() {
+    use h_pqc_transport::human_factor_mfa::{derive_zero_layer_luks_key, PhysicalMfaToken};
+
+    let token = PhysicalMfaToken::provision([1, 2, 3, 4, 5, 6, 7, 8], [0x55u8; 32]);
+    let challenge = [0xAAu8; 32];
+    let resp = token.sign_presence_challenge(&challenge);
+    assert!(token.verify_presence_response(&challenge, &resp));
+
+    let mut bad_resp = resp;
+    bad_resp[0] ^= 0x01;
+    assert!(!token.verify_presence_response(&challenge, &bad_resp));
+
+    let luks1 = derive_zero_layer_luks_key(&[0x11u8; 32], b"OperadorPIN2026", &resp);
+    let luks2 = derive_zero_layer_luks_key(&[0x11u8; 32], b"OperadorPIN2026", &resp);
+    let luks_wrong = derive_zero_layer_luks_key(&[0x11u8; 32], b"PINIncorrecto", &resp);
+    assert_eq!(*luks1, *luks2);
+    assert_ne!(*luks1, *luks_wrong);
+}
+
+#[test]
+fn audit_44_readonly_lifeline_quarantine_and_hq_mldsa87_recovery() {
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+    use h_pqc_transport::human_factor_mfa::{NodeOperationalMode, SovereignLifelineController};
+
+    let hq = HybridNodeIdentity::generate();
+    let mut ctrl = SovereignLifelineController::new(777);
+    assert!(ctrl.can_transmit_classified_data());
+
+    // Falla pulso humano -> entra en cuarentena Solo-Lectura
+    ctrl.trigger_missed_pulse_quarantine();
+    assert_eq!(ctrl.mode, NodeOperationalMode::ReadOnlyQuarantine);
+    assert!(!ctrl.can_transmit_classified_data());
+
+    // Desbloqueo firmado por Mando Central (Ed25519 + ML-DSA-87)
+    let mut msg = Vec::new();
+    msg.extend_from_slice(b"HPQC-HQ-RECOVERY-V13");
+    msg.extend_from_slice(&777u64.to_be_bytes());
+    msg.extend_from_slice(&ctrl.recovery_nonce);
+    let sig = hq.sign_transcript(&msg);
+
+    ctrl.authorize_hq_recovery(&hq.ed25519_pk_bytes, &hq.mldsa_pk_bytes, &sig).unwrap();
+    assert!(ctrl.can_transmit_classified_data());
+}
+
+#[test]
+fn audit_45_macsec_l2_encryption_fhss_and_adaptive_jamming_control() {
+    use h_pqc_transport::rf_link_shield::{
+        open_macsec_l2_frame, seal_macsec_l2_frame, AdaptiveJammingController,
+        ElectronicWarfareProfile, FhssRadioCoordinator,
+    };
+
+    let l2_key = [0x88u8; 32];
+    let frame = seal_macsec_l2_frame(&l2_key, [0x02; 6], [0x06; 6], b"IP_PACKET_HIDDEN_IN_L2").unwrap();
+    assert_eq!(open_macsec_l2_frame(&l2_key, &frame).unwrap(), b"IP_PACKET_HIDDEN_IN_L2");
+
+    let mut tampered = frame.clone();
+    tampered[30] ^= 0xFF;
+    assert!(open_macsec_l2_frame(&l2_key, &tampered).is_err());
+
+    let fhss = FhssRadioCoordinator::new([0x33u8; 32], 64);
+    assert!(fhss.active_rf_channel(100) < 64);
+
+    let mut jam = AdaptiveJammingController::new();
+    assert_eq!(jam.record_link_sample(20, 12), ElectronicWarfareProfile::SevereJammingSurvival250ms);
+    assert_eq!(jam.active_tick_ms(), 250);
+}

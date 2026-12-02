@@ -1,4 +1,6 @@
 #![allow(dead_code)]
+pub mod rf_link_shield;
+pub mod human_factor_mfa;
 pub mod hardware_hsm_provider;
 pub mod anti_rollback_store;
 pub mod threshold_command;

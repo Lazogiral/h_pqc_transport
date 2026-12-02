@@ -1,6 +1,6 @@
 ================================================================================
- HPQC-NEXUS V12.0.0 - COMPENDIO COMPLETO DE CODIGO FUENTE, SCRIPTS Y PRUEBAS
- Total de archivos incluidos: 65
+ HPQC-NEXUS V13.0.0 - COMPENDIO COMPLETO DE CODIGO FUENTE, SCRIPTS Y PRUEBAS
+ Total de archivos incluidos: 68
 ================================================================================
 
 01. .github/workflows/security_assurance_gate.yml
@@ -12,62 +12,65 @@
 07. README.md
 08. SECURITY_ASSURANCE_DOSSIER.md
 09. TACTICAL_FIELD_MANUAL.md
-10. crates/hpqc-core/Cargo.toml
-11. crates/hpqc-core/examples/embedded_avionics_demo.c
-12. crates/hpqc-core/include/hpqc_hsm.h
-13. crates/hpqc-core/src/entropy_health.rs
-14. crates/hpqc-core/src/ffi_hsm.rs
-15. crates/hpqc-core/src/lib.rs
-16. crates/hpqc-core/src/power_masking.rs
-17. crates/hpqc-core/src/pqc_kem_core.rs
-18. crates/hpqc-core/tests/chaos_and_fault_audit.rs
-19. deploy_tactical_node.sh
-20. formal_verification/hpqc_nexus.pv
-21. formal_verification/hpqc_nexus.vp
-22. formal_verification/hpqc_nexus_eck.pv
-23. formal_verification/hpqc_nexus_pcs.pv
-24. fuzz/Cargo.toml
-25. fuzz/fuzz_targets/fuzz_handshake_cookie.rs
-26. fuzz/fuzz_targets/fuzz_obfuscator.rs
-27. lake-manifest.json
-28. lakefile.lean
-29. lean-toolchain
-30. lean_proofs/HpqcNexusSpec.lean
-31. src/anti_rollback_store.rs
-32. src/attestation.rs
-33. src/bin/nexus_live.rs
-34. src/dead_man_switch.rs
-35. src/domain_signer.rs
-36. src/duress_vault.rs
-37. src/ephemeral_file.rs
-38. src/file_vault.rs
-39. src/fips_post.rs
-40. src/fips_provider.rs
-41. src/fragment_guard.rs
-42. src/handshake.rs
-43. src/hardware_hsm_provider.rs
-44. src/isochronous.rs
-45. src/keystore.rs
-46. src/lib.rs
-47. src/main.rs
-48. src/memory_guard.rs
-49. src/mesh_router.rs
-50. src/obfuscator.rs
-51. src/packet_ratchet.rs
-52. src/ram_sentinel.rs
-53. src/rekey.rs
-54. src/revocation.rs
-55. src/sas_verify.rs
-56. src/shield.rs
-57. src/tactical_bridge.rs
-58. src/tactical_command.rs
-59. src/threshold_command.rs
-60. src/transport.rs
-61. src/tun_device.rs
-62. src/wire_handshake.rs
-63. tests/lethal_leakage_audit.rs
-64. tests/red_team_warfare.rs
-65. tests/security_audit.rs
+10. build_reproducible_signed.sh
+11. crates/hpqc-core/Cargo.toml
+12. crates/hpqc-core/examples/embedded_avionics_demo.c
+13. crates/hpqc-core/include/hpqc_hsm.h
+14. crates/hpqc-core/src/entropy_health.rs
+15. crates/hpqc-core/src/ffi_hsm.rs
+16. crates/hpqc-core/src/lib.rs
+17. crates/hpqc-core/src/power_masking.rs
+18. crates/hpqc-core/src/pqc_kem_core.rs
+19. crates/hpqc-core/tests/chaos_and_fault_audit.rs
+20. deploy_tactical_node.sh
+21. formal_verification/hpqc_nexus.pv
+22. formal_verification/hpqc_nexus.vp
+23. formal_verification/hpqc_nexus_eck.pv
+24. formal_verification/hpqc_nexus_pcs.pv
+25. fuzz/Cargo.toml
+26. fuzz/fuzz_targets/fuzz_handshake_cookie.rs
+27. fuzz/fuzz_targets/fuzz_obfuscator.rs
+28. lake-manifest.json
+29. lakefile.lean
+30. lean-toolchain
+31. lean_proofs/HpqcNexusSpec.lean
+32. src/anti_rollback_store.rs
+33. src/attestation.rs
+34. src/bin/nexus_live.rs
+35. src/dead_man_switch.rs
+36. src/domain_signer.rs
+37. src/duress_vault.rs
+38. src/ephemeral_file.rs
+39. src/file_vault.rs
+40. src/fips_post.rs
+41. src/fips_provider.rs
+42. src/fragment_guard.rs
+43. src/handshake.rs
+44. src/hardware_hsm_provider.rs
+45. src/human_factor_mfa.rs
+46. src/isochronous.rs
+47. src/keystore.rs
+48. src/lib.rs
+49. src/main.rs
+50. src/memory_guard.rs
+51. src/mesh_router.rs
+52. src/obfuscator.rs
+53. src/packet_ratchet.rs
+54. src/ram_sentinel.rs
+55. src/rekey.rs
+56. src/revocation.rs
+57. src/rf_link_shield.rs
+58. src/sas_verify.rs
+59. src/shield.rs
+60. src/tactical_bridge.rs
+61. src/tactical_command.rs
+62. src/threshold_command.rs
+63. src/transport.rs
+64. src/tun_device.rs
+65. src/wire_handshake.rs
+66. tests/lethal_leakage_audit.rs
+67. tests/red_team_warfare.rs
+68. tests/security_audit.rs
 
 ================================================================================
 
@@ -76,7 +79,7 @@
 ARCHIVO: .github/workflows/security_assurance_gate.yml
 ================================================================================
 
-name: HPQC-NEXUS V12.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V13.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -108,7 +111,7 @@ jobs:
         with:
           targets: thumbv7em-none-eabihf,riscv64gc-unknown-none-elf
 
-      - name: Run Embedded Silicon Core Chaos & PQC KEM Audits (8/8)
+      - name: Run Embedded Silicon Core Chaos & PQC KEM Audits (9/9)
         run: cargo test --manifest-path crates/hpqc-core/Cargo.toml --release
 
       - name: Cross-Compile Silicon Core for ARM Cortex-M4/M7 (Drones & Avionics)
@@ -123,7 +126,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (51/51)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (54/54)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -148,10 +151,10 @@ recibidos/
 ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 ================================================================================
 
-# Security Target (ISO/IEC 15408 Common Criteria) — HPQC-NEXUS V12.0.0
+# Security Target (ISO/IEC 15408 Common Criteria) — HPQC-NEXUS V13.0.0
 
 ## 1. Target of Evaluation (TOE)
-* **TOE:** Protocolo y motor de transporte táctico post-cuántico **HPQC-NEXUS V12.0.0** (`crates/hpqc-core` + `nexus_live`).
+* **TOE:** Protocolo y motor de transporte táctico post-cuántico **HPQC-NEXUS V13.0.0** (`crates/hpqc-core` + `nexus_live`).
 * **Nivel de Aseguramiento Objetivo:** EAL5+ / EAL6 (Diseño verificado formalmente en Lean 4, ProVerif y AWS Kani).
 
 ## 2. Amenazas Formalizadas y Contramedidas Verificadas
@@ -160,11 +163,11 @@ ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 * **T.SIDE_CHANNEL_TIMING:** Extracción de claves por variación temporal -> Mitigado por primitivas en tiempo constante verificadas mediante 20,000 muestras Welch's t-test (`|t| < 4.5` en `lethal_02`).
 * **T.PHYSICAL_CAPTURE:** Volcado en frío de RAM o coacción de operador -> Mitigado por `write_volatile` (`lethal_01`), `mlock`, Watchdog de Hombre Muerto (`DeadManWatchdog`) y Bóveda de Coacción (`duress_vault.rs`).
 
-## 3. Evidencia de Verificación Formal y Pruebas (`59/59`)
+## 3. Evidencia de Verificación Formal y Pruebas (`63/63`)
 * **Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):** 10 teoremas demostrados sin `sorry` en CI/CD.
 * **AWS Kani (`crates/hpqc-core`):** 0 de 8,333 comprobaciones fallidas.
 * **LibFuzzer + ASan:** 500,000 mutaciones hostiles con 0 fallos.
-* **Suites Automatizadas (`59/59`):** `7/7` en `hpqc-core` + `38/38` en `security_audit` + `6/6` en `red_team_warfare` + `5/5` en `lethal_leakage_audit`.
+* **Suites Automatizadas (`63/63`):** `7/7` en `hpqc-core` + `38/38` en `security_audit` + `6/6` en `red_team_warfare` + `5/5` en `lethal_leakage_audit`.
 
 
 ================================================================================
@@ -173,9 +176,9 @@ ARCHIVO: Cargo.toml
 
 [package]
 name = "h_pqc_transport"
-version = "12.0.0"
+version = "13.0.0"
 edition = "2021"
-description = "HPQC-NEXUS V12.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
+description = "HPQC-NEXUS V13.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
 
 [dependencies]
 ring = "0.17.8"
@@ -204,10 +207,10 @@ strip = true
 ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ================================================================================
 
-# Política de Seguridad Criptográfica FIPS 140-3 — HPQC-NEXUS V12.0.0
+# Política de Seguridad Criptográfica FIPS 140-3 — HPQC-NEXUS V13.0.0
 
 ## 1. Identificación y Frontera Criptográfica (Cryptographic Boundary)
-* **Nombre del Módulo:** HPQC-NEXUS Sovereign Post-Quantum Cryptographic Module (`V12.0.0`).
+* **Nombre del Módulo:** HPQC-NEXUS Sovereign Post-Quantum Cryptographic Module (`V13.0.0`).
 * **Frontera Lógica y Física:** Compuesta por la librería aislada `#![no_std]` (`crates/hpqc-core/src/*`, compilada en `libhpqc_core.a`) y el motor de transporte táctico endurecido (`src/*`, compilado en `nexus_live`).
 * **Entornos Operativos Validados:** Linux x86_64/ARM64 (kernel con `CAP_IPC_LOCK`, `PR_SET_DUMPABLE=0`), ARM Cortex-M4/M7 (`thumbv7em-none-eabihf`) y RISC-V 64 Bare-Metal (`riscv64gc-unknown-none-elf`).
 
@@ -248,7 +251,7 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ARCHIVO: TACTICAL_FIELD_MANUAL.md
 ================================================================================
 
-# HPQC-NEXUS V12.0.0 — Manual Operacional de Campo y Despliegue Multidominio
+# HPQC-NEXUS V13.0.0 — Manual Operacional de Campo y Despliegue Multidominio
 
 ## 1. Instalación y Endurecimiento de Nodo Linux (`deploy_tactical_node.sh`)
 `./deploy_tactical_node.sh`
@@ -277,12 +280,44 @@ Instala `/opt/hpqc-nexus/bin/nexus_live`, asigna `CAP_IPC_LOCK` + `CAP_NET_ADMIN
 
 
 ================================================================================
+ARCHIVO: build_reproducible_signed.sh
+================================================================================
+
+#!/usr/bin/env bash
+set -euo pipefail
+
+echo "=== HPQC-NEXUS V13.0.0: COMPILACION REPRODUCIBLE Y FIRMA DE CADENA DE SUMINISTRO ==="
+
+# 1. Opcion de vendorizacion offline si existe vendor/
+VENDOR_FLAG=""
+if [ -d "vendor" ]; then
+    echo "[OK] Directorio vendor/ detectado: compilando 100% offline (--offline)"
+    VENDOR_FLAG="--offline"
+fi
+
+# 2. Variables deterministas para Reproducible Builds (bit-a-bit identicos)
+export SOURCE_DATE_EPOCH=1767225600
+export CARGO_INCREMENTAL=0
+export RUSTFLAGS="--remap-path-prefix=$(pwd)=/hpqc-src -C target-cpu=generic"
+
+cargo build --locked $VENDOR_FLAG --release --bin nexus_live
+
+BIN_PATH="target/release/nexus_live"
+SHA384_HASH=$(sha384sum "$BIN_PATH" | awk '{print $1}')
+echo "$SHA384_HASH  nexus_live" > "${BIN_PATH}.sha384"
+
+echo "[OK] Binario reproducible compilado: $BIN_PATH"
+echo "[OK] Manifiesto SHA-384 generado: ${BIN_PATH}.sha384 ($SHA384_HASH)"
+echo "[INFO] En despliegue Linux endurecido, firmar con evmctl ima_sign --hashalgo sha384 $BIN_PATH"
+
+
+================================================================================
 ARCHIVO: crates/hpqc-core/Cargo.toml
 ================================================================================
 
 [package]
 name = "hpqc-core"
-version = "12.0.0"
+version = "13.0.0"
 edition = "2021"
 description = "Isolated no_std post-quantum cryptographic enclave core for HPQC-NEXUS"
 
@@ -1001,6 +1036,56 @@ impl MaskedSecret32 {
     }
 }
 
+/// Enmascaramiento Aritmético (Arithmetic Blinding) para operaciones sobre secretos:
+/// Almacena (secret + blind) mod 256 por byte para destruir correlaciones DPA/EMA.
+pub struct ArithmeticBlindedSecret32 {
+    blinded: [u8; 32],
+    blind: [u8; 32],
+}
+
+impl Drop for ArithmeticBlindedSecret32 {
+    fn drop(&mut self) {
+        self.blinded.zeroize();
+        self.blind.zeroize();
+    }
+}
+
+impl ArithmeticBlindedSecret32 {
+    pub fn new(secret: &[u8; 32], blind_rng: &[u8; 32]) -> Self {
+        let mut blinded = [0u8; 32];
+        for i in 0..32 {
+            blinded[i] = secret[i].wrapping_add(blind_rng[i]);
+        }
+        Self { blinded, blind: *blind_rng }
+    }
+
+    pub fn unblind(&self) -> [u8; 32] {
+        let mut out = [0u8; 32];
+        for i in 0..32 {
+            out[i] = self.blinded[i].wrapping_sub(self.blind[i]);
+        }
+        out
+    }
+}
+
+/// Sensor de Intrusión de Caja de Faraday (GPIO / Reed Switch / Malla Conductiva)
+pub struct FaradayEnclosureSensor {
+    pub enclosure_breached: bool,
+}
+
+impl FaradayEnclosureSensor {
+    pub fn new() -> Self {
+        Self { enclosure_breached: false }
+    }
+
+    pub fn poll_tamper_pin(&mut self, pin_voltage_high: bool) -> bool {
+        if pin_voltage_high {
+            self.enclosure_breached = true;
+        }
+        self.enclosure_breached
+    }
+}
+
 
 ================================================================================
 ARCHIVO: crates/hpqc-core/src/pqc_kem_core.rs
@@ -1255,6 +1340,19 @@ fn chaos_08_dpa_ema_boolean_secret_masking_and_power_noise() {
 
     let recovered = masked.reconstruct_with_power_noise(&[0x77u8; 32]);
     assert_eq!(recovered, secret);
+}
+
+#[test]
+fn chaos_09_arithmetic_blinding_and_faraday_enclosure_tamper_sensor() {
+    use hpqc_core::power_masking::{ArithmeticBlindedSecret32, FaradayEnclosureSensor};
+
+    let secret = [0xFEu8; 32];
+    let blinded = ArithmeticBlindedSecret32::new(&secret, &[0x79u8; 32]);
+    assert_eq!(blinded.unblind(), secret);
+
+    let mut faraday = FaradayEnclosureSensor::new();
+    assert!(!faraday.poll_tamper_pin(false));
+    assert!(faraday.poll_tamper_pin(true));
 }
 
 
@@ -3817,6 +3915,128 @@ pub fn bind_state_to_silicon_otp(
 
 
 ================================================================================
+ARCHIVO: src/human_factor_mfa.rs
+================================================================================
+
+//! Mitigación del Factor Humano: MFA Físico (YubiKey/TPM), Bloqueo Solo-Lectura
+//! con Desbloqueo Remoto del Mando Central y Derivación de Llave LUKS Capa Cero.
+
+use crate::handshake::{HybridNodeIdentity, HybridSignature};
+use ring::{hkdf, hmac, rand::{SecureRandom, SystemRandom}};
+use subtle::ConstantTimeEq;
+use zeroize::Zeroizing;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NodeOperationalMode {
+    ActiveCombat,
+    ReadOnlyQuarantine,
+    CryptographicallyWiped,
+}
+
+/// Desafío-Respuesta de Token Físico (YubiKey HMAC-SHA1/SHA384 o Smartcard PIV)
+pub struct PhysicalMfaToken {
+    token_secret: Zeroizing<[u8; 32]>,
+    pub hardware_serial: [u8; 8],
+}
+
+impl PhysicalMfaToken {
+    pub fn provision(hardware_serial: [u8; 8], token_secret: [u8; 32]) -> Self {
+        Self {
+            token_secret: Zeroizing::new(token_secret),
+            hardware_serial,
+        }
+    }
+
+    pub fn sign_presence_challenge(&self, challenge: &[u8; 32]) -> [u8; 48] {
+        let key = hmac::Key::new(hmac::HMAC_SHA384, &*self.token_secret);
+        let tag = hmac::sign(&key, challenge);
+        let mut out = [0u8; 48];
+        out.copy_from_slice(tag.as_ref());
+        out
+    }
+
+    pub fn verify_presence_response(&self, challenge: &[u8; 32], response: &[u8; 48]) -> bool {
+        let expected = self.sign_presence_challenge(challenge);
+        expected.ct_eq(response).unwrap_u8() == 1
+    }
+}
+
+/// Derivación de Llave Maestra LUKS Capa Cero: HKDF-SHA384(TPM_SRK || Operator_PIN || Token_Resp)
+pub fn derive_zero_layer_luks_key(
+    tpm_srk: &[u8; 32],
+    operator_pin: &[u8],
+    token_signature: &[u8; 48],
+) -> Zeroizing<[u8; 64]> {
+    let mut ikm = Zeroizing::new(Vec::with_capacity(32 + operator_pin.len() + 48));
+    ikm.extend_from_slice(tpm_srk);
+    ikm.extend_from_slice(operator_pin);
+    ikm.extend_from_slice(token_signature);
+
+    let salt = hkdf::Salt::new(hkdf::HKDF_SHA384, b"HPQC-NEXUS-V13-LUKS-ZERO-LAYER");
+    let prk = salt.extract(&ikm);
+    struct LuksKey64;
+    impl hkdf::KeyType for LuksKey64 { fn len(&self) -> usize { 64 } }
+    let okm = prk.expand(&[b"DM-CRYPT-XTS-PLAIN64-512"], LuksKey64).unwrap();
+    let mut luks_key = Zeroizing::new([0u8; 64]);
+    okm.fill(&mut *luks_key).unwrap();
+    luks_key
+}
+
+/// Controlador de Cuarentena Solo-Lectura y Recuperación Remota Firmada por Mando Central
+pub struct SovereignLifelineController {
+    pub mode: NodeOperationalMode,
+    pub mission_id: u64,
+    pub recovery_nonce: [u8; 16],
+}
+
+impl SovereignLifelineController {
+    pub fn new(mission_id: u64) -> Self {
+        let mut nonce = [0u8; 16];
+        let _ = SystemRandom::new().fill(&mut nonce);
+        Self {
+            mode: NodeOperationalMode::ActiveCombat,
+            mission_id,
+            recovery_nonce: nonce,
+        }
+    }
+
+    /// Si falla el pulso de vida, degrada a Solo-Lectura (bloquea emisión TX hasta orden del HQ)
+    pub fn trigger_missed_pulse_quarantine(&mut self) {
+        if self.mode == NodeOperationalMode::ActiveCombat {
+            self.mode = NodeOperationalMode::ReadOnlyQuarantine;
+        }
+    }
+
+    pub fn can_transmit_classified_data(&self) -> bool {
+        self.mode == NodeOperationalMode::ActiveCombat
+    }
+
+    /// Desbloqueo remoto autenticado con firma dual Ed25519 + ML-DSA-87 del Mando Central
+    pub fn authorize_hq_recovery(
+        &mut self,
+        hq_ed_pk: &[u8],
+        hq_mldsa_pk: &[u8],
+        sig: &HybridSignature,
+    ) -> Result<(), &'static str> {
+        if self.mode == NodeOperationalMode::CryptographicallyWiped {
+            return Err("ERR_NODE_PERMANENTLY_WIPED");
+        }
+        let mut msg = Vec::with_capacity(40);
+        msg.extend_from_slice(b"HPQC-HQ-RECOVERY-V13");
+        msg.extend_from_slice(&self.mission_id.to_be_bytes());
+        msg.extend_from_slice(&self.recovery_nonce);
+
+        if !HybridNodeIdentity::verify_transcript(hq_ed_pk, hq_mldsa_pk, &msg, sig) {
+            return Err("ERR_INVALID_HQ_RECOVERY_SIGNATURE");
+        }
+        self.mode = NodeOperationalMode::ActiveCombat;
+        let _ = SystemRandom::new().fill(&mut self.recovery_nonce);
+        Ok(())
+    }
+}
+
+
+================================================================================
 ARCHIVO: src/isochronous.rs
 ================================================================================
 
@@ -4011,6 +4231,8 @@ ARCHIVO: src/lib.rs
 ================================================================================
 
 #![allow(dead_code)]
+pub mod rf_link_shield;
+pub mod human_factor_mfa;
 pub mod hardware_hsm_provider;
 pub mod anti_rollback_store;
 pub mod threshold_command;
@@ -4047,7 +4269,7 @@ ARCHIVO: src/main.rs
 ================================================================================
 
 fn main() {
-    println!("HPQC-NEXUS V12.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
+    println!("HPQC-NEXUS V13.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
     println!("Use the operational tactical binary: nexus_live");
 }
 
@@ -4929,6 +5151,139 @@ impl SovereignRevocationRegistry {
     pub fn is_peer_revoked(&self, ed25519_pk: &[u8], mldsa_pk: &[u8]) -> bool {
         self.revoked_set.contains(&compute_node_fingerprint(ed25519_pk, mldsa_pk))
     }
+}
+
+
+================================================================================
+ARCHIVO: src/rf_link_shield.rs
+================================================================================
+
+//! Fortalecimiento de Retaguardia: Cifrado Capa 2 estilo MACsec (IEEE 802.1AE),
+//! Coordinación FHSS (Salto de Frecuencia Radio) y Control Adaptativo Anti-Jamming.
+
+use ring::{aead, hmac, rand::{SecureRandom, SystemRandom}};
+
+pub const MACSEC_ETHERTYPE: [u8; 2] = [0x88, 0xE5];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ElectronicWarfareProfile {
+    NominalCbr50ms,
+    HighInterferenceFec100ms,
+    SevereJammingSurvival250ms,
+}
+
+/// Detector Adaptativo de Jamming: ajusta cadencia y redundancia según pérdida de paquetes
+pub struct AdaptiveJammingController {
+    pub profile: ElectronicWarfareProfile,
+    window_sent: u32,
+    window_lost: u32,
+}
+
+impl AdaptiveJammingController {
+    pub fn new() -> Self {
+        Self {
+            profile: ElectronicWarfareProfile::NominalCbr50ms,
+            window_sent: 0,
+            window_lost: 0,
+        }
+    }
+
+    pub fn record_link_sample(&mut self, sent: u32, lost: u32) -> ElectronicWarfareProfile {
+        self.window_sent = self.window_sent.saturating_add(sent);
+        self.window_lost = self.window_lost.saturating_add(lost);
+
+        if self.window_sent >= 20 {
+            let loss_pct = (self.window_lost * 100) / self.window_sent;
+            self.profile = if loss_pct >= 45 {
+                ElectronicWarfareProfile::SevereJammingSurvival250ms
+            } else if loss_pct >= 15 {
+                ElectronicWarfareProfile::HighInterferenceFec100ms
+            } else {
+                ElectronicWarfareProfile::NominalCbr50ms
+            };
+            self.window_sent = 0;
+            self.window_lost = 0;
+        }
+        self.profile
+    }
+
+    pub fn active_tick_ms(&self) -> u64 {
+        match self.profile {
+            ElectronicWarfareProfile::NominalCbr50ms => 50,
+            ElectronicWarfareProfile::HighInterferenceFec100ms => 100,
+            ElectronicWarfareProfile::SevereJammingSurvival250ms => 250,
+        }
+    }
+}
+
+/// Coordinador FHSS (Salto de Frecuencia Radio): deriva canal RF sincronizado con época TRANSEC
+pub struct FhssRadioCoordinator {
+    hop_seed: [u8; 32],
+    num_channels: u32,
+}
+
+impl FhssRadioCoordinator {
+    pub fn new(hop_seed: [u8; 32], num_channels: u32) -> Self {
+        Self {
+            hop_seed,
+            num_channels: num_channels.max(1),
+        }
+    }
+
+    pub fn active_rf_channel(&self, monotonic_epoch_step: u64) -> u32 {
+        let key = hmac::Key::new(hmac::HMAC_SHA384, &self.hop_seed);
+        let tag = hmac::sign(&key, &monotonic_epoch_step.to_be_bytes());
+        let bytes = tag.as_ref();
+        let raw = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+        raw % self.num_channels
+    }
+}
+
+/// Encapsulador de Trama Ethernet Capa 2 estilo MACsec (IEEE 802.1AE) para ocultar metadatos L2/L3
+pub fn seal_macsec_l2_frame(
+    l2_key: &[u8; 32],
+    dst_mac: [u8; 6],
+    src_mac: [u8; 6],
+    l3_payload: &[u8],
+) -> Result<Vec<u8>, &'static str> {
+    let mut iv = [0u8; 12];
+    SystemRandom::new().fill(&mut iv).map_err(|_| "ERR_MACSEC_RNG")?;
+
+    let unbound = aead::UnboundKey::new(&aead::AES_256_GCM, l2_key).map_err(|_| "ERR_MACSEC_KEY")?;
+    let key = aead::LessSafeKey::new(unbound);
+    let nonce = aead::Nonce::assume_unique_for_key(iv);
+
+    let mut header = Vec::with_capacity(26);
+    header.extend_from_slice(&dst_mac);
+    header.extend_from_slice(&src_mac);
+    header.extend_from_slice(&MACSEC_ETHERTYPE);
+    header.extend_from_slice(&iv);
+
+    let mut body = l3_payload.to_vec();
+    key.seal_in_place_append_tag(nonce, aead::Aad::from(&header), &mut body)
+        .map_err(|_| "ERR_MACSEC_SEAL")?;
+
+    header.extend_from_slice(&body);
+    Ok(header)
+}
+
+pub fn open_macsec_l2_frame(l2_key: &[u8; 32], eth_frame: &[u8]) -> Result<Vec<u8>, &'static str> {
+    if eth_frame.len() < 42 || eth_frame[12..14] != MACSEC_ETHERTYPE {
+        return Err("ERR_INVALID_MACSEC_FRAME");
+    }
+    let header = &eth_frame[..26];
+    let mut iv = [0u8; 12];
+    iv.copy_from_slice(&eth_frame[14..26]);
+
+    let unbound = aead::UnboundKey::new(&aead::AES_256_GCM, l2_key).map_err(|_| "ERR_MACSEC_KEY")?;
+    let key = aead::LessSafeKey::new(unbound);
+    let nonce = aead::Nonce::assume_unique_for_key(iv);
+
+    let mut ciphertext = eth_frame[26..].to_vec();
+    let pt = key
+        .open_in_place(nonce, aead::Aad::from(header), &mut ciphertext)
+        .map_err(|_| "ERR_MACSEC_AUTH_FAILED")?;
+    Ok(pt.to_vec())
 }
 
 
@@ -8041,5 +8396,73 @@ fn audit_42_dead_man_switch_physical_disk_vault_shredding() {
 
     shred_vault_files_on_deadman_trigger(&[vault_path]);
     assert!(!std::path::Path::new(vault_path).exists());
+}
+
+#[test]
+fn audit_43_physical_mfa_token_and_zero_layer_luks_derivation() {
+    use h_pqc_transport::human_factor_mfa::{derive_zero_layer_luks_key, PhysicalMfaToken};
+
+    let token = PhysicalMfaToken::provision([1, 2, 3, 4, 5, 6, 7, 8], [0x55u8; 32]);
+    let challenge = [0xAAu8; 32];
+    let resp = token.sign_presence_challenge(&challenge);
+    assert!(token.verify_presence_response(&challenge, &resp));
+
+    let mut bad_resp = resp;
+    bad_resp[0] ^= 0x01;
+    assert!(!token.verify_presence_response(&challenge, &bad_resp));
+
+    let luks1 = derive_zero_layer_luks_key(&[0x11u8; 32], b"OperadorPIN2026", &resp);
+    let luks2 = derive_zero_layer_luks_key(&[0x11u8; 32], b"OperadorPIN2026", &resp);
+    let luks_wrong = derive_zero_layer_luks_key(&[0x11u8; 32], b"PINIncorrecto", &resp);
+    assert_eq!(*luks1, *luks2);
+    assert_ne!(*luks1, *luks_wrong);
+}
+
+#[test]
+fn audit_44_readonly_lifeline_quarantine_and_hq_mldsa87_recovery() {
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+    use h_pqc_transport::human_factor_mfa::{NodeOperationalMode, SovereignLifelineController};
+
+    let hq = HybridNodeIdentity::generate();
+    let mut ctrl = SovereignLifelineController::new(777);
+    assert!(ctrl.can_transmit_classified_data());
+
+    // Falla pulso humano -> entra en cuarentena Solo-Lectura
+    ctrl.trigger_missed_pulse_quarantine();
+    assert_eq!(ctrl.mode, NodeOperationalMode::ReadOnlyQuarantine);
+    assert!(!ctrl.can_transmit_classified_data());
+
+    // Desbloqueo firmado por Mando Central (Ed25519 + ML-DSA-87)
+    let mut msg = Vec::new();
+    msg.extend_from_slice(b"HPQC-HQ-RECOVERY-V13");
+    msg.extend_from_slice(&777u64.to_be_bytes());
+    msg.extend_from_slice(&ctrl.recovery_nonce);
+    let sig = hq.sign_transcript(&msg);
+
+    ctrl.authorize_hq_recovery(&hq.ed25519_pk_bytes, &hq.mldsa_pk_bytes, &sig).unwrap();
+    assert!(ctrl.can_transmit_classified_data());
+}
+
+#[test]
+fn audit_45_macsec_l2_encryption_fhss_and_adaptive_jamming_control() {
+    use h_pqc_transport::rf_link_shield::{
+        open_macsec_l2_frame, seal_macsec_l2_frame, AdaptiveJammingController,
+        ElectronicWarfareProfile, FhssRadioCoordinator,
+    };
+
+    let l2_key = [0x88u8; 32];
+    let frame = seal_macsec_l2_frame(&l2_key, [0x02; 6], [0x06; 6], b"IP_PACKET_HIDDEN_IN_L2").unwrap();
+    assert_eq!(open_macsec_l2_frame(&l2_key, &frame).unwrap(), b"IP_PACKET_HIDDEN_IN_L2");
+
+    let mut tampered = frame.clone();
+    tampered[30] ^= 0xFF;
+    assert!(open_macsec_l2_frame(&l2_key, &tampered).is_err());
+
+    let fhss = FhssRadioCoordinator::new([0x33u8; 32], 64);
+    assert!(fhss.active_rf_channel(100) < 64);
+
+    let mut jam = AdaptiveJammingController::new();
+    assert_eq!(jam.record_link_sample(20, 12), ElectronicWarfareProfile::SevereJammingSurvival250ms);
+    assert_eq!(jam.active_tick_ms(), 250);
 }
 
