@@ -38,3 +38,17 @@ jobs:
 
       - name: Build Hardened Release Tactical Node Binary
         run: cargo build --release --bin nexus_live
+
+  lean4-formal-proofs:
+    runs-on: ubuntu-latest
+    container:
+      image: leanprover/lean4:latest
+    steps:
+      - name: Checkout Sovereign Repository
+        uses: actions/checkout@v4
+
+      - name: Verify All 10 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
+        run: |
+          lean --version
+          lean lean_proofs/HpqcNexusSpec.lean
+          echo "=== LEAN 4 FORMAL VERIFICATION: 10/10 TEOREMAS VERIFICADOS SIN ERRORES ==="

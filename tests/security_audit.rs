@@ -1222,3 +1222,36 @@ fn audit_37_silicon_enclave_c_abi_boundary_and_bellcore_wipe() {
     assert_eq!(hpqc_hsm_emergency_wipe(0), 0);
     assert_ne!(hpqc_hsm_seal_frame(0, msg.as_ptr(), msg.len(), wire.as_mut_ptr()), 0);
 }
+
+#[test]
+fn audit_38_post_quantum_m_of_n_threshold_command_quorum() {
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+    use h_pqc_transport::threshold_command::{AuthorityPublicKey, MultiSigCommandOrder};
+
+    let cmd1 = HybridNodeIdentity::generate();
+    let cmd2 = HybridNodeIdentity::generate();
+    let cmd3 = HybridNodeIdentity::generate();
+    let rogue = HybridNodeIdentity::generate();
+
+    let council = vec![
+        AuthorityPublicKey::from_identity(&cmd1),
+        AuthorityPublicKey::from_identity(&cmd2),
+        AuthorityPublicKey::from_identity(&cmd3),
+    ];
+
+    let mut order = MultiSigCommandOrder::new(900, 1, 60, b"MANIOBRA_ORBITAL_SAT_LEO_01");
+    let mut last_seq = 0u64;
+
+    // 1. Una sola firma (1 de 2 requeridas) -> rechazada
+    order.add_cosignature(&cmd1);
+    assert_eq!(order.verify_quorum(&council, 2, 900, &mut last_seq).unwrap_err(), "ERR_INSUFFICIENT_POST_QUANTUM_QUORUM");
+
+    // 2. Firma duplicada del mismo comandante + firma de intruso -> sigue rechazada
+    order.add_cosignature(&cmd1);
+    order.add_cosignature(&rogue);
+    assert_eq!(order.verify_quorum(&council, 2, 900, &mut last_seq).unwrap_err(), "ERR_INSUFFICIENT_POST_QUANTUM_QUORUM");
+
+    // 3. Segunda firma valida de cmd2 completa quorum 2-de-3 -> aprobada
+    order.add_cosignature(&cmd2);
+    assert_eq!(order.verify_quorum(&council, 2, 900, &mut last_seq).unwrap(), b"MANIOBRA_ORBITAL_SAT_LEO_01");
+}

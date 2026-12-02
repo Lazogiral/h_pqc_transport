@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod threshold_command;
 pub mod tun_device;
 pub mod mesh_router;
 pub mod tactical_command;
