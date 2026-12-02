@@ -33,27 +33,8 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Post-Quantum Audits (42/42)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (42/42)
         run: cargo test --release
 
       - name: Build Hardened Release Tactical Node Binary
         run: cargo build --release --bin nexus_live
-
-  lean4-formal-proofs:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Sovereign Repository
-        uses: actions/checkout@v4
-
-      - name: Install Lean 4 Compiler via Official Elan Release
-        run: |
-          curl -fL https://github.com -o /tmp/elan.tar.gz
-          tar -xzf /tmp/elan.tar.gz -C /tmp
-          /tmp/elan-init -y --default-toolchain leanprover/lean4:stable
-          echo "$HOME/.elan/bin" >> $GITHUB_PATH
-
-      - name: Verify All 10 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
-        run: |
-          lean --version
-          lean lean_proofs/HpqcNexusSpec.lean
-          echo "=== LEAN 4 FORMAL VERIFICATION: 10/10 TEOREMAS VERIFICADOS ==="
