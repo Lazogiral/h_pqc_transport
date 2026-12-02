@@ -1,7 +1,8 @@
 use h_pqc_transport::{
     dead_man_switch::DeadManWatchdog,
     duress_vault::{DualSlotDuressVault, DuressUnlockOutcome},
-    handshake::HybridNodeIdentity,
+    handshake::{HybridNodeIdentity, HybridSignature},
+    tactical_command::TacticalCommandEnvelope,
     keystore::EncryptedKeystore,
     obfuscator::{WireObfuscator, OBFUSCATED_INNER_MTU},
     rekey::{EpochTunnelEngine, RekeyPolicy, CTRL_APP_DATA, CTRL_REKEY_INIT, CTRL_REKEY_RESP},
@@ -29,6 +30,8 @@ const APP_TEXT_MSG: u8 = 0x10;
 const APP_FILE_START: u8 = 0x20;
 const APP_FILE_CHUNK: u8 = 0x21;
 const APP_FILE_END: u8 = 0x22;
+const APP_TACTICAL_CMD: u8 = 0x30;
+const APP_STREAM_FRAG: u8 = 0x40;
 
 fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{:02x}", b)).collect()
@@ -62,6 +65,62 @@ fn load_or_create_identity(path: &str, pass: &str) -> HybridNodeIdentity {
         EncryptedKeystore::generate_and_save(path, pass.as_bytes()).expect("Error creando keystore");
     }
     EncryptedKeystore::load_from_file(path, pass.as_bytes()).expect("Error cargando keystore")
+}
+
+fn enqueue_stream_message(queue: &mut std::collections::VecDeque<Vec<u8>>, msg_id: u32, payload: &[u8]) {
+    const MAX_FRAG: usize = 940;
+    let chunks: Vec<&[u8]> = if payload.is_empty() { vec![&[]] } else { payload.chunks(MAX_FRAG).collect() };
+    let total = chunks.len() as u16;
+    for (idx, chunk) in chunks.into_iter().enumerate() {
+        let mut pkt = Vec::with_capacity(11 + chunk.len());
+        pkt.push(CTRL_APP_DATA);
+        pkt.push(APP_STREAM_FRAG);
+        pkt.extend_from_slice(&msg_id.to_be_bytes());
+        pkt.extend_from_slice(&(idx as u16).to_be_bytes());
+        pkt.extend_from_slice(&total.to_be_bytes());
+        pkt.extend_from_slice(chunk);
+        queue.push_back(pkt);
+    }
+}
+
+fn serialize_tactical_order(env: &TacticalCommandEnvelope) -> Vec<u8> {
+    let mut out = Vec::with_capacity(4800 + env.order_payload.len());
+    out.push(APP_TACTICAL_CMD);
+    out.extend_from_slice(&env.mission_id.to_be_bytes());
+    out.extend_from_slice(&env.command_seq.to_be_bytes());
+    out.extend_from_slice(&env.expires_at_unix.to_be_bytes());
+    out.extend_from_slice(&(env.order_payload.len() as u16).to_be_bytes());
+    out.extend_from_slice(&env.order_payload);
+    out.extend_from_slice(&(env.command_sig.ed25519_sig.len() as u16).to_be_bytes());
+    out.extend_from_slice(&env.command_sig.ed25519_sig);
+    out.extend_from_slice(&(env.command_sig.mldsa_sig.len() as u16).to_be_bytes());
+    out.extend_from_slice(&env.command_sig.mldsa_sig);
+    out
+}
+
+fn deserialize_tactical_order(buf: &[u8]) -> Result<TacticalCommandEnvelope, &'static str> {
+    if buf.len() < 30 { return Err("ERR_CMD_SHORT"); }
+    let mission_id = u64::from_be_bytes(buf[0..8].try_into().unwrap());
+    let command_seq = u64::from_be_bytes(buf[8..16].try_into().unwrap());
+    let expires_at_unix = u64::from_be_bytes(buf[16..24].try_into().unwrap());
+    let mut cur = 24;
+    let read_slice = |b: &[u8], pos: &mut usize| -> Result<Vec<u8>, &'static str> {
+        if *pos + 2 > b.len() { return Err("ERR_CMD_LEN"); }
+        let l = u16::from_be_bytes([b[*pos], b[*pos + 1]]) as usize;
+        *pos += 2;
+        if *pos + l > b.len() { return Err("ERR_CMD_DATA"); }
+        let s = b[*pos..*pos + l].to_vec();
+        *pos += l;
+        Ok(s)
+    };
+    Ok(TacticalCommandEnvelope {
+        mission_id, command_seq, expires_at_unix,
+        order_payload: read_slice(buf, &mut cur)?,
+        command_sig: HybridSignature {
+            ed25519_sig: read_slice(buf, &mut cur)?,
+            mldsa_sig: read_slice(buf, &mut cur)?,
+        },
+    })
 }
 
 fn load_identity_smart(path: &str, pass: &str) -> HybridNodeIdentity {
@@ -189,7 +248,7 @@ async fn main() {
             let peer_mldsa = from_hex(args.get(6).unwrap()).expect("ML-DSA-87 PK hex invalido");
             let transec_seed = derive_transec_seed(args.get(7).unwrap());
 
-            let local_id = load_identity_smart(id_file, pass);
+            let local_id = Arc::new(load_identity_smart(id_file, pass));
             let crl_registry = SovereignRevocationRegistry::new(
                 local_id.ed25519_pk_bytes.clone(),
                 local_id.mldsa_pk_bytes.clone(),
@@ -308,12 +367,16 @@ async fn main() {
             let rx_tunnel = tunnel.clone();
             let rx_q = tx_queue.clone();
             let rx_obf = obf.clone();
+            let rx_peer_ed = peer_ed.clone();
+            let rx_peer_pq = peer_mldsa.clone();
             tokio::spawn(async move {
                 fs::create_dir_all("recibidos").ok();
                 let mut rx_buf = [0u8; WIRE_MTU];
                 let mut current_file_name = String::new();
                 let mut current_file_data: Vec<u8> = Vec::new();
                 let mut file_hasher = Context::new(&SHA384);
+                let mut stream_reassembly: std::collections::HashMap<u32, std::collections::BTreeMap<u16, Vec<u8>>> = std::collections::HashMap::new();
+                let mut last_cmd_seq: u64 = 0;
 
                 loop {
                     let Ok((n, _)) = rx_sock.recv_from(&mut rx_buf).await else { continue };
@@ -347,25 +410,49 @@ async fn main() {
                             let _ = guard.handle_rekey_response(&full_msg);
                         }
                         CTRL_APP_DATA => {
-                            let Some((&app_tag, app_body)) = body.split_first() else { continue };
-                            match app_tag {
+                            let Some((&app_tag, final_body)) = body.split_first() else { continue };
+                            let resolved_body: Vec<u8>;
+                            let (final_tag, final_body): (u8, &[u8]) = if app_tag == APP_STREAM_FRAG {
+                                if final_body.len() < 8 { continue; }
+                                let mid = u32::from_be_bytes(final_body[0..4].try_into().unwrap());
+                                let fidx = u16::from_be_bytes(final_body[4..6].try_into().unwrap());
+                                let ftot = u16::from_be_bytes(final_body[6..8].try_into().unwrap());
+                                let entry = stream_reassembly.entry(mid).or_default();
+                                entry.insert(fidx, final_body[8..].to_vec());
+                                if (entry.len() as u16) < ftot { continue; }
+                                let parts = stream_reassembly.remove(&mid).unwrap();
+                                let mut full_s = Vec::new();
+                                for i in 0..ftot { if let Some(p) = parts.get(&i) { full_s.extend_from_slice(p); } }
+                                let Some((&inner_t, inner_b)) = full_s.split_first() else { continue };
+                                resolved_body = inner_b.to_vec();
+                                (inner_t, &resolved_body)
+                            } else { (app_tag, final_body) };
+                            match final_tag {
+                                APP_TACTICAL_CMD => {
+                                    if let Ok(env) = deserialize_tactical_order(final_body) {
+                                        match env.verify_and_execute(&rx_peer_ed, &rx_peer_pq, env.mission_id, &mut last_cmd_seq) {
+                                            Ok(cmd_b) => println!("\r[ORDEN MANDO VERIFICADA | Mision #{} | Seq #{}]: {}\n> ", env.mission_id, env.command_seq, String::from_utf8_lossy(cmd_b)),
+                                            Err(e) => println!("\r[ALERTA ORDEN RECHAZADA]: {}\n> ", e),
+                                        }
+                                    }
+                                }
                                 APP_TEXT_MSG => {
-                                    let text = String::from_utf8_lossy(app_body);
+                                    let text = String::from_utf8_lossy(final_body);
                                     println!("\r[REMOTO]: {}\n> ", text);
                                 }
                                 APP_FILE_START => {
-                                    current_file_name = String::from_utf8_lossy(app_body).to_string();
+                                    current_file_name = String::from_utf8_lossy(final_body).to_string();
                                     current_file_data.clear();
                                     file_hasher = Context::new(&SHA384);
                                     println!("\r[ARCHIVO] Recibiendo '{}'...", current_file_name);
                                 }
                                 APP_FILE_CHUNK => {
-                                    current_file_data.extend_from_slice(app_body);
-                                    file_hasher.update(app_body);
+                                    current_file_data.extend_from_slice(final_body);
+                                    file_hasher.update(final_body);
                                 }
                                 APP_FILE_END => {
                                     let actual_sha = file_hasher.clone().finish();
-                                    if actual_sha.as_ref() == app_body {
+                                    if actual_sha.as_ref() == final_body {
                                         let save_path = format!("recibidos/{}", current_file_name);
                                         fs::write(&save_path, &current_file_data).ok();
                                         println!("\r[ARCHIVO OK] Guardado en '{}' ({} bytes, SHA-384 verificado).\n> ", save_path, current_file_data.len());
@@ -382,6 +469,9 @@ async fn main() {
             });
 
             // TAREA 3: Entrada del operador encolada al flujo isócrono CBR
+            println!("Comandos: /orden <mission_id> <texto> | /enviar <archivo> | /pulso | /panico\n");
+            let mut outbound_cmd_seq: u64 = 0;
+            let mut outbound_msg_id: u32 = 1;
             let stdin = BufReader::new(io::stdin());
             let mut lines = stdin.lines();
             while let Ok(Some(line)) = lines.next_line().await {
@@ -395,6 +485,20 @@ async fn main() {
                 }
                 if trimmed == "/pulso" {
                     println!("[WATCHDOG] Pulso de operador confirmado (+120s).");
+                    continue;
+                }
+                if let Some(order_args) = trimmed.strip_prefix("/orden ") {
+                    let mut parts = order_args.splitn(2, ' ');
+                    let m_id: u64 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(101);
+                    let order_txt = parts.next().unwrap_or("").trim();
+                    if order_txt.is_empty() { continue; }
+                    outbound_cmd_seq += 1;
+                    let env = TacticalCommandEnvelope::issue(&local_id, m_id, outbound_cmd_seq, 60, order_txt.as_bytes());
+                    let serialized = serialize_tactical_order(&env);
+                    let mid = outbound_msg_id;
+                    outbound_msg_id = outbound_msg_id.wrapping_add(1);
+                    enqueue_stream_message(&mut *tx_queue.lock().await, mid, &serialized);
+                    println!("[ORDEN FIRMADA ML-DSA-87] Mision #{} Seq #{} encolada.", m_id, outbound_cmd_seq);
                     continue;
                 }
                 if let Some(file_path) = trimmed.strip_prefix("/enviar ") {

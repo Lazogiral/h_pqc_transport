@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod mesh_router;
 pub mod tactical_command;
 pub mod dead_man_switch;
 pub mod packet_ratchet;

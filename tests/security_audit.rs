@@ -1085,3 +1085,71 @@ fn audit_34_multipath_dual_link_deduplication_and_failover() {
     // Enlace 1 sufre corte total por jamming; Enlace 2 entrega cell_1 -> continuidad sin cortes
     assert_eq!(&*rx.open_frame(&cell_1).unwrap(), b"ORDEN_MULTIPATH_1");
 }
+
+#[test]
+fn audit_35_blind_multihop_tactical_mesh_routing() {
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+    use h_pqc_transport::mesh_router::{MeshAction, TacticalMeshRouter, MAX_MESH_TTL};
+    use h_pqc_transport::obfuscator::WireObfuscator;
+    use h_pqc_transport::shield::AeadEngine;
+    use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+    use zeroize::Zeroizing;
+
+    let patrol = HybridNodeIdentity::generate();
+    let drone_relay = HybridNodeIdentity::generate();
+    let hq_command = HybridNodeIdentity::generate();
+
+    let hq_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(10, 10, 1, 50)), 19500);
+
+    // Configurar enrutador ciego en el Dron Rele (no tiene llaves E2E de Patrol <-> HQ)
+    let mut drone_router = TacticalMeshRouter::new(drone_relay.node_id());
+    drone_router.add_route(hq_command.node_id(), hq_addr);
+
+    // Configurar enrutador destino en HQ
+    let mut hq_router = TacticalMeshRouter::new(hq_command.node_id());
+
+    // Tunel cifrado E2E entre Patrol y HQ
+    let k_tx = Zeroizing::new(vec![0x51u8; 32]);
+    let k_rx = Zeroizing::new(vec![0x62u8; 32]);
+    let mut patrol_e2e = AeadEngine::initialize(k_tx.clone(), k_rx.clone());
+    let mut hq_e2e = AeadEngine::initialize(k_rx, k_tx);
+
+    let e2e_cipher = patrol_e2e.seal_frame(b"COORDENADAS_OBJETIVO_ALPHA_99").unwrap();
+    let pkt_id = [0x11u8; 16];
+    let mesh_cell = TacticalMeshRouter::wrap_for_mesh(pkt_id, hq_command.node_id(), &e2e_cipher).unwrap();
+
+    // Capa TRANSEC de red compartida por la malla
+    let obf = WireObfuscator::new([0x88u8; 32]);
+    let air_hop1 = obf.cloak_packet(&mesh_cell).unwrap();
+
+    // 1. Dron Rele recibe paquete, valida TRANSEC y reenvia sin poder descifrar E2E
+    let inner_at_drone = obf.uncloak_packet(&air_hop1).unwrap();
+    let forwarded_cell = match drone_router.process_incoming_cell(&inner_at_drone) {
+        MeshAction::ForwardTo { next_hop, cell_992 } => {
+            assert_eq!(next_hop, hq_addr);
+            assert_eq!(cell_992[1], MAX_MESH_TTL - 1);
+            cell_992
+        }
+        _ => panic!("Dron rele debio reenviar hacia HQ"),
+    };
+
+    // Re-ofuscacion en el salto 2 produce ciphertext completamente distinto en el aire
+    let air_hop2 = obf.cloak_packet(&forwarded_cell).unwrap();
+    assert_ne!(air_hop1, air_hop2);
+
+    // 2. Bucle o replay en el dron rele es bloqueado al instante
+    match drone_router.process_incoming_cell(&inner_at_drone) {
+        MeshAction::Drop => {}
+        _ => panic!("Dron rele debio descartar paquete duplicado/bucle"),
+    }
+
+    // 3. HQ recibe salto 2, extrae payload malla y descifra E2E
+    let inner_at_hq = obf.uncloak_packet(&air_hop2).unwrap();
+    match hq_router.process_incoming_cell(&inner_at_hq) {
+        MeshAction::DeliverLocal(extracted) => {
+            let plain = hq_e2e.open_frame(&extracted[..e2e_cipher.len()]).unwrap();
+            assert_eq!(&*plain, b"COORDENADAS_OBJETIVO_ALPHA_99");
+        }
+        _ => panic!("HQ debio entregar localmente el paquete"),
+    }
+}
