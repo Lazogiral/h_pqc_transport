@@ -118,6 +118,58 @@ pub extern "C" fn hpqc_hsm_emergency_wipe(slot_id: u32) -> i32 {
     0
 }
 
+
+pub type HpqcPhyTxFn = Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void, wire_1024: *const u8, len: usize) -> i32>;
+pub type HpqcPhyRxFn = Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void, wire_1024_out: *mut u8, max_len: usize) -> i32>;
+
+/// Sella un frame en el enclave y lo transmite directamente por cualquier bus fisico (SpaceWire, UART, SPI, Radio RF, UDP)
+#[no_mangle]
+pub unsafe extern "C" fn hpqc_hsm_tx_hal(
+    slot_id: u32,
+    plain_ptr: *const u8,
+    plain_len: usize,
+    tx_cb: HpqcPhyTxFn,
+    phy_ctx: *mut core::ffi::c_void,
+) -> i32 {
+    let Some(send_fn) = tx_cb else { return -1; };
+    let mut wire = [0u8; CORE_MTU];
+    let res = hpqc_hsm_seal_frame(slot_id, plain_ptr, plain_len, wire.as_mut_ptr());
+    if res != 0 {
+        wire.zeroize();
+        return res;
+    }
+    let io_res = send_fn(phy_ctx, wire.as_ptr(), CORE_MTU);
+    wire.zeroize();
+    if io_res == 0 { 0 } else { -5 }
+}
+
+/// Recibe un datagrama de 1024B desde cualquier driver fisico y lo abre/autentica en tiempo constante
+#[no_mangle]
+pub unsafe extern "C" fn hpqc_hsm_rx_hal(
+    slot_id: u32,
+    out_plain_ptr: *mut u8,
+    expected_plain_len: usize,
+    rx_cb: HpqcPhyRxFn,
+    phy_ctx: *mut core::ffi::c_void,
+) -> i32 {
+    if out_plain_ptr.is_null() || expected_plain_len > 996 { return -1; }
+    let Some(recv_fn) = rx_cb else { return -1; };
+    let mut wire = [0u8; CORE_MTU];
+    if recv_fn(phy_ctx, wire.as_mut_ptr(), CORE_MTU) != 0 {
+        wire.zeroize();
+        return -5;
+    }
+    let res = hpqc_hsm_open_frame(slot_id, wire.as_mut_ptr(), expected_plain_len);
+    if res != 0 {
+        wire.zeroize();
+        return res;
+    }
+    slice::from_raw_parts_mut(out_plain_ptr, expected_plain_len)
+        .copy_from_slice(&wire[12..12 + expected_plain_len]);
+    wire.zeroize();
+    0
+}
+
 #[cfg(feature = "c-abi")]
 #[no_mangle]
 pub extern "C" fn rust_eh_personality() {}
