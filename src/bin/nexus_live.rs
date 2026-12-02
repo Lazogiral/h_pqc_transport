@@ -4,6 +4,7 @@ use h_pqc_transport::{
     handshake::{HybridNodeIdentity, HybridSignature},
     mesh_router::{MeshAction, TacticalMeshRouter},
     tactical_command::TacticalCommandEnvelope,
+    tun_device::TacticalTunInterface,
     keystore::EncryptedKeystore,
     obfuscator::{WireObfuscator, OBFUSCATED_INNER_MTU},
     rekey::{EpochTunnelEngine, RekeyPolicy, CTRL_APP_DATA, CTRL_REKEY_INIT, CTRL_REKEY_RESP},
@@ -34,6 +35,7 @@ const APP_FILE_CHUNK: u8 = 0x21;
 const APP_FILE_END: u8 = 0x22;
 const APP_TACTICAL_CMD: u8 = 0x30;
 const APP_STREAM_FRAG: u8 = 0x40;
+const APP_IP_PACKET: u8 = 0x60;
 
 fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{:02x}", b)).collect()
@@ -411,10 +413,45 @@ async fn main() {
             println!("\n[CANAL ACTIVO] Escribe un mensaje y presiona ENTER, o usa: /enviar <ruta_archivo>\n");
 
             // TAREA 2: Receptor con desenmascarado TRANSEC, Rekeying automático y validación SHA-384
+            let tun_ifname: Option<String> = args.windows(2).find(|w| w[0] == "--tun").map(|w| w[1].clone());
+            let tun_dev: Option<Arc<std::sync::Mutex<TacticalTunInterface>>> = tun_ifname.map(|name| {
+                let dev = TacticalTunInterface::create(&name).expect("Error creando interfaz TUN (requiere CAP_NET_ADMIN)");
+                println!("[TUN IP ACTIVO] Interfaz virtual '{}' enlazada al tunel Post-Cuantico (MTU 900B).", dev.if_name);
+                Arc::new(std::sync::Mutex::new(dev))
+            });
+
+            if let Some(ref dev_arc) = tun_dev {
+                let dev_reader = dev_arc.clone();
+                let tun_tx_q = tx_queue.clone();
+                std::thread::spawn(move || {
+                    let mut ip_buf = [0u8; 920];
+                    loop {
+                        let n = {
+                            let mut d = dev_reader.lock().unwrap();
+                            d.read_ip_packet(&mut ip_buf).unwrap_or(0)
+                        };
+                        if n > 0 && n <= 920 {
+                            let mut frame = Vec::with_capacity(2 + n);
+                            frame.push(CTRL_APP_DATA);
+                            frame.push(APP_IP_PACKET);
+                            frame.extend_from_slice(&ip_buf[..n]);
+                            let rt = tokio::runtime::Handle::try_current();
+                            if let Ok(handle) = rt {
+                                let q = tun_tx_q.clone();
+                                handle.spawn(async move { q.lock().await.push_back(frame); });
+                            } else {
+                                tun_tx_q.blocking_lock().push_back(frame);
+                            }
+                        }
+                    }
+                });
+            }
+
             let rx_sock = sock.clone();
             let rx_tunnel = tunnel.clone();
             let rx_q = tx_queue.clone();
             let rx_obf = obf.clone();
+            let rx_tun = tun_dev.clone();
             let rx_peer_ed = peer_ed.clone();
             let rx_peer_pq = peer_mldsa.clone();
             tokio::spawn(async move {
@@ -482,6 +519,11 @@ async fn main() {
                                             Ok(cmd_b) => println!("\r[ORDEN MANDO VERIFICADA | Mision #{} | Seq #{}]: {}\n> ", env.mission_id, env.command_seq, String::from_utf8_lossy(cmd_b)),
                                             Err(e) => println!("\r[ALERTA ORDEN RECHAZADA]: {}\n> ", e),
                                         }
+                                    }
+                                }
+                                APP_IP_PACKET => {
+                                    if let Some(ref dev_arc) = rx_tun {
+                                        let _ = dev_arc.lock().unwrap().write_ip_packet(final_body);
                                     }
                                 }
                                 APP_TEXT_MSG => {

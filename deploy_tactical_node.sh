@@ -22,7 +22,7 @@ sudo chmod 755 "$INSTALL_DIR/bin/nexus_live"
 
 echo "[3/4] Asignando capacidad CAP_IPC_LOCK (mlock en RAM fisica sin root)..."
 if command -v setcap >/dev/null 2>&1; then
-    sudo setcap cap_ipc_lock=+ep "$INSTALL_DIR/bin/nexus_live" || true
+    sudo setcap cap_ipc_lock,cap_net_admin=+ep "$INSTALL_DIR/bin/nexus_live" || true
 fi
 
 echo "[4/4] Endureciendo parametros de kernel contra ptrace y core dumps..."
