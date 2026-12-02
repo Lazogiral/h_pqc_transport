@@ -1,6 +1,6 @@
 [package]
 name = "hpqc-core"
-version = "9.2.0"
+version = "10.0.0"
 edition = "2021"
 description = "Isolated no_std Post-Quantum & Fault-Hardened Cryptographic Core (Common Criteria / FIPS 140-3 Architecture)"
 

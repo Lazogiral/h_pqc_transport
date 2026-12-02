@@ -1,4 +1,4 @@
-name: HPQC-NEXUS V9.2.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V10.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Sovereign Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install Rust Toolchain & Multi-Domain Embedded Targets
         uses: dtolnay/rust-toolchain@stable
@@ -33,7 +33,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (42/42)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (43/43)
         run: cargo test --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Sovereign Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Verify All 10 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
         uses: leanprover/lean-action@v1

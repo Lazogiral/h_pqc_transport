@@ -1,5 +1,5 @@
-# RFC-HPQC-NEXUS-001: Hybrid Post-Quantum Anti-DPI Transport & Hardware Enclave Protocol (V9.2.0)
-- **Protocol ID**: HPQC-NEXUS V9.2.0 (`h_pqc_transport` + `hpqc-core` + `nexus_live`)
+# RFC-HPQC-NEXUS-001: Hybrid Post-Quantum Anti-DPI Transport & Hardware Enclave Protocol (V10.0.0)
+- **Protocol ID**: HPQC-NEXUS V10.0.0 (`h_pqc_transport` + `hpqc-core` + `nexus_live`)
 - **Status**: Institutional Engineering Standard (CNSA 2.0 / FIPS 203 / FIPS 204 / FIPS 140-3 L3-L4)
 
 ## 1. Cryptographic Primitives & Hybrid Combiner

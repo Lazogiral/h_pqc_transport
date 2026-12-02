@@ -1,5 +1,5 @@
 /-
-  HPQC-NEXUS V9.2.0 - ESPECIFICACION FORMAL Y 10 TEOREMAS VERIFICADOS EN LEAN 4
+  HPQC-NEXUS V10.0.0 - ESPECIFICACION FORMAL Y 10 TEOREMAS VERIFICADOS EN LEAN 4
   Verificacion mecanizada de invariantes Anti-DPI, anti-replay, FEC entrelazado,
   enrutamiento malla sin bucles, ratchet destructivo y bloqueo irreversible post-purga.
 -/

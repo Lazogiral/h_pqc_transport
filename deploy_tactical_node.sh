@@ -2,7 +2,7 @@
 set -euo pipefail
 
 echo "=================================================================="
-echo " HPQC-NEXUS V9.0.0 - DESPLIEGUE Y ENDURECIMIENTO DE NODO TACTICO"
+echo " HPQC-NEXUS V10.0.0 - DESPLIEGUE Y ENDURECIMIENTO DE NODO TACTICO"
 echo "=================================================================="
 
 BIN_SRC="./target/release/nexus_live"
