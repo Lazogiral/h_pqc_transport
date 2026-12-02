@@ -101,8 +101,7 @@ def xorParity (d0 d1 : Nat) : Nat := d0 ^^^ d1
 -- TEOREMA 7: Recuperacion exacta del bloque perdido D0 a partir de Paridad XOR y D1
 theorem fec_xor_exact_recovery (d0 d1 : Nat) :
     (xorParity d0 d1) ^^^ d1 = d0 := by
-  unfold xorParity
-  rw [Nat.xor_assoc, Nat.xor_self, Nat.xor_zero]
+  simp [xorParity, Nat.xor_assoc]
 
 -- 6. Enrutamiento Malla Multi-Salto Ciego sin Bucles (TacticalMeshRouter)
 def forwardMeshTtl (ttl : Nat) : Nat := ttl - 1
