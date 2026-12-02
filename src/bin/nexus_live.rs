@@ -7,7 +7,8 @@ use h_pqc_transport::{
     keystore::EncryptedKeystore,
     obfuscator::{WireObfuscator, OBFUSCATED_INNER_MTU},
     rekey::{EpochTunnelEngine, RekeyPolicy, CTRL_APP_DATA, CTRL_REKEY_INIT, CTRL_REKEY_RESP},
-    revocation::SovereignRevocationRegistry,
+    revocation::{compute_node_fingerprint, SignedCrl, SovereignRevocationRegistry},
+    sas_verify::compute_mutual_sas_words,
     tactical_bridge::TacticalPortHopper,
     shield::AeadEngine,
     transport::WIRE_MTU,
@@ -339,6 +340,13 @@ async fn main() {
                 (s, engine, target_addr)
             };
 
+            let sas_code = compute_mutual_sas_words(
+                &local_id.ed25519_pk_bytes, &local_id.mldsa_pk_bytes, &peer_ed, &peer_mldsa,
+            );
+            println!("==================================================================");
+            println!(" [SAS ANTI-MITM 6 PALABRAS]: {}", sas_code);
+            println!("==================================================================");
+
             let tunnel = Arc::new(Mutex::new(EpochTunnelEngine::new(
                 aead_engine, RekeyPolicy::default(),
             )));
@@ -509,7 +517,7 @@ async fn main() {
             });
 
             // TAREA 3: Entrada del operador encolada al flujo isócrono CBR
-            println!("Comandos: /orden <mission_id> <texto> | /enviar <archivo> | /pulso | /panico\n");
+            println!("Comandos: /orden <mission_id> <texto> | /enviar <archivo> | /pulso | /revocar | /panico\n");
             let mut outbound_cmd_seq: u64 = 0;
             let mut outbound_msg_id: u32 = 1;
             let stdin = BufReader::new(io::stdin());
@@ -518,6 +526,19 @@ async fn main() {
                 let trimmed = line.trim();
                 if trimmed.is_empty() { continue; }
                 let _ = watchdog.lock().await.operator_heartbeat(&dms_pin);
+                if trimmed.starts_with("/revocar") {
+                    let mut crl_reg = SovereignRevocationRegistry::new(
+                        local_id.ed25519_pk_bytes.clone(), local_id.mldsa_pk_bytes.clone(),
+                    );
+                    let fp = compute_node_fingerprint(&peer_ed, &peer_mldsa);
+                    let crl = SignedCrl::issue(&local_id, 1, vec![fp]);
+                    crl_reg.apply_signed_crl(&crl).expect("Error aplicando CRL");
+                    if crl_reg.is_peer_revoked(&peer_ed, &peer_mldsa) {
+                        watchdog.lock().await.trigger_immediate_wipe();
+                        eprintln!("[CRL REVOCACION] Nodo remoto revocado y llaves purgadas. Tunel terminado.");
+                        std::process::exit(0);
+                    }
+                }
                 if trimmed == "/panico" {
                     watchdog.lock().await.trigger_immediate_wipe();
                     eprintln!("[PANICO] Autodestruccion volatil ejecutada.");

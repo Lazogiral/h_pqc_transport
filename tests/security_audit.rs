@@ -1153,3 +1153,72 @@ fn audit_35_blind_multihop_tactical_mesh_routing() {
         _ => panic!("HQ debio entregar localmente el paquete"),
     }
 }
+
+#[test]
+fn audit_36_mid_epoch_ram_capture_retroactive_forward_secrecy() {
+    use h_pqc_transport::shield::AeadEngine;
+    use zeroize::Zeroizing;
+
+    let k_tx = Zeroizing::new(vec![0x19u8; 32]);
+    let k_rx = Zeroizing::new(vec![0x28u8; 32]);
+    let mut tx = AeadEngine::initialize(k_tx.clone(), k_rx.clone());
+    let mut rx = AeadEngine::initialize(k_rx.clone(), k_tx);
+
+    let pkt0 = tx.seal_frame(b"COORDENADAS_PASADAS_0").unwrap();
+    let pkt1 = tx.seal_frame(b"COORDENADAS_PASADAS_1").unwrap();
+    let pkt2 = tx.seal_frame(b"COORDENADAS_ACTUALES_2").unwrap();
+
+    // Enemigo captura volcado de RAM de `tx` despues de emitir pkt2
+    let captured_tx_chain = tx.export_tx_chain_state_for_audit();
+    let mut attacker_clone = AeadEngine::initialize(
+        Zeroizing::new(k_rx.to_vec()),
+        Zeroizing::new(captured_tx_chain.to_vec()),
+    );
+
+    // El atacante NO puede descifrar pkt0 ni pkt1 capturados previamente en el aire
+    assert!(attacker_clone.open_frame(&pkt0).is_err());
+    assert!(attacker_clone.open_frame(&pkt1).is_err());
+    assert!(attacker_clone.open_frame(&pkt2).is_err());
+
+    // El receptor legitimo descifra los 3 paquetes en orden o desorden
+    assert_eq!(&*rx.open_frame(&pkt0).unwrap(), b"COORDENADAS_PASADAS_0");
+    assert_eq!(&*rx.open_frame(&pkt2).unwrap(), b"COORDENADAS_ACTUALES_2");
+    assert_eq!(&*rx.open_frame(&pkt1).unwrap(), b"COORDENADAS_PASADAS_1");
+}
+
+#[test]
+fn audit_37_silicon_enclave_c_abi_boundary_and_bellcore_wipe() {
+    use hpqc_core::ffi_hsm::{
+        hpqc_hsm_ct_equal, hpqc_hsm_emergency_wipe, hpqc_hsm_init_slot,
+        hpqc_hsm_open_frame, hpqc_hsm_seal_frame, hpqc_hsm_sha384, hpqc_hsm_sign_bellcore,
+    };
+    use hpqc_core::CORE_MTU;
+
+    let tx_k = [0x31u8; 32];
+    let rx_k = [0x42u8; 32];
+    let sign_sk = [0x53u8; 32];
+
+    // 1. Inicializar slot 0 (sender) y slot 1 (receiver) via ABI extern "C"
+    assert_eq!(hpqc_hsm_init_slot(0, 1, tx_k.as_ptr(), rx_k.as_ptr(), sign_sk.as_ptr()), 0);
+    assert_eq!(hpqc_hsm_init_slot(1, 1, rx_k.as_ptr(), tx_k.as_ptr(), sign_sk.as_ptr()), 0);
+
+    // 2. Sellar y abrir frame estatico de 1024B en el enclave sin std
+    let msg = b"SILICON_HSM_C_ABI_TELEMETRY_V9";
+    let mut wire = [0u8; CORE_MTU];
+    assert_eq!(hpqc_hsm_seal_frame(0, msg.as_ptr(), msg.len(), wire.as_mut_ptr()), 0);
+    assert_eq!(hpqc_hsm_open_frame(1, wire.as_mut_ptr(), msg.len()), 0);
+    assert_eq!(&wire[12..12 + msg.len()], msg);
+
+    // 3. Firma Bellcore anti-glitch + SHA-384 + comparacion constante C-ABI
+    let mut sig = [0u8; 64];
+    assert_eq!(hpqc_hsm_sign_bellcore(0, msg.as_ptr(), msg.len(), sig.as_mut_ptr()), 0);
+    let mut digest_a = [0u8; 48];
+    let mut digest_b = [0u8; 48];
+    assert_eq!(hpqc_hsm_sha384(msg.as_ptr(), msg.len(), digest_a.as_mut_ptr()), 0);
+    assert_eq!(hpqc_hsm_sha384(msg.as_ptr(), msg.len(), digest_b.as_mut_ptr()), 0);
+    assert_eq!(hpqc_hsm_ct_equal(digest_a.as_ptr(), digest_b.as_ptr(), 48), 1);
+
+    // 4. Purga de emergencia via C-ABI bloquea operaciones posteriores
+    assert_eq!(hpqc_hsm_emergency_wipe(0), 0);
+    assert_ne!(hpqc_hsm_seal_frame(0, msg.as_ptr(), msg.len(), wire.as_mut_ptr()), 0);
+}

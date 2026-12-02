@@ -1,6 +1,6 @@
 [package]
 name = "h_pqc_transport"
-version = "8.0.0"
+version = "9.0.0"
 edition = "2021"
 default-run = "h_pqc_transport"
 
@@ -20,3 +20,6 @@ ed25519-dalek = { version = "2.1", features = ["zeroize", "pkcs8", "rand_core"] 
 lto = "fat"
 codegen-units = 1
 strip = "symbols"
+
+[dev-dependencies]
+hpqc-core = { path = "crates/hpqc-core" }
