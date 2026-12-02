@@ -45,12 +45,10 @@ jobs:
       - name: Checkout Sovereign Repository
         uses: actions/checkout@v4
 
-      - name: Install Lean 4 Toolchain (Official lean-action)
-        uses: leanprover/lean-action@v1
-        with:
-          auto-config: false
-          use-github-cache: false
-          build: false
+      - name: Install Lean 4 Toolchain (Official elan-lang.org)
+        run: |
+          curl -sSfL https://lean-lang.org | sh -s -- -y --default-toolchain leanprover/lean4:stable
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
 
       - name: Verify All 10 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
         run: |
