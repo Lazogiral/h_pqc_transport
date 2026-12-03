@@ -1,0 +1,38 @@
+(* Modelo Formal ProVerif V22.0.0: Enclavamiento Hardware Anti-ROP + Armadura 4 Dominios *)
+free net: channel.
+type key.
+type secret.
+
+free actuator_master_secret: secret [private].
+free qkd_mission_key: key [private].
+free hq_mldsa_sk: key [private].
+
+fun pk(key): key.
+fun sign_hybrid(bitstring, key): bitstring.
+reduc forall m: bitstring, k: key; checksign(sign_hybrid(m, k), pk(k)) = m.
+fun kdf_quad(bitstring, bitstring, bitstring, key): key.
+fun senc(secret, key): bitstring.
+reduc forall s: secret, k: key; sdec(senc(s, k), k) = s.
+
+event ActuatorArmedByQuorum(bitstring).
+event ActuatorReleased(secret).
+
+query attacker(actuator_master_secret).
+query cmd: bitstring; inj-event(ActuatorReleased(actuator_master_secret)) ==> inj-event(ActuatorArmedByQuorum(cmd)).
+
+let HqCommander(hq_sk: key) =
+    new cmd_nonce: bitstring;
+    event ActuatorArmedByQuorum(cmd_nonce);
+    out(net, sign_hybrid(cmd_nonce, hq_sk)).
+
+let SovereignEnclave(hq_pk: key) =
+    in(net, sig_msg: bitstring);
+    let verified_cmd = checksign(sig_msg, hq_pk) in
+    let sess_k = kdf_quad(verified_cmd, verified_cmd, verified_cmd, qkd_mission_key) in
+    event ActuatorReleased(actuator_master_secret);
+    out(net, senc(actuator_master_secret, sess_k)).
+
+process
+    let hq_pk = pk(hq_mldsa_sk) in
+    out(net, hq_pk);
+    ( (!HqCommander(hq_mldsa_sk)) | (!SovereignEnclave(hq_pk)) )

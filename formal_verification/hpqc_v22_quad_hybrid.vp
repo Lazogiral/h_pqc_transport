@@ -1,0 +1,39 @@
+// Modelo Formal Verifpal V22.0.0: Acuerdo Cuádruple (X25519 + ML-KEM-1024 + Code-KEM + QKD)
+attacker[active]
+
+principal Initiator[
+    knows private qkd_psk
+    generates x_eph
+    generates pq_eph
+    generates code_eph
+    gx_eph = G^x_eph
+]
+
+principal Responder[
+    knows private qkd_psk
+    generates y_eph
+    gy_eph = G^y_eph
+]
+
+Initiator -> Responder: gx_eph, pq_eph, code_eph
+Responder -> Initiator: gy_eph
+
+principal Initiator[
+    ss_classic = gy_eph^x_eph
+    k_session = HKDF(qkd_psk, ss_classic, HASH(pq_eph, code_eph))
+    generates classified_mission_blob
+    e_blob = AEAD_ENC(k_session, classified_mission_blob, nil)
+]
+
+Initiator -> Responder: e_blob
+
+principal Responder[
+    ss_classic_r = gx_eph^y_eph
+    k_session_r = HKDF(qkd_psk, ss_classic_r, HASH(pq_eph, code_eph))
+    decrypted_blob = AEAD_DEC(k_session_r, e_blob, nil)?
+]
+
+queries[
+    confidentiality? classified_mission_blob
+    authentication? Initiator -> Responder: e_blob
+]
