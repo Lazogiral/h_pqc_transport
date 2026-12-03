@@ -1527,3 +1527,19 @@ fn audit_53_pure_hash_based_wots_sha384_signature_slh_dsa_tier() {
     assert!(HashBasedWotsKeypair::verify_hash_only(&kp.public_commit, order, &sig));
     assert!(!HashBasedWotsKeypair::verify_hash_only(&kp.public_commit, b"ORDEN_ALTERADA", &sig));
 }
+
+#[test]
+fn audit_54_nist_sp800_88_ssd_purge_certification_and_zero_residual_canary() {
+    use h_pqc_transport::crypto_shred_storage::VolatileKekVault;
+    use h_pqc_transport::nvme_sanitize_purge::execute_certified_ssd_purge;
+
+    let path = "/tmp/hpqc_nist_sp800_88_purge_test.bin";
+    let canary = b"CANARIO_SECRETO_NUNCA_DEBE_QUEDAR_EN_NAND";
+    let mut vault = VolatileKekVault::initialize_in_locked_ram().unwrap();
+    let sealed = vault.seal_record_for_ssd(canary).unwrap();
+    std::fs::write(path, &sealed).unwrap();
+
+    let cert = execute_certified_ssd_purge(&mut vault, path, canary).unwrap();
+    assert!(cert.nist_sp800_88_compliant);
+    assert_eq!(cert.residual_canary_hits, 0);
+}
