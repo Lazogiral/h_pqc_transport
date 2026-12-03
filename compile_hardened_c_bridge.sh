@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V19.0.0: COMPILACION ENDURECIDA DE PUENTE C AVIONICA/SATELITE ==="
+echo "=== HPQC-NEXUS V20.0.0: COMPILACION ENDURECIDA DE PUENTE C AVIONICA/SATELITE ==="
 cargo rustc --manifest-path crates/hpqc-core/Cargo.toml --release --features c-abi --crate-type=staticlib
 
 # Banderas máximas anti-Buffer Overflow, anti-ROP (CFI) y memoria no ejecutable

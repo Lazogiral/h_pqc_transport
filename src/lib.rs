@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod ultra_quantum_armor;
 pub mod board_fingerprint_seal;
 pub mod escrow_recovery;
 pub mod tpm2_real_nv_counter;

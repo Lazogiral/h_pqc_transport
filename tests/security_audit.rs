@@ -1484,3 +1484,46 @@ fn audit_51_board_fingerprint_enclave_prevents_sd_card_cloning_without_tpm() {
     // Si clonan la tarjeta SD a otra placa sin TPM -> rechazado criptograficamente
     assert!(drone_clone.unseal_csp_from_hardware(&sealed_vault).is_err());
 }
+
+#[test]
+fn audit_52_quad_domain_kem_and_qkd_burn_after_use_immunity() {
+    use h_pqc_transport::ultra_quantum_armor::{derive_quad_domain_session_keys, QkdPhysicalKeyBuffer};
+
+    let mut qkd = QkdPhysicalKeyBuffer::load_mission_qkd_block(&[0x9Bu8; 64]).unwrap();
+    let qkd_secret = qkd.consume_once().unwrap();
+    // Segundo intento de lectura del bloque QKD -> destruido
+    assert!(qkd.consume_once().is_err());
+
+    let (tx1, rx1) = derive_quad_domain_session_keys(
+        &[0x11u8; 32],
+        &[0x22u8; 32],
+        &[0x33u8; 64],
+        Some(&qkd_secret),
+        &[0x44u8; 48],
+    )
+    .unwrap();
+
+    // Si cambia solo el secreto de Teoria de Codigos o QKD -> claves completamente distintas
+    let (tx2, _) = derive_quad_domain_session_keys(
+        &[0x11u8; 32],
+        &[0x22u8; 32],
+        &[0x99u8; 64],
+        Some(&qkd_secret),
+        &[0x44u8; 48],
+    )
+    .unwrap();
+    assert_ne!(*tx1, *tx2);
+    assert_ne!(*tx1, *rx1);
+}
+
+#[test]
+fn audit_53_pure_hash_based_wots_sha384_signature_slh_dsa_tier() {
+    use h_pqc_transport::ultra_quantum_armor::HashBasedWotsKeypair;
+
+    let kp = HashBasedWotsKeypair::generate_from_seed(&[0x5Cu8; 32]);
+    let order = b"ORDEN_SUPREMA_AUTENTICADA_SOLO_POR_HASH_SHA384";
+    let sig = kp.sign_hash_only(order);
+
+    assert!(HashBasedWotsKeypair::verify_hash_only(&kp.public_commit, order, &sig));
+    assert!(!HashBasedWotsKeypair::verify_hash_only(&kp.public_commit, b"ORDEN_ALTERADA", &sig));
+}

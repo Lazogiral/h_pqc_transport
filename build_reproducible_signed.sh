@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V19.0.0: COMPILACION REPRODUCIBLE Y FIRMA DE CADENA DE SUMINISTRO ==="
+echo "=== HPQC-NEXUS V20.0.0: COMPILACION REPRODUCIBLE Y FIRMA DE CADENA DE SUMINISTRO ==="
 
 # 1. Opcion de vendorizacion offline si existe vendor/
 VENDOR_FLAG=""
