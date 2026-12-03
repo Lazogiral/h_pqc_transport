@@ -1466,3 +1466,21 @@ fn audit_50_adaptive_tpm2_deployment_policy_handles_commercial_hardware() {
     );
     assert!(res.is_ok());
 }
+
+#[test]
+fn audit_51_board_fingerprint_enclave_prevents_sd_card_cloning_without_tpm() {
+    use h_pqc_transport::board_fingerprint_seal::BoardFingerprintEnclave;
+    use h_pqc_transport::hardware_hsm_provider::HardwareRootOfTrust;
+
+    let mission_psk = [0x61u8; 32];
+    let drone_alpha = BoardFingerprintEnclave::bind_with_custom_board_id(&mission_psk, b"DRONE-SERIAL-A991");
+    let drone_clone = BoardFingerprintEnclave::bind_with_custom_board_id(&mission_psk, b"DRONE-SERIAL-B002");
+
+    let sealed_vault = drone_alpha.seal_csp_to_hardware(b"LLAVE_TACTICA_DRON_ALFA").unwrap();
+
+    // En la placa original descifra sin problemas
+    assert_eq!(&*drone_alpha.unseal_csp_from_hardware(&sealed_vault).unwrap(), b"LLAVE_TACTICA_DRON_ALFA");
+
+    // Si clonan la tarjeta SD a otra placa sin TPM -> rechazado criptograficamente
+    assert!(drone_clone.unseal_csp_from_hardware(&sealed_vault).is_err());
+}

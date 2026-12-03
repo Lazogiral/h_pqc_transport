@@ -314,3 +314,5 @@ pub mod dual_enclave_voter;
 pub mod hil_trigger;
 
 pub mod cycle_pacer;
+
+pub mod async_rekey_pool;

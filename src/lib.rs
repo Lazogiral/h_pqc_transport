@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod board_fingerprint_seal;
 pub mod escrow_recovery;
 pub mod tpm2_real_nv_counter;
 pub mod hybrid_downgrade_guard;

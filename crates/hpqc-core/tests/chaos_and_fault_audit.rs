@@ -344,3 +344,34 @@ fn chaos_16_hardware_cycle_pacer_and_brownout_thermal_guard() {
     .unwrap();
     assert!(spent >= 200);
 }
+
+#[test]
+fn chaos_17_precomputed_rekey_pool_blocks_thermal_dos_and_brownout() {
+    use hpqc_core::async_rekey_pool::BoundedRekeyScheduler;
+    use hpqc_core::cycle_pacer::ThermalVoltageGuard;
+
+    let guard = ThermalVoltageGuard::new(3000, 80);
+    let mut sched = BoundedRekeyScheduler::new(10_000);
+
+    // 1. Bajo brown-out (2700mV) rechaza pre-calculo pesado
+    assert_eq!(
+        sched.prefill_idle_slot(&guard, 2700, 45, [0xAAu8; 32]).unwrap_err(),
+        "ERR_DEFERRED_REKEY_THERMAL_OR_BROWNOUT"
+    );
+
+    // 2. En condiciones nominales llena ambos slots en ventana ociosa
+    assert_eq!(sched.prefill_idle_slot(&guard, 3300, 45, [0x11u8; 32]).unwrap(), 0);
+    assert_eq!(sched.prefill_idle_slot(&guard, 3300, 45, [0x22u8; 32]).unwrap(), 1);
+
+    // 3. Consume primer slot en ciclo 50_000 -> inmediato O(1)
+    assert_eq!(sched.consume_precomputed_rekey(50_000).unwrap(), [0x11u8; 32]);
+
+    // 4. Ataque DoS de re-keying inmediato en ciclo 50_500 (< 10_000 ciclos) -> bloqueado
+    assert_eq!(
+        sched.consume_precomputed_rekey(50_500).unwrap_err(),
+        "ERR_REKEY_FLOOD_RATE_LIMITED"
+    );
+
+    // 5. Tras ventana minima (ciclo 61_000) -> consume segundo slot limpio
+    assert_eq!(sched.consume_precomputed_rekey(61_000).unwrap(), [0x22u8; 32]);
+}
