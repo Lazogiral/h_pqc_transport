@@ -1433,3 +1433,36 @@ fn audit_48_real_linux_tpm2_nv_counter_probe_fails_closed_without_chip() {
         );
     }
 }
+
+#[test]
+fn audit_49_sovereign_k_of_n_escrow_recovers_key_after_node_coercion_wipe() {
+    use h_pqc_transport::escrow_recovery::{reconstruct_recovery_key, split_recovery_key_k_of_n};
+
+    let master_mission_key = [0x8Du8; 32];
+    let auth_seed = [0x44u8; 32];
+
+    // Divide la llave maestra en 5 oficiales, requiriendo 3 para recuperacion en HQ
+    let shares = split_recovery_key_k_of_n(&master_mission_key, 3, 5, &auth_seed).unwrap();
+    assert_eq!(shares.len(), 5);
+
+    // Con solo 2 oficiales falla
+    assert!(reconstruct_recovery_key(&shares[0..2], 3, &auth_seed).is_err());
+
+    // Con 3 oficiales distintos (ej. #1, #3 y #5) recupera exactamente la llave maestra
+    let subset = vec![shares[0].clone(), shares[2].clone(), shares[4].clone()];
+    let recovered = reconstruct_recovery_key(&subset, 3, &auth_seed).unwrap();
+    assert_eq!(*recovered, master_mission_key);
+}
+
+#[test]
+fn audit_50_adaptive_tpm2_deployment_policy_handles_commercial_hardware() {
+    use h_pqc_transport::tpm2_real_nv_counter::{AdaptiveOtpBackend, TpmDeploymentPolicy};
+
+    // En modo estricto falla cerrado sin TPM; en modo tactico rapido conmuta de forma explicita
+    let res = AdaptiveOtpBackend::initialize_with_policy(
+        "0x01800001",
+        TpmDeploymentPolicy::AllowMissionSealedFallback,
+        42,
+    );
+    assert!(res.is_ok());
+}

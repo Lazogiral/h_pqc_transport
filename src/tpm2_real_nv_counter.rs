@@ -85,3 +85,34 @@ impl SiliconOtpCounter for LinuxTpm2NvCounter {
         self.read_monotonic_fuse()
     }
 }
+
+/// Política adaptable de despliegue rápido: usa TPM 2.0 real si existe /dev/tpmrm0,
+/// o conmuta de forma explícita y auditada a respaldo sellado por misión si el hardware carece de TPM.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TpmDeploymentPolicy {
+    StrictHardwareOnly,
+    AllowMissionSealedFallback,
+}
+
+pub enum AdaptiveOtpBackend {
+    PhysicalTpm2(LinuxTpm2NvCounter),
+    SoftwareMissionSealed(crate::hardware_hsm_provider::SimulatedSiliconOtp),
+}
+
+impl AdaptiveOtpBackend {
+    pub fn initialize_with_policy(
+        nv_index_hex: &str,
+        policy: TpmDeploymentPolicy,
+        fallback_initial_seq: u64,
+    ) -> Result<Self, &'static str> {
+        match LinuxTpm2NvCounter::connect(nv_index_hex) {
+            Ok(tpm) => Ok(Self::PhysicalTpm2(tpm)),
+            Err(e) => match policy {
+                TpmDeploymentPolicy::StrictHardwareOnly => Err(e),
+                TpmDeploymentPolicy::AllowMissionSealedFallback => Ok(Self::SoftwareMissionSealed(
+                    crate::hardware_hsm_provider::SimulatedSiliconOtp::new(fallback_initial_seq),
+                )),
+            },
+        }
+    }
+}

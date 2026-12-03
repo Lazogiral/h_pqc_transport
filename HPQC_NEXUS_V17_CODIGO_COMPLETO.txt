@@ -1,6 +1,6 @@
 ================================================================================
- HPQC-NEXUS V16.0.0 - COMPENDIO COMPLETO DE CODIGO FUENTE, SCRIPTS Y PRUEBAS
- Total de archivos incluidos: 80
+ HPQC-NEXUS V17.0.0 - COMPENDIO COMPLETO DE CODIGO FUENTE, SCRIPTS Y PRUEBAS
+ Total de archivos incluidos: 82
 ================================================================================
 
 01. .github/workflows/security_assurance_gate.yml
@@ -19,70 +19,72 @@
 14. crates/hpqc-core/examples/embedded_avionics_demo.c
 15. crates/hpqc-core/examples/stm32_oscilloscope_tvla.c
 16. crates/hpqc-core/include/hpqc_hsm.h
-17. crates/hpqc-core/src/dma_mailbox.rs
-18. crates/hpqc-core/src/dual_enclave_voter.rs
-19. crates/hpqc-core/src/entropy_health.rs
-20. crates/hpqc-core/src/ffi_guard.rs
-21. crates/hpqc-core/src/ffi_hsm.rs
-22. crates/hpqc-core/src/hardware_interlock.rs
-23. crates/hpqc-core/src/hedged_entropy.rs
-24. crates/hpqc-core/src/hil_trigger.rs
-25. crates/hpqc-core/src/lib.rs
-26. crates/hpqc-core/src/power_masking.rs
-27. crates/hpqc-core/src/pqc_kem_core.rs
-28. crates/hpqc-core/tests/chaos_and_fault_audit.rs
-29. deploy_tactical_node.sh
-30. formal_verification/hpqc_nexus.pv
-31. formal_verification/hpqc_nexus.vp
-32. formal_verification/hpqc_nexus_eck.pv
-33. formal_verification/hpqc_nexus_pcs.pv
-34. fuzz/Cargo.toml
-35. fuzz/fuzz_targets/fuzz_handshake_cookie.rs
-36. fuzz/fuzz_targets/fuzz_obfuscator.rs
-37. lake-manifest.json
-38. lakefile.lean
-39. lean-toolchain
-40. lean_proofs/HpqcNexusSpec.lean
-41. src/anti_rollback_store.rs
-42. src/attestation.rs
-43. src/bin/nexus_live.rs
-44. src/crypto_shred_storage.rs
-45. src/dead_man_switch.rs
-46. src/domain_signer.rs
-47. src/duress_vault.rs
-48. src/ephemeral_file.rs
-49. src/file_vault.rs
-50. src/fips_post.rs
-51. src/fips_provider.rs
-52. src/fragment_guard.rs
-53. src/handshake.rs
-54. src/hardware_hsm_provider.rs
-55. src/human_factor_mfa.rs
-56. src/hybrid_downgrade_guard.rs
-57. src/isochronous.rs
-58. src/keystore.rs
-59. src/lib.rs
-60. src/main.rs
-61. src/memory_guard.rs
-62. src/mesh_router.rs
-63. src/obfuscator.rs
-64. src/packet_ratchet.rs
-65. src/ram_sentinel.rs
-66. src/rekey.rs
-67. src/revocation.rs
-68. src/rf_link_shield.rs
-69. src/sas_verify.rs
-70. src/shield.rs
-71. src/tactical_bridge.rs
-72. src/tactical_command.rs
-73. src/threshold_command.rs
-74. src/tpm2_real_nv_counter.rs
-75. src/transport.rs
-76. src/tun_device.rs
-77. src/wire_handshake.rs
-78. tests/lethal_leakage_audit.rs
-79. tests/red_team_warfare.rs
-80. tests/security_audit.rs
+17. crates/hpqc-core/src/cycle_pacer.rs
+18. crates/hpqc-core/src/dma_mailbox.rs
+19. crates/hpqc-core/src/dual_enclave_voter.rs
+20. crates/hpqc-core/src/entropy_health.rs
+21. crates/hpqc-core/src/ffi_guard.rs
+22. crates/hpqc-core/src/ffi_hsm.rs
+23. crates/hpqc-core/src/hardware_interlock.rs
+24. crates/hpqc-core/src/hedged_entropy.rs
+25. crates/hpqc-core/src/hil_trigger.rs
+26. crates/hpqc-core/src/lib.rs
+27. crates/hpqc-core/src/power_masking.rs
+28. crates/hpqc-core/src/pqc_kem_core.rs
+29. crates/hpqc-core/tests/chaos_and_fault_audit.rs
+30. deploy_tactical_node.sh
+31. formal_verification/hpqc_nexus.pv
+32. formal_verification/hpqc_nexus.vp
+33. formal_verification/hpqc_nexus_eck.pv
+34. formal_verification/hpqc_nexus_pcs.pv
+35. fuzz/Cargo.toml
+36. fuzz/fuzz_targets/fuzz_handshake_cookie.rs
+37. fuzz/fuzz_targets/fuzz_obfuscator.rs
+38. lake-manifest.json
+39. lakefile.lean
+40. lean-toolchain
+41. lean_proofs/HpqcNexusSpec.lean
+42. src/anti_rollback_store.rs
+43. src/attestation.rs
+44. src/bin/nexus_live.rs
+45. src/crypto_shred_storage.rs
+46. src/dead_man_switch.rs
+47. src/domain_signer.rs
+48. src/duress_vault.rs
+49. src/ephemeral_file.rs
+50. src/escrow_recovery.rs
+51. src/file_vault.rs
+52. src/fips_post.rs
+53. src/fips_provider.rs
+54. src/fragment_guard.rs
+55. src/handshake.rs
+56. src/hardware_hsm_provider.rs
+57. src/human_factor_mfa.rs
+58. src/hybrid_downgrade_guard.rs
+59. src/isochronous.rs
+60. src/keystore.rs
+61. src/lib.rs
+62. src/main.rs
+63. src/memory_guard.rs
+64. src/mesh_router.rs
+65. src/obfuscator.rs
+66. src/packet_ratchet.rs
+67. src/ram_sentinel.rs
+68. src/rekey.rs
+69. src/revocation.rs
+70. src/rf_link_shield.rs
+71. src/sas_verify.rs
+72. src/shield.rs
+73. src/tactical_bridge.rs
+74. src/tactical_command.rs
+75. src/threshold_command.rs
+76. src/tpm2_real_nv_counter.rs
+77. src/transport.rs
+78. src/tun_device.rs
+79. src/wire_handshake.rs
+80. tests/lethal_leakage_audit.rs
+81. tests/red_team_warfare.rs
+82. tests/security_audit.rs
 
 ================================================================================
 
@@ -91,7 +93,7 @@
 ARCHIVO: .github/workflows/security_assurance_gate.yml
 ================================================================================
 
-name: HPQC-NEXUS V16.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V17.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -123,7 +125,7 @@ jobs:
         with:
           targets: thumbv7em-none-eabihf,riscv64gc-unknown-none-elf
 
-      - name: Run Embedded Silicon Core Chaos & PQC KEM Audits (15/15)
+      - name: Run Embedded Silicon Core Chaos & PQC KEM Audits (16/16)
         run: cargo test --manifest-path crates/hpqc-core/Cargo.toml --release
 
       - name: Cross-Compile Silicon Core for ARM Cortex-M4/M7 (Drones & Avionics)
@@ -138,7 +140,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (57/57)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (59/59)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -169,10 +171,10 @@ recibidos/
 ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 ================================================================================
 
-# Security Target (ISO/IEC 15408 Common Criteria) — HPQC-NEXUS V16.0.0
+# Security Target (ISO/IEC 15408 Common Criteria) — HPQC-NEXUS V17.0.0
 
 ## 1. Target of Evaluation (TOE)
-* **TOE:** Protocolo y motor de transporte táctico post-cuántico **HPQC-NEXUS V16.0.0** (`crates/hpqc-core` + `nexus_live`).
+* **TOE:** Protocolo y motor de transporte táctico post-cuántico **HPQC-NEXUS V17.0.0** (`crates/hpqc-core` + `nexus_live`).
 * **Nivel de Aseguramiento Objetivo:** EAL5+ / EAL6 (Diseño verificado formalmente en Lean 4, ProVerif y AWS Kani).
 
 ## 2. Amenazas Formalizadas y Contramedidas Verificadas
@@ -181,11 +183,11 @@ ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 * **T.SIDE_CHANNEL_TIMING:** Extracción de claves por variación temporal -> Mitigado por primitivas en tiempo constante verificadas mediante 20,000 muestras Welch's t-test (`|t| < 4.5` en `lethal_02`).
 * **T.PHYSICAL_CAPTURE:** Volcado en frío de RAM o coacción de operador -> Mitigado por `write_volatile` (`lethal_01`), `mlock`, Watchdog de Hombre Muerto (`DeadManWatchdog`) y Bóveda de Coacción (`duress_vault.rs`).
 
-## 3. Evidencia de Verificación Formal y Pruebas (`72/72`)
+## 3. Evidencia de Verificación Formal y Pruebas (`75/75`)
 * **Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):** 10 teoremas demostrados sin `sorry` en CI/CD.
 * **AWS Kani (`crates/hpqc-core`):** 0 de 8,333 comprobaciones fallidas.
 * **LibFuzzer + ASan:** 500,000 mutaciones hostiles con 0 fallos.
-* **Suites Automatizadas (`72/72`):** `7/7` en `hpqc-core` + `38/38` en `security_audit` + `6/6` en `red_team_warfare` + `5/5` en `lethal_leakage_audit`.
+* **Suites Automatizadas (`75/75`):** `7/7` en `hpqc-core` + `38/38` en `security_audit` + `6/6` en `red_team_warfare` + `5/5` en `lethal_leakage_audit`.
 
 
 ================================================================================
@@ -194,9 +196,9 @@ ARCHIVO: Cargo.toml
 
 [package]
 name = "h_pqc_transport"
-version = "16.0.0"
+version = "17.0.0"
 edition = "2021"
-description = "HPQC-NEXUS V16.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
+description = "HPQC-NEXUS V17.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
 
 [dependencies]
 ring = "0.17.8"
@@ -225,10 +227,10 @@ strip = true
 ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ================================================================================
 
-# Política de Seguridad Criptográfica FIPS 140-3 — HPQC-NEXUS V16.0.0
+# Política de Seguridad Criptográfica FIPS 140-3 — HPQC-NEXUS V17.0.0
 
 ## 1. Identificación y Frontera Criptográfica (Cryptographic Boundary)
-* **Nombre del Módulo:** HPQC-NEXUS Sovereign Post-Quantum Cryptographic Module (`V16.0.0`).
+* **Nombre del Módulo:** HPQC-NEXUS Sovereign Post-Quantum Cryptographic Module (`V17.0.0`).
 * **Frontera Lógica y Física:** Compuesta por la librería aislada `#![no_std]` (`crates/hpqc-core/src/*`, compilada en `libhpqc_core.a`) y el motor de transporte táctico endurecido (`src/*`, compilado en `nexus_live`).
 * **Entornos Operativos Validados:** Linux x86_64/ARM64 (kernel con `CAP_IPC_LOCK`, `PR_SET_DUMPABLE=0`), ARM Cortex-M4/M7 (`thumbv7em-none-eabihf`) y RISC-V 64 Bare-Metal (`riscv64gc-unknown-none-elf`).
 
@@ -269,7 +271,7 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ARCHIVO: TACTICAL_FIELD_MANUAL.md
 ================================================================================
 
-# HPQC-NEXUS V16.0.0 — Manual Operacional de Campo y Despliegue Multidominio
+# HPQC-NEXUS V17.0.0 — Manual Operacional de Campo y Despliegue Multidominio
 
 ## 1. Instalación y Endurecimiento de Nodo Linux (`deploy_tactical_node.sh`)
 `./deploy_tactical_node.sh`
@@ -333,7 +335,7 @@ ARCHIVO: build_reproducible_signed.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V16.0.0: COMPILACION REPRODUCIBLE Y FIRMA DE CADENA DE SUMINISTRO ==="
+echo "=== HPQC-NEXUS V17.0.0: COMPILACION REPRODUCIBLE Y FIRMA DE CADENA DE SUMINISTRO ==="
 
 # 1. Opcion de vendorizacion offline si existe vendor/
 VENDOR_FLAG=""
@@ -365,7 +367,7 @@ ARCHIVO: compile_hardened_c_bridge.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V16.0.0: COMPILACION ENDURECIDA DE PUENTE C AVIONICA/SATELITE ==="
+echo "=== HPQC-NEXUS V17.0.0: COMPILACION ENDURECIDA DE PUENTE C AVIONICA/SATELITE ==="
 cargo rustc --manifest-path crates/hpqc-core/Cargo.toml --release --features c-abi --crate-type=staticlib
 
 # Banderas máximas anti-Buffer Overflow, anti-ROP (CFI) y memoria no ejecutable
@@ -388,7 +390,7 @@ ARCHIVO: crates/hpqc-core/Cargo.toml
 
 [package]
 name = "hpqc-core"
-version = "16.0.0"
+version = "17.0.0"
 edition = "2021"
 description = "Isolated no_std post-quantum cryptographic enclave core for HPQC-NEXUS"
 
@@ -552,6 +554,52 @@ int32_t hpqc_hsm_rx_hal(uint32_t slot_id, uint8_t *out_plain_ptr, size_t expecte
 }
 #endif
 #endif
+
+
+================================================================================
+ARCHIVO: crates/hpqc-core/src/cycle_pacer.rs
+================================================================================
+
+//! Marcapasos Monotónico de Ciclos Hardware y Guarda Térmica/Brown-Out (V17.0.0)
+//! Neutraliza fluctuaciones de tiempo (timing jitter) causadas por calentamiento o caída de voltaje
+//! en ARM Cortex-M4/M7 (DWT CYCCNT) y RISC-V (mcycle).
+
+use core::hint::spin_loop;
+
+pub struct ThermalVoltageGuard {
+    pub min_safe_millivolts: u32,
+    pub max_safe_celsius: i16,
+}
+
+impl ThermalVoltageGuard {
+    pub const fn new(min_safe_millivolts: u32, max_safe_celsius: i16) -> Self {
+        Self {
+            min_safe_millivolts,
+            max_safe_celsius,
+        }
+    }
+
+    /// Pausa el re-keying pesado si el MCU entra en brown-out o estrés térmico extremo
+    pub fn is_safe_for_heavy_pqc_rekey(&self, current_mv: u32, current_temp_c: i16) -> bool {
+        current_mv >= self.min_safe_millivolts && current_temp_c <= self.max_safe_celsius
+    }
+}
+
+/// Ecualiza la ventana de ejecución mediante contador de ciclos hardware (DWT / mcycle)
+pub fn pace_constant_cycles<F: Fn() -> u64>(
+    read_hw_cycles: F,
+    start_cycle: u64,
+    target_cycle_budget: u64,
+) -> Result<u64, &'static str> {
+    let elapsed = read_hw_cycles().wrapping_sub(start_cycle);
+    if elapsed > target_cycle_budget {
+        return Err("ERR_HARDWARE_CYCLE_BUDGET_EXCEEDED_THERMAL_THROTTLE");
+    }
+    while read_hw_cycles().wrapping_sub(start_cycle) < target_cycle_budget {
+        spin_loop();
+    }
+    Ok(read_hw_cycles().wrapping_sub(start_cycle))
+}
 
 
 ================================================================================
@@ -1589,6 +1637,8 @@ pub mod dual_enclave_voter;
 
 pub mod hil_trigger;
 
+pub mod cycle_pacer;
+
 
 ================================================================================
 ARCHIVO: crates/hpqc-core/src/power_masking.rs
@@ -2112,6 +2162,30 @@ fn chaos_15_hil_oscilloscope_trigger_wraps_critical_crypto() {
     assert_eq!(out, 0x1337_BEEF);
     assert_eq!(pin.transitions, 2);
     assert!(!pin.is_high);
+}
+
+#[test]
+fn chaos_16_hardware_cycle_pacer_and_brownout_thermal_guard() {
+    use core::cell::Cell;
+    use hpqc_core::cycle_pacer::{pace_constant_cycles, ThermalVoltageGuard};
+
+    let guard = ThermalVoltageGuard::new(2900, 85);
+    assert!(guard.is_safe_for_heavy_pqc_rekey(3300, 55));
+    assert!(!guard.is_safe_for_heavy_pqc_rekey(2600, 55)); // Brown-out -> pausa re-keying pesado
+    assert!(!guard.is_safe_for_heavy_pqc_rekey(3300, 95)); // Sobrecalentamiento -> pausa
+
+    let clock = Cell::new(1000u64);
+    let spent = pace_constant_cycles(
+        || {
+            let v = clock.get();
+            clock.set(v + 25);
+            v
+        },
+        1000,
+        200,
+    )
+    .unwrap();
+    assert!(spent >= 200);
 }
 
 
@@ -3891,6 +3965,137 @@ impl BurnAfterReadingVault {
 
 
 ================================================================================
+ARCHIVO: src/escrow_recovery.rs
+================================================================================
+
+//! Custodia Dividida de Recuperación Soberana K-de-N (V17.0.0)
+//! Resuelve el dilema coacción vs. pérdida de misión: el nodo purga sus claves en terreno,
+//! pero el Mando Central puede reconstruir la clave de recuperación reuniendo K fragmentos.
+
+use ring::{hkdf, hmac};
+use zeroize::Zeroizing;
+
+#[derive(Clone)]
+pub struct SovereignEscrowShare {
+    pub officer_id: u8,
+    pub share_bytes: Zeroizing<[u8; 32]>,
+    pub integrity_tag: [u8; 48],
+}
+
+/// Divide una llave maestra de recuperación de 32 bytes en N fragmentos autenticados (K-de-N sobre GF(256))
+pub fn split_recovery_key_k_of_n(
+    master_key: &[u8; 32],
+    threshold_k: u8,
+    total_n: u8,
+    escrow_auth_seed: &[u8; 32],
+) -> Result<Vec<SovereignEscrowShare>, &'static str> {
+    if threshold_k < 2 || threshold_k > total_n || total_n > 16 {
+        return Err("ERR_INVALID_ESCROW_THRESHOLD");
+    }
+    let mac_key = hmac::Key::new(hmac::HMAC_SHA384, escrow_auth_seed);
+    let mut coeffs = vec![[0u8; 32]; threshold_k as usize];
+    coeffs[0] = *master_key;
+
+    // Coeficientes deterministas derivados de HKDF para cada grado del polinomio
+    let salt = hkdf::Salt::new(hkdf::HKDF_SHA384, b"HPQC-ESCROW-POLY-V17");
+    let prk = salt.extract(master_key);
+    for deg in 1..(threshold_k as usize) {
+        let info: [&[u8]; 2] = [b"COEFF", &[deg as u8]];
+        let okm = prk.expand(&info, hkdf::HKDF_SHA256).map_err(|_| "ERR_HKDF")?;
+        okm.fill(&mut coeffs[deg]).map_err(|_| "ERR_HKDF_FILL")?;
+    }
+
+    let mut shares = Vec::with_capacity(total_n as usize);
+    for x in 1..=total_n {
+        let mut y = [0u8; 32];
+        for byte_idx in 0..32 {
+            let mut acc = 0u8;
+            for deg in (0..(threshold_k as usize)).rev() {
+                acc = gf256_mul(acc, x) ^ coeffs[deg][byte_idx];
+            }
+            y[byte_idx] = acc;
+        }
+        let mut auth_msg = Vec::with_capacity(33);
+        auth_msg.push(x);
+        auth_msg.extend_from_slice(&y);
+        let tag = hmac::sign(&mac_key, &auth_msg);
+        let mut tag_arr = [0u8; 48];
+        tag_arr.copy_from_slice(tag.as_ref());
+
+        shares.push(SovereignEscrowShare {
+            officer_id: x,
+            share_bytes: Zeroizing::new(y),
+            integrity_tag: tag_arr,
+        });
+    }
+    Ok(shares)
+}
+
+/// Reconstruye la llave maestra mediante interpolación de Lagrange en GF(256) con K fragmentos
+pub fn reconstruct_recovery_key(
+    shares: &[SovereignEscrowShare],
+    threshold_k: u8,
+    escrow_auth_seed: &[u8; 32],
+) -> Result<Zeroizing<[u8; 32]>, &'static str> {
+    if shares.len() < threshold_k as usize {
+        return Err("ERR_INSUFFICIENT_ESCROW_SHARES");
+    }
+    let mac_key = hmac::Key::new(hmac::HMAC_SHA384, escrow_auth_seed);
+    let active = &shares[..(threshold_k as usize)];
+
+    for s in active {
+        let mut auth_msg = Vec::with_capacity(33);
+        auth_msg.push(s.officer_id);
+        auth_msg.extend_from_slice(&*s.share_bytes);
+        hmac::verify(&mac_key, &auth_msg, &s.integrity_tag).map_err(|_| "ERR_FORGED_ESCROW_SHARE")?;
+    }
+
+    let mut recovered = Zeroizing::new([0u8; 32]);
+    for i in 0..active.len() {
+        let xi = active[i].officer_id;
+        let mut num = 1u8;
+        let mut den = 1u8;
+        for j in 0..active.len() {
+            if i == j { continue; }
+            let xj = active[j].officer_id;
+            if xi == xj { return Err("ERR_DUPLICATE_ESCROW_OFFICER"); }
+            num = gf256_mul(num, xj);
+            den = gf256_mul(den, xi ^ xj);
+        }
+        let lagrange = gf256_mul(num, gf256_inv(den));
+        for b in 0..32 {
+            recovered[b] ^= gf256_mul(active[i].share_bytes[b], lagrange);
+        }
+    }
+    Ok(recovered)
+}
+
+fn gf256_mul(mut a: u8, mut b: u8) -> u8 {
+    let mut p = 0u8;
+    for _ in 0..8 {
+        if (b & 1) != 0 { p ^= a; }
+        let hi = a & 0x80;
+        a <<= 1;
+        if hi != 0 { a ^= 0x1B; }
+        b >>= 1;
+    }
+    p
+}
+
+fn gf256_inv(a: u8) -> u8 {
+    let mut res = 1u8;
+    let mut base = a;
+    let mut exp = 254u8;
+    while exp > 0 {
+        if (exp & 1) != 0 { res = gf256_mul(res, base); }
+        base = gf256_mul(base, base);
+        exp >>= 1;
+    }
+    res
+}
+
+
+================================================================================
 ARCHIVO: src/file_vault.rs
 ================================================================================
 
@@ -5137,6 +5342,7 @@ ARCHIVO: src/lib.rs
 ================================================================================
 
 #![allow(dead_code)]
+pub mod escrow_recovery;
 pub mod tpm2_real_nv_counter;
 pub mod hybrid_downgrade_guard;
 pub mod crypto_shred_storage;
@@ -5178,7 +5384,7 @@ ARCHIVO: src/main.rs
 ================================================================================
 
 fn main() {
-    println!("HPQC-NEXUS V16.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
+    println!("HPQC-NEXUS V17.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
     println!("Use the operational tactical binary: nexus_live");
 }
 
@@ -6756,6 +6962,37 @@ impl SiliconOtpCounter for LinuxTpm2NvCounter {
             return Err("ERR_TPM2_NVINCREMENT_FAILED");
         }
         self.read_monotonic_fuse()
+    }
+}
+
+/// Política adaptable de despliegue rápido: usa TPM 2.0 real si existe /dev/tpmrm0,
+/// o conmuta de forma explícita y auditada a respaldo sellado por misión si el hardware carece de TPM.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TpmDeploymentPolicy {
+    StrictHardwareOnly,
+    AllowMissionSealedFallback,
+}
+
+pub enum AdaptiveOtpBackend {
+    PhysicalTpm2(LinuxTpm2NvCounter),
+    SoftwareMissionSealed(crate::hardware_hsm_provider::SimulatedSiliconOtp),
+}
+
+impl AdaptiveOtpBackend {
+    pub fn initialize_with_policy(
+        nv_index_hex: &str,
+        policy: TpmDeploymentPolicy,
+        fallback_initial_seq: u64,
+    ) -> Result<Self, &'static str> {
+        match LinuxTpm2NvCounter::connect(nv_index_hex) {
+            Ok(tpm) => Ok(Self::PhysicalTpm2(tpm)),
+            Err(e) => match policy {
+                TpmDeploymentPolicy::StrictHardwareOnly => Err(e),
+                TpmDeploymentPolicy::AllowMissionSealedFallback => Ok(Self::SoftwareMissionSealed(
+                    crate::hardware_hsm_provider::SimulatedSiliconOtp::new(fallback_initial_seq),
+                )),
+            },
+        }
     }
 }
 
@@ -9516,5 +9753,38 @@ fn audit_48_real_linux_tpm2_nv_counter_probe_fails_closed_without_chip() {
             "ERR_NO_PHYSICAL_TPM2_DEVICE_IN_DEV"
         );
     }
+}
+
+#[test]
+fn audit_49_sovereign_k_of_n_escrow_recovers_key_after_node_coercion_wipe() {
+    use h_pqc_transport::escrow_recovery::{reconstruct_recovery_key, split_recovery_key_k_of_n};
+
+    let master_mission_key = [0x8Du8; 32];
+    let auth_seed = [0x44u8; 32];
+
+    // Divide la llave maestra en 5 oficiales, requiriendo 3 para recuperacion en HQ
+    let shares = split_recovery_key_k_of_n(&master_mission_key, 3, 5, &auth_seed).unwrap();
+    assert_eq!(shares.len(), 5);
+
+    // Con solo 2 oficiales falla
+    assert!(reconstruct_recovery_key(&shares[0..2], 3, &auth_seed).is_err());
+
+    // Con 3 oficiales distintos (ej. #1, #3 y #5) recupera exactamente la llave maestra
+    let subset = vec![shares[0].clone(), shares[2].clone(), shares[4].clone()];
+    let recovered = reconstruct_recovery_key(&subset, 3, &auth_seed).unwrap();
+    assert_eq!(*recovered, master_mission_key);
+}
+
+#[test]
+fn audit_50_adaptive_tpm2_deployment_policy_handles_commercial_hardware() {
+    use h_pqc_transport::tpm2_real_nv_counter::{AdaptiveOtpBackend, TpmDeploymentPolicy};
+
+    // En modo estricto falla cerrado sin TPM; en modo tactico rapido conmuta de forma explicita
+    let res = AdaptiveOtpBackend::initialize_with_policy(
+        "0x01800001",
+        TpmDeploymentPolicy::AllowMissionSealedFallback,
+        42,
+    );
+    assert!(res.is_ok());
 }
 

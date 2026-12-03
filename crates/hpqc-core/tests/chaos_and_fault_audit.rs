@@ -320,3 +320,27 @@ fn chaos_15_hil_oscilloscope_trigger_wraps_critical_crypto() {
     assert_eq!(pin.transitions, 2);
     assert!(!pin.is_high);
 }
+
+#[test]
+fn chaos_16_hardware_cycle_pacer_and_brownout_thermal_guard() {
+    use core::cell::Cell;
+    use hpqc_core::cycle_pacer::{pace_constant_cycles, ThermalVoltageGuard};
+
+    let guard = ThermalVoltageGuard::new(2900, 85);
+    assert!(guard.is_safe_for_heavy_pqc_rekey(3300, 55));
+    assert!(!guard.is_safe_for_heavy_pqc_rekey(2600, 55)); // Brown-out -> pausa re-keying pesado
+    assert!(!guard.is_safe_for_heavy_pqc_rekey(3300, 95)); // Sobrecalentamiento -> pausa
+
+    let clock = Cell::new(1000u64);
+    let spent = pace_constant_cycles(
+        || {
+            let v = clock.get();
+            clock.set(v + 25);
+            v
+        },
+        1000,
+        200,
+    )
+    .unwrap();
+    assert!(spent >= 200);
+}
