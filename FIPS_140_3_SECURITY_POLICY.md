@@ -1,7 +1,7 @@
-# Política de Seguridad Criptográfica FIPS 140-3 — HPQC-NEXUS V18.0.0
+# Política de Seguridad Criptográfica FIPS 140-3 — HPQC-NEXUS V19.0.0
 
 ## 1. Identificación y Frontera Criptográfica (Cryptographic Boundary)
-* **Nombre del Módulo:** HPQC-NEXUS Sovereign Post-Quantum Cryptographic Module (`V18.0.0`).
+* **Nombre del Módulo:** HPQC-NEXUS Sovereign Post-Quantum Cryptographic Module (`V19.0.0`).
 * **Frontera Lógica y Física:** Compuesta por la librería aislada `#![no_std]` (`crates/hpqc-core/src/*`, compilada en `libhpqc_core.a`) y el motor de transporte táctico endurecido (`src/*`, compilado en `nexus_live`).
 * **Entornos Operativos Validados:** Linux x86_64/ARM64 (kernel con `CAP_IPC_LOCK`, `PR_SET_DUMPABLE=0`), ARM Cortex-M4/M7 (`thumbv7em-none-eabihf`) y RISC-V 64 Bare-Metal (`riscv64gc-unknown-none-elf`).
 

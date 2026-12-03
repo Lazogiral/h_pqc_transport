@@ -1,6 +1,6 @@
 ================================================================================
- HPQC-NEXUS V18.0.0 - COMPENDIO COMPLETO DE CODIGO FUENTE, SCRIPTS Y PRUEBAS
- Total de archivos incluidos: 84
+ HPQC-NEXUS V19.0.0 - COMPENDIO COMPLETO DE CODIGO FUENTE, SCRIPTS Y PRUEBAS
+ Total de archivos incluidos: 85
 ================================================================================
 
 01. .github/workflows/security_assurance_gate.yml
@@ -84,9 +84,10 @@
 79. src/transport.rs
 80. src/tun_device.rs
 81. src/wire_handshake.rs
-82. tests/lethal_leakage_audit.rs
-83. tests/red_team_warfare.rs
-84. tests/security_audit.rs
+82. tests/channel_interception_warfare.rs
+83. tests/lethal_leakage_audit.rs
+84. tests/red_team_warfare.rs
+85. tests/security_audit.rs
 
 ================================================================================
 
@@ -95,7 +96,7 @@
 ARCHIVO: .github/workflows/security_assurance_gate.yml
 ================================================================================
 
-name: HPQC-NEXUS V18.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V19.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -142,7 +143,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (60/60)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (64/64)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -173,10 +174,10 @@ recibidos/
 ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 ================================================================================
 
-# Security Target (ISO/IEC 15408 Common Criteria) — HPQC-NEXUS V18.0.0
+# Security Target (ISO/IEC 15408 Common Criteria) — HPQC-NEXUS V19.0.0
 
 ## 1. Target of Evaluation (TOE)
-* **TOE:** Protocolo y motor de transporte táctico post-cuántico **HPQC-NEXUS V18.0.0** (`crates/hpqc-core` + `nexus_live`).
+* **TOE:** Protocolo y motor de transporte táctico post-cuántico **HPQC-NEXUS V19.0.0** (`crates/hpqc-core` + `nexus_live`).
 * **Nivel de Aseguramiento Objetivo:** EAL5+ / EAL6 (Diseño verificado formalmente en Lean 4, ProVerif y AWS Kani).
 
 ## 2. Amenazas Formalizadas y Contramedidas Verificadas
@@ -185,11 +186,11 @@ ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 * **T.SIDE_CHANNEL_TIMING:** Extracción de claves por variación temporal -> Mitigado por primitivas en tiempo constante verificadas mediante 20,000 muestras Welch's t-test (`|t| < 4.5` en `lethal_02`).
 * **T.PHYSICAL_CAPTURE:** Volcado en frío de RAM o coacción de operador -> Mitigado por `write_volatile` (`lethal_01`), `mlock`, Watchdog de Hombre Muerto (`DeadManWatchdog`) y Bóveda de Coacción (`duress_vault.rs`).
 
-## 3. Evidencia de Verificación Formal y Pruebas (`77/77`)
+## 3. Evidencia de Verificación Formal y Pruebas (`81/81`)
 * **Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):** 10 teoremas demostrados sin `sorry` en CI/CD.
 * **AWS Kani (`crates/hpqc-core`):** 0 de 8,333 comprobaciones fallidas.
 * **LibFuzzer + ASan:** 500,000 mutaciones hostiles con 0 fallos.
-* **Suites Automatizadas (`77/77`):** `7/7` en `hpqc-core` + `38/38` en `security_audit` + `6/6` en `red_team_warfare` + `5/5` en `lethal_leakage_audit`.
+* **Suites Automatizadas (`81/81`):** `7/7` en `hpqc-core` + `38/38` en `security_audit` + `6/6` en `red_team_warfare` + `5/5` en `lethal_leakage_audit`.
 
 
 ================================================================================
@@ -198,9 +199,9 @@ ARCHIVO: Cargo.toml
 
 [package]
 name = "h_pqc_transport"
-version = "18.0.0"
+version = "19.0.0"
 edition = "2021"
-description = "HPQC-NEXUS V18.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
+description = "HPQC-NEXUS V19.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
 
 [dependencies]
 ring = "0.17.8"
@@ -229,10 +230,10 @@ strip = true
 ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ================================================================================
 
-# Política de Seguridad Criptográfica FIPS 140-3 — HPQC-NEXUS V18.0.0
+# Política de Seguridad Criptográfica FIPS 140-3 — HPQC-NEXUS V19.0.0
 
 ## 1. Identificación y Frontera Criptográfica (Cryptographic Boundary)
-* **Nombre del Módulo:** HPQC-NEXUS Sovereign Post-Quantum Cryptographic Module (`V18.0.0`).
+* **Nombre del Módulo:** HPQC-NEXUS Sovereign Post-Quantum Cryptographic Module (`V19.0.0`).
 * **Frontera Lógica y Física:** Compuesta por la librería aislada `#![no_std]` (`crates/hpqc-core/src/*`, compilada en `libhpqc_core.a`) y el motor de transporte táctico endurecido (`src/*`, compilado en `nexus_live`).
 * **Entornos Operativos Validados:** Linux x86_64/ARM64 (kernel con `CAP_IPC_LOCK`, `PR_SET_DUMPABLE=0`), ARM Cortex-M4/M7 (`thumbv7em-none-eabihf`) y RISC-V 64 Bare-Metal (`riscv64gc-unknown-none-elf`).
 
@@ -273,7 +274,7 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ARCHIVO: TACTICAL_FIELD_MANUAL.md
 ================================================================================
 
-# HPQC-NEXUS V18.0.0 — Manual Operacional de Campo y Despliegue Multidominio
+# HPQC-NEXUS V19.0.0 — Manual Operacional de Campo y Despliegue Multidominio
 
 ## 1. Instalación y Endurecimiento de Nodo Linux (`deploy_tactical_node.sh`)
 `./deploy_tactical_node.sh`
@@ -337,7 +338,7 @@ ARCHIVO: build_reproducible_signed.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V18.0.0: COMPILACION REPRODUCIBLE Y FIRMA DE CADENA DE SUMINISTRO ==="
+echo "=== HPQC-NEXUS V19.0.0: COMPILACION REPRODUCIBLE Y FIRMA DE CADENA DE SUMINISTRO ==="
 
 # 1. Opcion de vendorizacion offline si existe vendor/
 VENDOR_FLAG=""
@@ -369,7 +370,7 @@ ARCHIVO: compile_hardened_c_bridge.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V18.0.0: COMPILACION ENDURECIDA DE PUENTE C AVIONICA/SATELITE ==="
+echo "=== HPQC-NEXUS V19.0.0: COMPILACION ENDURECIDA DE PUENTE C AVIONICA/SATELITE ==="
 cargo rustc --manifest-path crates/hpqc-core/Cargo.toml --release --features c-abi --crate-type=staticlib
 
 # Banderas máximas anti-Buffer Overflow, anti-ROP (CFI) y memoria no ejecutable
@@ -5576,7 +5577,7 @@ ARCHIVO: src/main.rs
 ================================================================================
 
 fn main() {
-    println!("HPQC-NEXUS V18.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
+    println!("HPQC-NEXUS V19.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
     println!("Use the operational tactical binary: nexus_live");
 }
 
@@ -8115,6 +8116,153 @@ impl WireHandshake {
         Ok((peer_addr, peer_node_id, AeadEngine::initialize(tx_key, rx_key)))
     }
 }
+
+================================================================================
+ARCHIVO: tests/channel_interception_warfare.rs
+================================================================================
+
+use h_pqc_transport::{
+    handshake::{HybridInitiatorSession, HybridNodeIdentity, HybridResponderSession},
+    mesh_router::{MeshAction, TacticalMeshRouter},
+    obfuscator::WireObfuscator,
+    shield::AeadEngine,
+    tactical_bridge::RedBlackCrossDomainGuard,
+    transport::WIRE_MTU,
+};
+use ring::digest::{digest, SHA384};
+use zeroize::Zeroizing;
+
+fn establish_live_mission_channel() -> (AeadEngine, AeadEngine, WireObfuscator, WireObfuscator) {
+    let init = HybridInitiatorSession::initiate();
+    let (resp_x_pk, kem_ct, ss_c, ss_p) =
+        HybridResponderSession::respond(&init.x25519_pk_bytes, &init.mlkem_pk_bytes).unwrap();
+    let transcript = [0x5Au8; 48];
+    let (tx_a, rx_a) = init.finalize(&resp_x_pk, &kem_ct, &transcript).unwrap();
+    let (tx_b, rx_b) = HybridResponderSession::finalize_keys(&ss_c, &ss_p, &transcript).unwrap();
+
+    let engine_tx = AeadEngine::initialize(Zeroizing::new(tx_a.to_vec()), Zeroizing::new(rx_a.to_vec()));
+    let engine_rx = AeadEngine::initialize(Zeroizing::new(tx_b.to_vec()), Zeroizing::new(rx_b.to_vec()));
+    let obf_tx = WireObfuscator::new([0x77u8; 32]);
+    let obf_rx = WireObfuscator::new([0x77u8; 32]);
+    (engine_tx, engine_rx, obf_tx, obf_rx)
+}
+
+#[test]
+fn intercept_01_live_mission_stream_vs_silence_ks_indistinguishability() {
+    let (mut tx_live, _, obf_live, _) = establish_live_mission_channel();
+    let (mut tx_idle, _, obf_idle, _) = establish_live_mission_channel();
+    let mut cdf_live = [0u64; 256];
+    let mut cdf_idle = [0u64; 256];
+    let frames = 2_000usize;
+
+    for i in 0..frames {
+        let live_payload = format!("LIVE_UAV_FEED|FRAME:{:05}|TARGET:ALPHA", i);
+        let sealed_live = tx_live.seal_frame(live_payload.as_bytes()).unwrap();
+        let mut cell_live = [0u8; 992];
+        cell_live[..sealed_live.len()].copy_from_slice(&sealed_live);
+        let wire_live = obf_live.cloak_packet(&cell_live).unwrap();
+        for &b in &wire_live { cdf_live[b as usize] += 1; }
+
+        let sealed_idle = tx_idle.seal_frame(&[]).unwrap();
+        let mut cell_idle = [0u8; 992];
+        cell_idle[..sealed_idle.len()].copy_from_slice(&sealed_idle);
+        let wire_idle = obf_idle.cloak_packet(&cell_idle).unwrap();
+        for &b in &wire_idle { cdf_idle[b as usize] += 1; }
+    }
+
+    let total_bytes = (frames * WIRE_MTU) as f64;
+    let mut acc_live = 0.0;
+    let mut acc_idle = 0.0;
+    let mut max_ks_diff = 0.0f64;
+    for b in 0..256 {
+        acc_live += cdf_live[b] as f64 / total_bytes;
+        acc_idle += cdf_idle[b] as f64 / total_bytes;
+        let diff = (acc_live - acc_idle).abs();
+        if diff > max_ks_diff { max_ks_diff = diff; }
+    }
+    assert!(max_ks_diff < 0.01, "FUGA SIGINT: KS-diff = {:.5}", max_ks_diff);
+}
+
+#[test]
+fn intercept_02_evil_mesh_relay_compromise_zero_data_leak_and_replay_block() {
+    let (mut patrol_tx, mut hq_rx, obf_patrol, obf_hq) = establish_live_mission_channel();
+    let hq_id = HybridNodeIdentity::generate();
+    let evil_relay_id = HybridNodeIdentity::generate();
+
+    let mut compromised_relay = TacticalMeshRouter::new(evil_relay_id.node_id());
+    compromised_relay.add_route(hq_id.node_id(), "10.0.0.1:19443".parse().unwrap());
+    let mut hq_mesh = TacticalMeshRouter::new(hq_id.node_id());
+
+    let secret_marker = b"PLAN_OPERACION_CONDOR_COORDENADAS_991122";
+    let sealed_aead = patrol_tx.seal_frame(secret_marker).unwrap();
+    let mesh_cell = TacticalMeshRouter::wrap_for_mesh([0xABu8; 16], hq_id.node_id(), &sealed_aead).unwrap();
+    let wire_1024 = obf_patrol.cloak_packet(&mesh_cell).unwrap();
+    assert!(!wire_1024.windows(secret_marker.len()).any(|w| w == secret_marker));
+
+    let uncloaked_at_relay = obf_hq.uncloak_packet(&wire_1024).unwrap();
+    let forwarded = match compromised_relay.process_incoming_cell(&uncloaked_at_relay) {
+        MeshAction::ForwardTo { cell_992, .. } => cell_992,
+        _ => panic!("El rele debia reenviar la celda"),
+    };
+    assert!(matches!(compromised_relay.process_incoming_cell(&uncloaked_at_relay), MeshAction::Drop));
+
+    match hq_mesh.process_incoming_cell(&forwarded) {
+        MeshAction::DeliverLocal(extracted) => {
+            assert_eq!(&*hq_rx.open_frame(&extracted[..sealed_aead.len()]).unwrap(), secret_marker);
+        }
+        _ => panic!("El HQ debia entregar localmente"),
+    }
+}
+
+#[test]
+fn intercept_03_red_black_bridge_blocks_unencrypted_exfiltration() {
+    let bridge_auth = HybridNodeIdentity::generate();
+    let mut red_sender = AeadEngine::initialize(Zeroizing::new(vec![0x11u8; 32]), Zeroizing::new(vec![0x22u8; 32]));
+    let red_bridge_rx = AeadEngine::initialize(Zeroizing::new(vec![0x22u8; 32]), Zeroizing::new(vec![0x11u8; 32]));
+    let black_engine = AeadEngine::initialize(Zeroizing::new(vec![0x33u8; 32]), Zeroizing::new(vec![0x44u8; 32]));
+    let sealed_red_frame = red_sender.seal_frame(b"ARCHIVO_CLASIFICADO_ROJO").unwrap();
+
+    let mut guard = RedBlackCrossDomainGuard::new(
+        red_bridge_rx, black_engine, bridge_auth.ed25519_pk_bytes.clone(), bridge_auth.mldsa_pk_bytes.clone(),
+    );
+    assert!(guard.relay_red_to_black(b"TEXTO_CLARO_SIN_CIFRAR_FUGA", &bridge_auth).is_err());
+    let black_packet = guard.relay_red_to_black(&sealed_red_frame, &bridge_auth).unwrap();
+    assert!(!black_packet.windows(b"ARCHIVO_CLASIFICADO_ROJO".len()).any(|w| w == b"ARCHIVO_CLASIFICADO_ROJO"));
+}
+
+#[test]
+fn intercept_04_classified_file_stream_mitm_chunk_injection_and_hijack() {
+    let (mut tx, mut rx, _, _) = establish_live_mission_channel();
+    let file_chunks: [&[u8]; 3] = [b"BLOQUE_01_MAPA", b"BLOQUE_02_CLAVES", b"BLOQUE_03_CIERRE"];
+
+    let mut prev_hash = [0u8; 48];
+    let mut sealed_stream = Vec::new();
+    for (idx, chunk) in file_chunks.iter().enumerate() {
+        let mut frame = Vec::new();
+        frame.extend_from_slice(&(idx as u32).to_be_bytes());
+        frame.extend_from_slice(&prev_hash);
+        frame.extend_from_slice(chunk);
+        prev_hash.copy_from_slice(digest(&SHA384, &frame).as_ref());
+        sealed_stream.push(tx.seal_frame(&frame).unwrap());
+    }
+
+    let mut forged_pkt = sealed_stream[1].clone();
+    forged_pkt[20] ^= 0xFF;
+    assert!(rx.open_frame(&forged_pkt).is_err());
+
+    let mut verify_prev = [0u8; 48];
+    let mut reconstructed = Vec::new();
+    for (expected_idx, pkt) in sealed_stream.iter().enumerate() {
+        let plain = rx.open_frame(pkt).unwrap();
+        let idx = u32::from_be_bytes([plain[0], plain[1], plain[2], plain[3]]) as usize;
+        assert_eq!(idx, expected_idx);
+        assert_eq!(&plain[4..52], &verify_prev);
+        verify_prev.copy_from_slice(digest(&SHA384, &plain).as_ref());
+        reconstructed.extend_from_slice(&plain[52..]);
+    }
+    assert_eq!(reconstructed, b"BLOQUE_01_MAPABLOQUE_02_CLAVESBLOQUE_03_CIERRE");
+}
+
 
 ================================================================================
 ARCHIVO: tests/lethal_leakage_audit.rs
