@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSIÓN FORMAL V24.0.0: SILICIO, HARDWARE INTERLOCK, C-ABI Y ARMADURA 4D
+  EXTENSIÓN FORMAL V25.0.0: SILICIO, HARDWARE INTERLOCK, C-ABI Y ARMADURA 4D
   =============================================================================
 -/
 

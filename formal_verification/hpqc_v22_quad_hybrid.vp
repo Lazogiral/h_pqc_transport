@@ -1,4 +1,4 @@
-// Modelo Formal Verifpal V24.0.0: Acuerdo Cuádruple (X25519 + ML-KEM-1024 + Code-KEM + QKD)
+// Modelo Formal Verifpal V25.0.0: Acuerdo Cuádruple (X25519 + ML-KEM-1024 + Code-KEM + QKD)
 attacker[active]
 
 principal Initiator[

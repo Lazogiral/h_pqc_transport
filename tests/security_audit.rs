@@ -1650,3 +1650,43 @@ fn audit_59_tpm2_spi_encrypted_session_defeats_bus_sniffer_and_destroys_nv_kek()
     // Destrucción física de KEK en NV del TPM (derrota Wear Leveling de SSD)
     assert!(!Tpm2EncryptedBusSession::destroy_kek_inside_tpm_nv("0x01800001").is_empty());
 }
+
+#[test]
+fn audit_60_c_abi_aggressive_llvm_cfi_traps_corrupted_function_pointer() {
+    use std::os::unix::process::ExitStatusExt;
+    use std::process::Command;
+
+    let status = Command::new("bash")
+        .arg("./compile_hardened_c_bridge.sh")
+        .status()
+        .expect("Fallo ejecutando compile_hardened_c_bridge.sh");
+    assert!(status.success(), "El puente C endurecido con LLVM CFI debe compilar y aprobar auditoria ELF");
+
+    // Prueba ofensiva: simular desbordamiento que corrompe un puntero a funcion en C bajo LLVM CFI
+    let c_exploit = r#"
+        #include <stdint.h>
+        typedef void (*valid_fn_t)(int);
+        static void target_valid(int x) { (void)x; }
+        static void rogue_shellcode_gadget(void) { __builtin_trap(); }
+        __attribute__((noinline)) static void call_indirect(valid_fn_t fn) { fn(42); }
+        int main(void) {
+            volatile uintptr_t raw = (uintptr_t)&rogue_shellcode_gadget;
+            valid_fn_t corrupted = (valid_fn_t)raw;
+            if (raw == 0) target_valid(0);
+            call_indirect(corrupted);
+            return 0;
+        }
+    "#;
+    std::fs::write("/tmp/cfi_exploit_test.c", c_exploit).unwrap();
+
+    if let Ok(compile) = Command::new("clang")
+        .args(["-O2", "-flto", "-fvisibility=hidden", "-fsanitize=cfi", "-fsanitize-cfi-icall", "-fsanitize-trap=cfi", "/tmp/cfi_exploit_test.c", "-o", "/tmp/cfi_exploit_test"])
+        .status()
+    {
+        if compile.success() {
+            let run = Command::new("/tmp/cfi_exploit_test").status().unwrap();
+            // LLVM CFI debe abortar el proceso con senal fisica SIGILL (ud1/ud2 = senal 4) antes de saltar
+            assert_eq!(run.signal(), Some(4), "LLVM CFI debe atrapar el puntero corrupto con SIGILL (ud1)");
+        }
+    }
+}

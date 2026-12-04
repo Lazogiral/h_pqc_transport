@@ -1,56 +1,70 @@
-#include "../include/hpqc_hsm.h"
+#include <stdint.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
-/* Bus fisico simulado (representa SpaceWire, UART, SPI, CAN-FD o Radio SDR) */
-typedef struct {
-    uint8_t air_buffer[1024];
-    size_t bytes_on_wire;
-} TacticalPhyBus;
+__attribute__((visibility("default")))
+extern int32_t hpqc_hsm_init_slot(
+    uint32_t slot_id, uint32_t epoch,
+    const uint8_t *tx_ptr, const uint8_t *rx_ptr, const uint8_t *sign_ptr
+);
 
-int32_t phy_driver_send(void *ctx, const uint8_t *wire_1024, size_t len) {
-    TacticalPhyBus *bus = (TacticalPhyBus *)ctx;
-    if (len != 1024) return -1;
-    memcpy(bus->air_buffer, wire_1024, 1024);
-    bus->bytes_on_wire = 1024;
-    return 0;
+__attribute__((visibility("default")))
+extern int32_t hpqc_hsm_seal_frame(
+    uint32_t slot_id, const uint8_t *plain_ptr, size_t plain_len, uint8_t *out_wire_ptr
+);
+
+__attribute__((visibility("default")))
+extern int32_t hpqc_hsm_emergency_wipe(uint32_t slot_id);
+
+typedef int32_t (*hpqc_canal_bus_fn)(uint32_t, const uint8_t *, size_t, uint8_t *);
+
+static int32_t canal_bus_primario(uint32_t slot, const uint8_t *pt, size_t len, uint8_t *out) {
+    return hpqc_hsm_seal_frame(slot, pt, len, out);
 }
 
-int32_t phy_driver_recv(void *ctx, uint8_t *wire_1024_out, size_t max_len) {
-    TacticalPhyBus *bus = (TacticalPhyBus *)ctx;
-    if (max_len < 1024 || bus->bytes_on_wire != 1024) return -1;
-    memcpy(wire_1024_out, bus->air_buffer, 1024);
-    return 0;
+static int32_t canal_bus_respaldo(uint32_t slot, const uint8_t *pt, size_t len, uint8_t *out) {
+    return hpqc_hsm_seal_frame(slot, pt, len, out);
+}
+
+__attribute__((noinline))
+static int32_t ejecutar_envio_blindado_cfi(
+    hpqc_canal_bus_fn manejador,
+    uint32_t slot,
+    const uint8_t *pt,
+    size_t len,
+    uint8_t *out
+) {
+    /* Clang inserta aqui verificacion de firma de tipo e instruccion trampa ud2 */
+    return manejador(slot, pt, len, out);
 }
 
 int main(void) {
-    uint8_t tx_key[32] = {0x11};
-    uint8_t rx_key[32] = {0x22};
-    uint8_t sign_key[32] = {0x33};
+    uint8_t tx_k[32], rx_k[32], sign_k[32];
+    memset(tx_k, 0x11, 32);
+    memset(rx_k, 0x22, 32);
+    memset(sign_k, 0x33, 32);
 
-    /* Slot 0: Satelite / Dron Emisor | Slot 1: Estacion Terrena / Vehiculo Receptor */
-    if (hpqc_hsm_init_slot(0, 1, tx_key, rx_key, sign_key) != 0) return 1;
-    if (hpqc_hsm_init_slot(1, 1, rx_key, tx_key, sign_key) != 0) return 1;
-
-    TacticalPhyBus bus = {0};
-    const char *telemetry = "SAT-LEO-04|ALT:540KM|ORBITA:NOMINAL|CMD:OK";
-    size_t msg_len = strlen(telemetry);
-
-    if (hpqc_hsm_tx_hal(0, (const uint8_t *)telemetry, msg_len, phy_driver_send, &bus) != 0) {
-        printf("Error TX HAL\n");
-        return 2;
+    if (hpqc_hsm_init_slot(0, 1, tx_k, rx_k, sign_k) != 0) {
+        return 1;
     }
 
-    uint8_t recovered[128] = {0};
-    if (hpqc_hsm_rx_hal(1, recovered, msg_len, phy_driver_recv, &bus) != 0) {
-        printf("Error RX HAL\n");
-        return 3;
+    const char *telemetria = "SAT-LEO-04|ALT:540KM|ORBITA:NOMINAL|TRAMPA_CFI:ACTIVA";
+    uint8_t celda_wire[1024];
+    memset(celda_wire, 0, sizeof(celda_wire));
+
+    volatile hpqc_canal_bus_fn tabla_canales[2] = { canal_bus_primario, canal_bus_respaldo };
+    volatile int selector = 0;
+    hpqc_canal_bus_fn canal = tabla_canales[selector];
+
+    int32_t res = ejecutar_envio_blindado_cfi(
+        canal, 0, (const uint8_t *)telemetria, strlen(telemetria), celda_wire
+    );
+    if (res != 0) {
+        return 1;
     }
 
-    printf("[SDK C-ABI MULTIDOMINIO] Telemetria recibida sobre bus fisico: %s\n", recovered);
-
-    /* Autodestruccion de emergencia en silicio */
     hpqc_hsm_emergency_wipe(0);
-    hpqc_hsm_emergency_wipe(1);
+    printf("[PUENTE C-ABI + TRAMPA LLVM CFI ACTIVA] Telemetria sellada: %s\n", telemetria);
     return 0;
 }

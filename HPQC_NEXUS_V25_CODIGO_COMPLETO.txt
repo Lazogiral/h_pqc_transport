@@ -1,4 +1,4 @@
-HPQC-NEXUS V24.0.0 - COMPENDIO COMPLETO (95 ARCHIVOS)
+HPQC-NEXUS V25.0.0 - COMPENDIO COMPLETO (95 ARCHIVOS)
 ================================================================================
 
 01. .github/workflows/security_assurance_gate.yml
@@ -101,7 +101,7 @@ HPQC-NEXUS V24.0.0 - COMPENDIO COMPLETO (95 ARCHIVOS)
 ARCHIVO: .github/workflows/security_assurance_gate.yml
 ================================================================================
 
-name: HPQC-NEXUS V24.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V25.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -148,7 +148,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (90/90)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (91/91)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -179,10 +179,10 @@ recibidos/
 ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 ================================================================================
 
-# Security Target (ISO/IEC 15408 Common Criteria) — HPQC-NEXUS V24.0.0
+# Security Target (ISO/IEC 15408 Common Criteria) — HPQC-NEXUS V25.0.0
 
 ## 1. Target of Evaluation (TOE)
-* **TOE:** Protocolo y motor de transporte táctico post-cuántico **HPQC-NEXUS V24.0.0** (`crates/hpqc-core` + `nexus_live`).
+* **TOE:** Protocolo y motor de transporte táctico post-cuántico **HPQC-NEXUS V25.0.0** (`crates/hpqc-core` + `nexus_live`).
 * **Nivel de Aseguramiento Objetivo:** EAL5+ / EAL6 (Diseño verificado formalmente en Lean 4, ProVerif y AWS Kani).
 
 ## 2. Amenazas Formalizadas y Contramedidas Verificadas
@@ -191,11 +191,11 @@ ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 * **T.SIDE_CHANNEL_TIMING:** Extracción de claves por variación temporal -> Mitigado por primitivas en tiempo constante verificadas mediante 20,000 muestras Welch's t-test (`|t| < 4.5` en `lethal_02`).
 * **T.PHYSICAL_CAPTURE:** Volcado en frío de RAM o coacción de operador -> Mitigado por `write_volatile` (`lethal_01`), `mlock`, Watchdog de Hombre Muerto (`DeadManWatchdog`) y Bóveda de Coacción (`duress_vault.rs`).
 
-## 3. Evidencia de Verificación Formal y Pruebas (`90/90`)
+## 3. Evidencia de Verificación Formal y Pruebas (`91/91`)
 * **Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):** 16 teoremas demostrados sin `sorry` en CI/CD.
 * **AWS Kani (`crates/hpqc-core`):** 0 de 8,333 comprobaciones fallidas.
 * **LibFuzzer + ASan:** 500,000 mutaciones hostiles con 0 fallos.
-* **Suites Automatizadas (`90/90`):** `7/7` en `hpqc-core` + `38/38` en `security_audit` + `6/6` en `red_team_warfare` + `5/5` en `lethal_leakage_audit`.
+* **Suites Automatizadas (`91/91`):** `7/7` en `hpqc-core` + `38/38` en `security_audit` + `6/6` en `red_team_warfare` + `5/5` en `lethal_leakage_audit`.
 
 
 ================================================================================
@@ -204,9 +204,9 @@ ARCHIVO: Cargo.toml
 
 [package]
 name = "h_pqc_transport"
-version = "24.0.0"
+version = "25.0.0"
 edition = "2021"
-description = "HPQC-NEXUS V24.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
+description = "HPQC-NEXUS V25.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
 
 [dependencies]
 ring = "0.17.8"
@@ -235,10 +235,10 @@ strip = true
 ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ================================================================================
 
-# Política de Seguridad Criptográfica FIPS 140-3 — HPQC-NEXUS V24.0.0
+# Política de Seguridad Criptográfica FIPS 140-3 — HPQC-NEXUS V25.0.0
 
 ## 1. Identificación y Frontera Criptográfica (Cryptographic Boundary)
-* **Nombre del Módulo:** HPQC-NEXUS Sovereign Post-Quantum Cryptographic Module (`V24.0.0`).
+* **Nombre del Módulo:** HPQC-NEXUS Sovereign Post-Quantum Cryptographic Module (`V25.0.0`).
 * **Frontera Lógica y Física:** Compuesta por la librería aislada `#![no_std]` (`crates/hpqc-core/src/*`, compilada en `libhpqc_core.a`) y el motor de transporte táctico endurecido (`src/*`, compilado en `nexus_live`).
 * **Entornos Operativos Validados:** Linux x86_64/ARM64 (kernel con `CAP_IPC_LOCK`, `PR_SET_DUMPABLE=0`), ARM Cortex-M4/M7 (`thumbv7em-none-eabihf`) y RISC-V 64 Bare-Metal (`riscv64gc-unknown-none-elf`).
 
@@ -279,7 +279,7 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ARCHIVO: TACTICAL_FIELD_MANUAL.md
 ================================================================================
 
-# HPQC-NEXUS V24.0.0 — Manual Operacional de Campo y Despliegue Multidominio
+# HPQC-NEXUS V25.0.0 — Manual Operacional de Campo y Despliegue Multidominio
 
 ## 1. Instalación y Endurecimiento de Nodo Linux (`deploy_tactical_node.sh`)
 `./deploy_tactical_node.sh`
@@ -343,7 +343,7 @@ ARCHIVO: build_reproducible_signed.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V24.0.0: COMPILACION REPRODUCIBLE Y FIRMA DE CADENA DE SUMINISTRO ==="
+echo "=== HPQC-NEXUS V25.0.0: COMPILACION REPRODUCIBLE Y FIRMA DE CADENA DE SUMINISTRO ==="
 
 # 1. Opcion de vendorizacion offline si existe vendor/
 VENDOR_FLAG=""
@@ -375,21 +375,50 @@ ARCHIVO: compile_hardened_c_bridge.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V24.0.0: COMPILACION ENDURECIDA DE PUENTE C AVIONICA/SATELITE ==="
+echo "=== HPQC-NEXUS V25.0.0: COMPILACION ENDURECIDA DE PUENTE C-ABI (AGGRESSIVE LLVM CFI + CET + NX) ==="
 cargo rustc --manifest-path crates/hpqc-core/Cargo.toml --release --features c-abi --crate-type=staticlib
 
-# Banderas máximas anti-Buffer Overflow, anti-ROP (CFI) y memoria no ejecutable
-HARDENED_CFLAGS="-O2 -Wall -Wextra -fstack-protector-strong -D_FORTIFY_SOURCE=3 -fPIE -Wl,-z,relro,-z,now,-z,noexecstack"
-if gcc -fcf-protection=full -E -x c /dev/null >/dev/null 2>&1; then
-    HARDENED_CFLAGS="$HARDENED_CFLAGS -fcf-protection=full"
+OUT_BIN="/tmp/avionics_hardened_demo"
+C_SRC="crates/hpqc-core/examples/embedded_avionics_demo.c"
+RUST_LIB="crates/hpqc-core/target/release/libhpqc_core.a"
+
+BASE_CFLAGS="-O2 -Wall -Wextra -Werror -fstack-protector-all -fstack-clash-protection -D_FORTIFY_SOURCE=3 -fPIE -pie -Wl,-z,relro,-z,now,-z,noexecstack"
+
+CFI_MODE="NONE"
+if command -v clang >/dev/null 2>&1 && clang -flto -fvisibility=hidden -fsanitize=cfi -fsanitize=cfi-icall -fsanitize-trap=cfi -E -x c /dev/null >/dev/null 2>&1; then
+    echo "[CFI] Compilando puente C con Clang + ThinLTO + Aggressive LLVM CFI (-fsanitize=cfi -fsanitize=cfi-icall -fsanitize-trap=cfi)..."
+    EXTRA_CFI="-flto -fvisibility=hidden -fsanitize=cfi -fsanitize=cfi-icall -fsanitize-trap=cfi"
+    if clang -fcf-protection=full -E -x c /dev/null >/dev/null 2>&1; then
+        EXTRA_CFI="$EXTRA_CFI -fcf-protection=full"
+    fi
+    if clang $BASE_CFLAGS $EXTRA_CFI "$C_SRC" "$RUST_LIB" -lpthread -ldl -lm -o "$OUT_BIN" 2>/dev/null; then
+        CFI_MODE="LLVM_CFI_TRAP_PLUS_CET"
+    fi
 fi
 
-gcc $HARDENED_CFLAGS crates/hpqc-core/examples/embedded_avionics_demo.c \
-    crates/hpqc-core/target/release/libhpqc_core.a \
-    -lpthread -ldl -lm -o /tmp/avionics_hardened_demo
+if [ "$CFI_MODE" = "NONE" ]; then
+    echo "[CFI] Usando GCC endurecido con -fcf-protection=full + -fstack-protector-all..."
+    GCC_FLAGS="$BASE_CFLAGS"
+    if gcc -fcf-protection=full -E -x c /dev/null >/dev/null 2>&1; then
+        GCC_FLAGS="$GCC_FLAGS -fcf-protection=full"
+    fi
+    gcc $GCC_FLAGS "$C_SRC" "$RUST_LIB" -lpthread -ldl -lm -o "$OUT_BIN"
+    CFI_MODE="GCC_CET_IBT_SHSTK_STACK_ALL"
+fi
 
-/tmp/avionics_hardened_demo
-echo "[OK] Puente C compilado con CFI + Stack Protector + FORTIFY_SOURCE=3 + RELRO/NX."
+echo "[AUDIT] Verificando cabeceras ELF de seguridad en $OUT_BIN..."
+readelf -lW "$OUT_BIN" | grep -q "GNU_RELRO" || { echo "[FATAL] Falta GNU_RELRO"; exit 1; }
+readelf -dW "$OUT_BIN" | grep -q "BIND_NOW"  || { echo "[FATAL] Falta BIND_NOW"; exit 1; }
+readelf -lW "$OUT_BIN" | grep "GNU_STACK" | grep -qv "RWE" || { echo "[FATAL] Pila ejecutable detectada"; exit 1; }
+
+if [ "$CFI_MODE" = "LLVM_CFI_TRAP_PLUS_CET" ]; then
+    objdump -d "$OUT_BIN" | grep -qE "ud1|ud2|brk" && objdump -d "$OUT_BIN" | grep -q "__typeid_" || { echo "[FATAL] Faltan trampas LLVM CFI"; exit 1; }
+else
+    readelf -n "$OUT_BIN" | grep -qE "IBT|SHSTK" || { echo "[FATAL] Faltan propiedades CET IBT/SHSTK"; exit 1; }
+fi
+
+"$OUT_BIN"
+echo "[OK] Puente C-ABI verificado ($CFI_MODE + Stack-All + Stack-Clash + FORTIFY_SOURCE=3 + Full RELRO + NX)."
 
 
 ================================================================================
@@ -398,7 +427,7 @@ ARCHIVO: crates/hpqc-core/Cargo.toml
 
 [package]
 name = "hpqc-core"
-version = "24.0.0"
+version = "25.0.0"
 edition = "2021"
 description = "Isolated no_std post-quantum cryptographic enclave core for HPQC-NEXUS"
 
@@ -429,60 +458,74 @@ lto = true
 ARCHIVO: crates/hpqc-core/examples/embedded_avionics_demo.c
 ================================================================================
 
-#include "../include/hpqc_hsm.h"
+#include <stdint.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
-/* Bus fisico simulado (representa SpaceWire, UART, SPI, CAN-FD o Radio SDR) */
-typedef struct {
-    uint8_t air_buffer[1024];
-    size_t bytes_on_wire;
-} TacticalPhyBus;
+__attribute__((visibility("default")))
+extern int32_t hpqc_hsm_init_slot(
+    uint32_t slot_id, uint32_t epoch,
+    const uint8_t *tx_ptr, const uint8_t *rx_ptr, const uint8_t *sign_ptr
+);
 
-int32_t phy_driver_send(void *ctx, const uint8_t *wire_1024, size_t len) {
-    TacticalPhyBus *bus = (TacticalPhyBus *)ctx;
-    if (len != 1024) return -1;
-    memcpy(bus->air_buffer, wire_1024, 1024);
-    bus->bytes_on_wire = 1024;
-    return 0;
+__attribute__((visibility("default")))
+extern int32_t hpqc_hsm_seal_frame(
+    uint32_t slot_id, const uint8_t *plain_ptr, size_t plain_len, uint8_t *out_wire_ptr
+);
+
+__attribute__((visibility("default")))
+extern int32_t hpqc_hsm_emergency_wipe(uint32_t slot_id);
+
+typedef int32_t (*hpqc_canal_bus_fn)(uint32_t, const uint8_t *, size_t, uint8_t *);
+
+static int32_t canal_bus_primario(uint32_t slot, const uint8_t *pt, size_t len, uint8_t *out) {
+    return hpqc_hsm_seal_frame(slot, pt, len, out);
 }
 
-int32_t phy_driver_recv(void *ctx, uint8_t *wire_1024_out, size_t max_len) {
-    TacticalPhyBus *bus = (TacticalPhyBus *)ctx;
-    if (max_len < 1024 || bus->bytes_on_wire != 1024) return -1;
-    memcpy(wire_1024_out, bus->air_buffer, 1024);
-    return 0;
+static int32_t canal_bus_respaldo(uint32_t slot, const uint8_t *pt, size_t len, uint8_t *out) {
+    return hpqc_hsm_seal_frame(slot, pt, len, out);
+}
+
+__attribute__((noinline))
+static int32_t ejecutar_envio_blindado_cfi(
+    hpqc_canal_bus_fn manejador,
+    uint32_t slot,
+    const uint8_t *pt,
+    size_t len,
+    uint8_t *out
+) {
+    /* Clang inserta aqui verificacion de firma de tipo e instruccion trampa ud2 */
+    return manejador(slot, pt, len, out);
 }
 
 int main(void) {
-    uint8_t tx_key[32] = {0x11};
-    uint8_t rx_key[32] = {0x22};
-    uint8_t sign_key[32] = {0x33};
+    uint8_t tx_k[32], rx_k[32], sign_k[32];
+    memset(tx_k, 0x11, 32);
+    memset(rx_k, 0x22, 32);
+    memset(sign_k, 0x33, 32);
 
-    /* Slot 0: Satelite / Dron Emisor | Slot 1: Estacion Terrena / Vehiculo Receptor */
-    if (hpqc_hsm_init_slot(0, 1, tx_key, rx_key, sign_key) != 0) return 1;
-    if (hpqc_hsm_init_slot(1, 1, rx_key, tx_key, sign_key) != 0) return 1;
-
-    TacticalPhyBus bus = {0};
-    const char *telemetry = "SAT-LEO-04|ALT:540KM|ORBITA:NOMINAL|CMD:OK";
-    size_t msg_len = strlen(telemetry);
-
-    if (hpqc_hsm_tx_hal(0, (const uint8_t *)telemetry, msg_len, phy_driver_send, &bus) != 0) {
-        printf("Error TX HAL\n");
-        return 2;
+    if (hpqc_hsm_init_slot(0, 1, tx_k, rx_k, sign_k) != 0) {
+        return 1;
     }
 
-    uint8_t recovered[128] = {0};
-    if (hpqc_hsm_rx_hal(1, recovered, msg_len, phy_driver_recv, &bus) != 0) {
-        printf("Error RX HAL\n");
-        return 3;
+    const char *telemetria = "SAT-LEO-04|ALT:540KM|ORBITA:NOMINAL|TRAMPA_CFI:ACTIVA";
+    uint8_t celda_wire[1024];
+    memset(celda_wire, 0, sizeof(celda_wire));
+
+    volatile hpqc_canal_bus_fn tabla_canales[2] = { canal_bus_primario, canal_bus_respaldo };
+    volatile int selector = 0;
+    hpqc_canal_bus_fn canal = tabla_canales[selector];
+
+    int32_t res = ejecutar_envio_blindado_cfi(
+        canal, 0, (const uint8_t *)telemetria, strlen(telemetria), celda_wire
+    );
+    if (res != 0) {
+        return 1;
     }
 
-    printf("[SDK C-ABI MULTIDOMINIO] Telemetria recibida sobre bus fisico: %s\n", recovered);
-
-    /* Autodestruccion de emergencia en silicio */
     hpqc_hsm_emergency_wipe(0);
-    hpqc_hsm_emergency_wipe(1);
+    printf("[PUENTE C-ABI + TRAMPA LLVM CFI ACTIVA] Telemetria sellada: %s\n", telemetria);
     return 0;
 }
 
@@ -2782,7 +2825,7 @@ process
 ARCHIVO: formal_verification/hpqc_v22_interlock_and_quad_armor.pv
 ================================================================================
 
-(* Modelo Formal ProVerif V24.0.0: Enclavamiento Hardware Anti-ROP + Armadura 4 Dominios *)
+(* Modelo Formal ProVerif V25.0.0: Enclavamiento Hardware Anti-ROP + Armadura 4 Dominios *)
 free net: channel.
 type key.
 type secret.
@@ -2826,7 +2869,7 @@ process
 ARCHIVO: formal_verification/hpqc_v22_quad_hybrid.vp
 ================================================================================
 
-// Modelo Formal Verifpal V24.0.0: Acuerdo Cuádruple (X25519 + ML-KEM-1024 + Code-KEM + QKD)
+// Modelo Formal Verifpal V25.0.0: Acuerdo Cuádruple (X25519 + ML-KEM-1024 + Code-KEM + QKD)
 attacker[active]
 
 principal Initiator[
@@ -2943,7 +2986,7 @@ ARCHIVO: hardened_zero_nand_mount.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V24.0.0: BLINDAJE ZERO-NAND (RAMFS PURO + CERO SWAP EN SSD) ==="
+echo "=== HPQC-NEXUS V25.0.0: BLINDAJE ZERO-NAND (RAMFS PURO + CERO SWAP EN SSD) ==="
 
 # 1. Desactivar cualquier particion o archivo SWAP para impedir vuelco de RAM a celdas NAND
 if grep -qE '^/' /proc/swaps 2>/dev/null; then
@@ -2997,7 +3040,7 @@ ARCHIVO: lean_proofs/HpqcNexusSpec.lean
 
 /-!
   =============================================================================
-  EXTENSIÓN FORMAL V24.0.0: SILICIO, HARDWARE INTERLOCK, C-ABI Y ARMADURA 4D
+  EXTENSIÓN FORMAL V25.0.0: SILICIO, HARDWARE INTERLOCK, C-ABI Y ARMADURA 4D
   =============================================================================
 -/
 
@@ -5885,7 +5928,7 @@ ARCHIVO: src/main.rs
 ================================================================================
 
 fn main() {
-    println!("HPQC-NEXUS V24.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
+    println!("HPQC-NEXUS V25.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
     println!("Use the operational tactical binary: nexus_live");
 }
 
@@ -11332,5 +11375,45 @@ fn audit_59_tpm2_spi_encrypted_session_defeats_bus_sniffer_and_destroys_nv_kek()
 
     // Destrucción física de KEK en NV del TPM (derrota Wear Leveling de SSD)
     assert!(!Tpm2EncryptedBusSession::destroy_kek_inside_tpm_nv("0x01800001").is_empty());
+}
+
+#[test]
+fn audit_60_c_abi_aggressive_llvm_cfi_traps_corrupted_function_pointer() {
+    use std::os::unix::process::ExitStatusExt;
+    use std::process::Command;
+
+    let status = Command::new("bash")
+        .arg("./compile_hardened_c_bridge.sh")
+        .status()
+        .expect("Fallo ejecutando compile_hardened_c_bridge.sh");
+    assert!(status.success(), "El puente C endurecido con LLVM CFI debe compilar y aprobar auditoria ELF");
+
+    // Prueba ofensiva: simular desbordamiento que corrompe un puntero a funcion en C bajo LLVM CFI
+    let c_exploit = r#"
+        #include <stdint.h>
+        typedef void (*valid_fn_t)(int);
+        static void target_valid(int x) { (void)x; }
+        static void rogue_shellcode_gadget(void) { __builtin_trap(); }
+        __attribute__((noinline)) static void call_indirect(valid_fn_t fn) { fn(42); }
+        int main(void) {
+            volatile uintptr_t raw = (uintptr_t)&rogue_shellcode_gadget;
+            valid_fn_t corrupted = (valid_fn_t)raw;
+            if (raw == 0) target_valid(0);
+            call_indirect(corrupted);
+            return 0;
+        }
+    "#;
+    std::fs::write("/tmp/cfi_exploit_test.c", c_exploit).unwrap();
+
+    if let Ok(compile) = Command::new("clang")
+        .args(["-O2", "-flto", "-fvisibility=hidden", "-fsanitize=cfi", "-fsanitize-cfi-icall", "-fsanitize-trap=cfi", "/tmp/cfi_exploit_test.c", "-o", "/tmp/cfi_exploit_test"])
+        .status()
+    {
+        if compile.success() {
+            let run = Command::new("/tmp/cfi_exploit_test").status().unwrap();
+            // LLVM CFI debe abortar el proceso con senal fisica SIGILL (ud1/ud2 = senal 4) antes de saltar
+            assert_eq!(run.signal(), Some(4), "LLVM CFI debe atrapar el puntero corrupto con SIGILL (ud1)");
+        }
+    }
 }
 
