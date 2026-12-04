@@ -12,10 +12,11 @@ BASE_CFLAGS="-O2 -Wall -Wextra -Werror -fstack-protector-all -fstack-clash-prote
 clang $BASE_CFLAGS -flto -fvisibility=hidden -fsanitize=cfi -fsanitize-trap=cfi -fcf-protection=full \
     "$C_SRC" "$RUST_LIB" -lpthread -ldl -lm -o "$OUT_BIN"
 
-readelf -lW "$OUT_BIN" | grep -q "GNU_RELRO" || { echo "[FATAL] Falta GNU_RELRO"; exit 1; }
-readelf -dW "$OUT_BIN" | grep -q "BIND_NOW"  || { echo "[FATAL] Falta BIND_NOW"; exit 1; }
-readelf -lW "$OUT_BIN" | grep "GNU_STACK" | grep -qv "RWE" || { echo "[FATAL] Pila ejecutable"; exit 1; }
-(objdump -d "$OUT_BIN" | grep -qE "ud1|ud2|brk" && objdump -d "$OUT_BIN" | grep -q "__typeid_") || { echo "[FATAL] Faltan trampas LLVM CFI"; exit 1; }
+readelf -lW "$OUT_BIN" | grep -E "GNU_RELRO" >/dev/null || { echo "[FATAL] Falta GNU_RELRO"; exit 1; }
+readelf -dW "$OUT_BIN" | grep -E "BIND_NOW"  >/dev/null || { echo "[FATAL] Falta BIND_NOW"; exit 1; }
+readelf -lW "$OUT_BIN" | grep -E "GNU_STACK" | grep -v "RWE" >/dev/null || { echo "[FATAL] Pila ejecutable"; exit 1; }
+objdump -d "$OUT_BIN" | grep -E "ud1|ud2|brk" >/dev/null || { echo "[FATAL] Falta instruccion trampa CFI"; exit 1; }
+objdump -d "$OUT_BIN" | grep -E "__typeid_"   >/dev/null || { echo "[FATAL] Falta tabla de tipos LLVM CFI"; exit 1; }
 
 "$OUT_BIN"
 echo "[OK] Puente C-ABI verificado (LLVM CFI con trampa ud1 + tabla __typeid_ + CET + Stack-All + Full RELRO + NX)."
