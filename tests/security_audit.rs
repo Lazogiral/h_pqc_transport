@@ -1543,3 +1543,82 @@ fn audit_54_nist_sp800_88_ssd_purge_certification_and_zero_residual_canary() {
     assert!(cert.nist_sp800_88_compliant);
     assert_eq!(cert.residual_canary_hits, 0);
 }
+
+#[test]
+fn audit_55_swarm_mls_pqc_treekem_group_rekey_and_node_eviction() {
+    use h_pqc_transport::swarm_mls_treekem::{SwarmGroupCoordinator, SwarmMemberClient};
+
+    let mut d1 = SwarmMemberClient::enroll([0x01u8; 32]);
+    let mut d2 = SwarmMemberClient::enroll([0x02u8; 32]);
+    let mut d3_captured = SwarmMemberClient::enroll([0x03u8; 32]);
+
+    let mut coord = SwarmGroupCoordinator::new([0xAAu8; 16]);
+    coord.add_member(d1.leaf_descriptor());
+    coord.add_member(d2.leaf_descriptor());
+    coord.add_member(d3_captured.leaf_descriptor());
+
+    let commit1 = coord.advance_epoch_and_distribute().unwrap();
+    d1.apply_epoch_commit(&commit1).unwrap();
+    d2.apply_epoch_commit(&commit1).unwrap();
+    d3_captured.apply_epoch_commit(&commit1).unwrap();
+
+    let msg1 = d1.seal_swarm_broadcast(b"FORMACION_DELTA").unwrap();
+    assert_eq!(&*d3_captured.open_swarm_broadcast(&msg1).unwrap(), b"FORMACION_DELTA");
+
+    let commit2 = coord.evict_node_and_rekey(&[0x03u8; 32]).unwrap();
+    d1.apply_epoch_commit(&commit2).unwrap();
+    d2.apply_epoch_commit(&commit2).unwrap();
+    assert_eq!(d3_captured.apply_epoch_commit(&commit2).unwrap_err(), "ERR_NODE_EVICTED_FROM_SWARM");
+
+    let msg2 = d1.seal_swarm_broadcast(b"PUNTO_EXTRACCION_ALFA").unwrap();
+    assert_eq!(&*d2.open_swarm_broadcast(&msg2).unwrap(), b"PUNTO_EXTRACCION_ALFA");
+    assert!(d3_captured.open_swarm_broadcast(&msg2).is_err());
+}
+
+#[test]
+fn audit_56_remote_tpm2_pcr_quote_attestation_blocks_tampered_kernel_or_binary() {
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+    use h_pqc_transport::remote_tpm_attestation::{RemoteTpmAttestationQuote, TpmPcrBankSnapshot};
+
+    let ak_node = HybridNodeIdentity::generate();
+    let golden = TpmPcrBankSnapshot {
+        pcr0_firmware_sha384: [0x10u8; 48],
+        pcr2_kernel_sha384: [0x20u8; 48],
+        pcr7_secure_boot_sha384: [0x30u8; 48],
+        pcr11_nexus_binary_sha384: [0x40u8; 48],
+    };
+    let nonce = [0x99u8; 32];
+
+    // 1. Nodo integro -> atestacion aprobada
+    let valid_quote = RemoteTpmAttestationQuote::generate_signed_quote(&ak_node, nonce, golden.clone());
+    assert!(valid_quote.verify_against_golden_policy(&nonce, &golden, &ak_node.ed25519_pk_bytes, &ak_node.mldsa_pk_bytes).is_ok());
+
+    // 2. Atacante inyecta modulo malicioso en kernel (cambia 1 byte de PCR2) -> rechazado antes del tunel
+    let mut compromised_pcr = golden.clone();
+    compromised_pcr.pcr2_kernel_sha384[0] ^= 0x01;
+    let bad_quote = RemoteTpmAttestationQuote::generate_signed_quote(&ak_node, nonce, compromised_pcr);
+    assert_eq!(
+        bad_quote.verify_against_golden_policy(&nonce, &golden, &ak_node.ed25519_pk_bytes, &ak_node.mldsa_pk_bytes).unwrap_err(),
+        "ERR_PCR_MEASURED_BOOT_COMPROMISED_KERNEL_OR_BINARY_TAMPERED"
+    );
+}
+
+#[test]
+fn audit_57_covert_protocol_mimicry_quic_rfc9000_bypasses_dpi_filters() {
+    use h_pqc_transport::covert_mimicry::{CovertMimicryProfile, CovertProtocolCamouflage};
+
+    let cam = CovertProtocolCamouflage::new([0x7Au8; 32], CovertMimicryProfile::QuicRfc9000ShortHeader);
+    let inner_cell = [0xEFu8; 1024];
+
+    let quic_pkt = cam.encapsulate_covert(500, &inner_cell);
+    assert_eq!(quic_pkt.len(), 1033);
+    assert_eq!(quic_pkt[0], 0x43); // Cabecera QUIC Short-Header RFC 9000 valida para firewalls DPI
+
+    let recovered = cam.decapsulate_covert(500, &quic_pkt).unwrap();
+    assert_eq!(recovered, inner_cell);
+
+    // Paquete inyectado con Connection ID falso -> rechazado
+    let mut spoofed = quic_pkt.clone();
+    spoofed[2] ^= 0xFF;
+    assert_eq!(cam.decapsulate_covert(500, &spoofed).unwrap_err(), "ERR_COVERT_MIMICRY_SPOOFED_CONNECTION_ID");
+}

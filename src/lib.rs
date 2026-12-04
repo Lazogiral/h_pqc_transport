@@ -1,4 +1,7 @@
 #![allow(dead_code)]
+pub mod covert_mimicry;
+pub mod remote_tpm_attestation;
+pub mod swarm_mls_treekem;
 pub mod nvme_sanitize_purge;
 pub mod ultra_quantum_armor;
 pub mod board_fingerprint_seal;
