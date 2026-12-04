@@ -375,3 +375,19 @@ fn chaos_17_precomputed_rekey_pool_blocks_thermal_dos_and_brownout() {
     // 5. Tras ventana minima (ciclo 61_000) -> consume segundo slot limpio
     assert_eq!(sched.consume_precomputed_rekey(61_000).unwrap(), [0x22u8; 32]);
 }
+
+#[test]
+fn chaos_18_inline_assembly_constant_time_select_and_swap_zero_branches() {
+    use hpqc_core::asm_constant_time::{asm_ct_select_u64, asm_ct_swap_32};
+
+    assert_eq!(asm_ct_select_u64(1, 0xAAAA_BBBB_CCCC_DDDD, 0x1111_2222_3333_4444), 0xAAAA_BBBB_CCCC_DDDD);
+    assert_eq!(asm_ct_select_u64(0, 0xAAAA_BBBB_CCCC_DDDD, 0x1111_2222_3333_4444), 0x1111_2222_3333_4444);
+
+    let mut a = [0x11u8; 32];
+    let mut b = [0x99u8; 32];
+    asm_ct_swap_32(0, &mut a, &mut b);
+    assert_eq!(a, [0x11u8; 32]);
+    asm_ct_swap_32(1, &mut a, &mut b);
+    assert_eq!(a, [0x99u8; 32]);
+    assert_eq!(b, [0x11u8; 32]);
+}

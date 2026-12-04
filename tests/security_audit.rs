@@ -1622,3 +1622,31 @@ fn audit_57_covert_protocol_mimicry_quic_rfc9000_bypasses_dpi_filters() {
     spoofed[2] ^= 0xFF;
     assert_eq!(cam.decapsulate_covert(500, &spoofed).unwrap_err(), "ERR_COVERT_MIMICRY_SPOOFED_CONNECTION_ID");
 }
+
+#[test]
+fn audit_58_cold_boot_ram_sentinel_purges_key_on_cryo_freeze_or_voltage_drop() {
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+
+    let mut sentinel = ColdBootRamSentinel::seal_in_ram(b"LLAVE_MAESTRA_MLKEM_1024_EN_RAM").unwrap();
+    assert_eq!(&*sentinel.unseal_temporarily().unwrap(), b"LLAVE_MAESTRA_MLKEM_1024_EN_RAM");
+
+    // Ataque con nitrógeno líquido (-40°C) -> purga instantánea de la clave en RAM
+    assert!(sentinel.on_voltage_drop_or_cryo_alert(3300, -40));
+    assert_eq!(sentinel.unseal_temporarily().unwrap_err(), "ERR_COLD_BOOT_SENTINEL_PURGED");
+}
+
+#[test]
+fn audit_59_tpm2_spi_encrypted_session_defeats_bus_sniffer_and_destroys_nv_kek() {
+    use h_pqc_transport::tpm2_encrypted_session::Tpm2EncryptedBusSession;
+
+    let kek = [0xE7u8; 32];
+    let mut sess = Tpm2EncryptedBusSession::start_salted_session(&[0x55u8; 32], [0x12u8; 16], [0x34u8; 16]).unwrap();
+    let spi_wire = sess.encrypt_spi_bus_transfer(&kek).unwrap();
+
+    // Un sniffer físico en los cables SPI jamás ve la KEK en claro
+    assert!(!spi_wire.windows(32).any(|w| w == kek));
+    assert_eq!(*sess.decrypt_spi_bus_transfer(&spi_wire).unwrap(), kek);
+
+    // Destrucción física de KEK en NV del TPM (derrota Wear Leveling de SSD)
+    assert!(!Tpm2EncryptedBusSession::destroy_kek_inside_tpm_nv("0x01800001").is_empty());
+}

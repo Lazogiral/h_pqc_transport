@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod tpm2_encrypted_session;
 pub mod covert_mimicry;
 pub mod remote_tpm_attestation;
 pub mod swarm_mls_treekem;

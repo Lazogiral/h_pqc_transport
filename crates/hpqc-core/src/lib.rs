@@ -316,3 +316,5 @@ pub mod hil_trigger;
 pub mod cycle_pacer;
 
 pub mod async_rekey_pool;
+
+pub mod asm_constant_time;

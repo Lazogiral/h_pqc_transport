@@ -1,4 +1,4 @@
-# HPQC-NEXUS V23.0.0 — Manual Operacional de Campo y Despliegue Multidominio
+# HPQC-NEXUS V24.0.0 — Manual Operacional de Campo y Despliegue Multidominio
 
 ## 1. Instalación y Endurecimiento de Nodo Linux (`deploy_tactical_node.sh`)
 `./deploy_tactical_node.sh`

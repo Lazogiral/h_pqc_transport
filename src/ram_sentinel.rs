@@ -67,3 +67,58 @@ impl Drop for CanaryProtectedSecret {
         if !self.wiped { self.emergency_wipe_now(); }
     }
 }
+
+/// Centinela de RAM Anti-Cold-Boot (V24.0.0 - Punto C)
+/// Mantiene secretos PQC cifrados en RAM y purga la clave ante caída de tensión o nitrógeno líquido (< 5°C).
+pub struct ColdBootRamSentinel {
+    ephemeral_ram_key: zeroize::Zeroizing<[u8; 32]>,
+    sealed_secret: Vec<u8>,
+    nonce: [u8; 12],
+    armed: bool,
+}
+
+impl ColdBootRamSentinel {
+    pub fn seal_in_ram(plaintext_secret: &[u8]) -> Result<Self, &'static str> {
+        use ring::{aead, rand::{SecureRandom, SystemRandom}};
+        let mut key_bytes = zeroize::Zeroizing::new([0u8; 32]);
+        let mut nonce = [0u8; 12];
+        let rng = SystemRandom::new();
+        rng.fill(&mut *key_bytes).map_err(|_| "ERR_RNG")?;
+        rng.fill(&mut nonce).map_err(|_| "ERR_RNG")?;
+
+        let unbound = aead::UnboundKey::new(&aead::AES_256_GCM, &*key_bytes).map_err(|_| "ERR_KEY")?;
+        let key = aead::LessSafeKey::new(unbound);
+        let mut buf = plaintext_secret.to_vec();
+        key.seal_in_place_append_tag(aead::Nonce::assume_unique_for_key(nonce), aead::Aad::from(b"HPQC-RAM-SENTINEL"), &mut buf)
+            .map_err(|_| "ERR_SEAL")?;
+
+        Ok(Self { ephemeral_ram_key: key_bytes, sealed_secret: buf, nonce, armed: true })
+    }
+
+    pub fn on_voltage_drop_or_cryo_alert(&mut self, millivolts: u32, temp_celsius: i16) -> bool {
+        if millivolts < 2950 || temp_celsius < 5 {
+            self.emergency_purge_ram_key();
+            return true;
+        }
+        false
+    }
+
+    pub fn emergency_purge_ram_key(&mut self) {
+        use zeroize::Zeroize;
+        self.ephemeral_ram_key.zeroize();
+        self.sealed_secret.zeroize();
+        self.armed = false;
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn unseal_temporarily(&self) -> Result<zeroize::Zeroizing<Vec<u8>>, &'static str> {
+        use ring::aead;
+        if !self.armed { return Err("ERR_COLD_BOOT_SENTINEL_PURGED"); }
+        let unbound = aead::UnboundKey::new(&aead::AES_256_GCM, &*self.ephemeral_ram_key).map_err(|_| "ERR_KEY")?;
+        let key = aead::LessSafeKey::new(unbound);
+        let mut buf = self.sealed_secret.clone();
+        let pt = key.open_in_place(aead::Nonce::assume_unique_for_key(self.nonce), aead::Aad::from(b"HPQC-RAM-SENTINEL"), &mut buf)
+            .map_err(|_| "ERR_RAM_TAMPER_OR_FREEZE_CORRUPTION")?;
+        Ok(zeroize::Zeroizing::new(pt.to_vec()))
+    }
+}
