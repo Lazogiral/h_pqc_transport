@@ -9,7 +9,7 @@ C_SRC="crates/hpqc-core/examples/embedded_avionics_demo.c"
 RUST_LIB="crates/hpqc-core/target/release/libhpqc_core.a"
 BASE_CFLAGS="-O2 -Wall -Wextra -Werror -fstack-protector-all -fstack-clash-protection -D_FORTIFY_SOURCE=3 -fPIE -pie -Wl,-z,relro,-z,now,-z,noexecstack"
 
-clang $BASE_CFLAGS -flto -fvisibility=hidden -fsanitize=cfi -fsanitize-cfi-icall -fsanitize-trap=cfi -fcf-protection=full \
+clang $BASE_CFLAGS -flto -fvisibility=hidden -fsanitize=cfi -fsanitize-trap=cfi -fcf-protection=full \
     "$C_SRC" "$RUST_LIB" -lpthread -ldl -lm -o "$OUT_BIN"
 
 readelf -lW "$OUT_BIN" | grep -q "GNU_RELRO" || { echo "[FATAL] Falta GNU_RELRO"; exit 1; }

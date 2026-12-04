@@ -1680,7 +1680,7 @@ fn audit_60_c_abi_aggressive_llvm_cfi_traps_corrupted_function_pointer() {
     std::fs::write("/tmp/cfi_exploit_test.c", c_exploit).unwrap();
 
     if let Ok(compile) = Command::new("clang")
-        .args(["-O2", "-flto", "-fvisibility=hidden", "-fsanitize=cfi", "-fsanitize-cfi-icall", "-fsanitize-trap=cfi", "/tmp/cfi_exploit_test.c", "-o", "/tmp/cfi_exploit_test"])
+        .args(["-O2", "-flto", "-fvisibility=hidden", "-fsanitize=cfi", "-fsanitize-trap=cfi", "/tmp/cfi_exploit_test.c", "-o", "/tmp/cfi_exploit_test"])
         .status()
     {
         if compile.success() {
