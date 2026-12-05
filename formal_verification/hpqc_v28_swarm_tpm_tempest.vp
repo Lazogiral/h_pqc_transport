@@ -1,0 +1,27 @@
+// Modelo Simbolico Verifpal V28.0.0: Bus SPI TPM 2.0 + Enjambre MLS-PQC + Anti-TEMPEST
+attacker[active]
+
+principal TpmChip[
+    knows private k_bus_spi
+    knows private kek_tpm_nv
+    spi_frame = AEAD_ENC(k_bus_spi, kek_tpm_nv, nil)
+]
+
+principal CpuEnclave[
+    knows private k_bus_spi
+    knows private k_grupo_epoca2
+    knows private orden_enjambre
+    knows private secreto_pantalla
+    generates mask_tempest
+    share_visual = XOR(secreto_pantalla, mask_tempest)
+    msg_enjambre = AEAD_ENC(k_grupo_epoca2, orden_enjambre, nil)
+]
+
+TpmChip -> CpuEnclave: [spi_frame]
+CpuEnclave -> TpmChip: share_visual, msg_enjambre
+
+queries[
+    confidentiality? kek_tpm_nv
+    confidentiality? orden_enjambre
+    confidentiality? secreto_pantalla
+]

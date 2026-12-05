@@ -1,4 +1,4 @@
-(* Modelo Formal ProVerif V27.0.0: Enclavamiento Hardware Anti-ROP + Armadura 4 Dominios *)
+(* Modelo Formal ProVerif V28.0.0: Enclavamiento Hardware Anti-ROP + Armadura 4 Dominios *)
 free net: channel.
 type key.
 type secret.
