@@ -1910,7 +1910,8 @@ fn audit_76_gaussian_chameleon_morphing_and_embedded_lsb_honey_stego() {
     let senuelo = b"COORDENADAS_SERVIDOR_RESPALDO: 192.168.14.88 | ESTADO: NOMINAL_BOT_METEO";
     let real = b"OBJETIVO_ALPHA_99";
     let portadora = HoneyOnionPacket::seal_embedded_stego_decoy(&k_senuelo, &k_real, senuelo, real).unwrap();
-    assert_eq!(&*HoneyOnionPacket::extract_embedded_stego_decoy(&portadora, &k_senuelo, &k_real, real.len()).unwrap(), real);
+    assert!(portadora.starts_with(senuelo));
+    assert_eq!(&*HoneyOnionPacket::extract_embedded_stego_decoy(&portadora, senuelo.len(), &k_senuelo, &k_real, real.len()).unwrap(), real);
 }
 
 #[test]

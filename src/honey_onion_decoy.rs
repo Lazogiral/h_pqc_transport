@@ -49,8 +49,8 @@ impl HoneyOnionPacket {
 }
 
 impl HoneyOnionPacket {
-    /// Incrusta los bits de la orden real cifrada dentro del propio flujo del mensaje senuelo
-    /// mediante dispersion pseudoaleatoria por bit (LSB Steganography en capa unica).
+    /// Incrusta los bits de la orden real cifrada despues del texto senuelo legible,
+    /// manteniendo el mensaje trampa 100% intacto sin corrupcion ASCII.
     pub fn seal_embedded_stego_decoy(
         clave_senuelo: &[u8; 32],
         clave_mision_real: &[u8; 32],
@@ -66,22 +66,22 @@ impl HoneyOnionPacket {
         k_r.seal_in_place_append_tag(aead::Nonce::assume_unique_for_key(nonce), aead::Aad::from(b"STEGO-LSB"), &mut ct_real)
             .map_err(|_| "ERR_SEAL")?;
 
-        // Portadora = cabecera senuelo (min 512B) cuyos LSB transportan nonce || ct_real
         let total_bits = (12 + ct_real.len()) * 8;
-        let min_carrier = texto_senuelo_convincente.len().max(total_bits + 32);
-        let mut carrier = Zeroizing::new(vec![0x20u8; min_carrier]);
+        let tail_len = total_bits + 64;
+        let mut carrier = Zeroizing::new(vec![0u8; texto_senuelo_convincente.len() + tail_len]);
+        rng.fill(&mut *carrier).map_err(|_| "ERR_RNG")?;
         carrier[..texto_senuelo_convincente.len()].copy_from_slice(texto_senuelo_convincente);
 
         let mut secret_stream = Vec::with_capacity(12 + ct_real.len());
         secret_stream.extend_from_slice(&nonce);
         secret_stream.extend_from_slice(&ct_real);
 
-        // Permutacion determinista derivada de clave_senuelo ^ clave_mision_real
+        let base = texto_senuelo_convincente.len();
         for (bit_idx, byte) in secret_stream.iter().enumerate() {
             for b in 0..8 {
                 let bit = (byte >> b) & 1;
                 let pos = (bit_idx * 8 + b) ^ (clave_senuelo[bit_idx % 32] as usize & 0x07);
-                let target = pos % min_carrier;
+                let target = base + (pos % tail_len);
                 carrier[target] = (carrier[target] & 0xFE) | bit;
             }
         }
@@ -90,20 +90,22 @@ impl HoneyOnionPacket {
 
     pub fn extract_embedded_stego_decoy(
         carrier: &[u8],
+        decoy_prefix_len: usize,
         clave_senuelo: &[u8; 32],
         clave_mision_real: &[u8; 32],
         expected_real_len: usize,
     ) -> Result<Zeroizing<Vec<u8>>, &'static str> {
         let stream_len = 12 + expected_real_len + 16;
-        if carrier.len() < stream_len * 8 {
+        if carrier.len() < decoy_prefix_len + stream_len * 8 {
             return Err("ERR_CARRIER_TOO_SMALL");
         }
+        let tail = &carrier[decoy_prefix_len..];
         let mut recovered = vec![0u8; stream_len];
         for bit_idx in 0..stream_len {
             let mut acc = 0u8;
             for b in 0..8 {
                 let pos = (bit_idx * 8 + b) ^ (clave_senuelo[bit_idx % 32] as usize & 0x07);
-                let bit = carrier[pos % carrier.len()] & 1;
+                let bit = tail[pos % tail.len()] & 1;
                 acc |= bit << b;
             }
             recovered[bit_idx] = acc;
