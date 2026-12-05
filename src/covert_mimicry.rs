@@ -1,4 +1,4 @@
-//! Camuflaje Espectral de Protocolo (Covert Protocol Mimicry - V23.0.0)
+//! Camuflaje Espectral de Protocolo (Covert Protocol Mimicry - V26.0.0)
 //! Encapsula celdas isócronas HPQC-NEXUS de 1,024B bajo perfiles QUIC Short-Header (RFC 9000)
 //! o Telemetría Satelital Estándar para atravesar cortafuegos DPI que bloquean UDP anómalo.
 

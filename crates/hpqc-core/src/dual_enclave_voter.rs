@@ -1,4 +1,4 @@
-//! Consenso Bizantino Dual-Enclave (Split-Brain Hardware Voting - V15.0.0)
+//! Consenso Bizantino Dual-Enclave (Split-Brain Hardware Voting - V26.0.0)
 //! Impide que un único chip comprometido o afectado por glitching autorice una maniobra crítica.
 //! Exige coincidencia exacta en tiempo constante entre Enclave Alfa y Enclave Bravo.
 

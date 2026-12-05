@@ -1,4 +1,4 @@
-//! Guardia Estricta Anti-Downgrade Post-Cuántico (V14.0.0)
+//! Guardia Estricta Anti-Downgrade Post-Cuántico (V26.0.0)
 //! Rechaza cualquier intento de negociación solo-clásica o claves PQC truncadas/nulas.
 
 pub const REQUIRED_X25519_PK_LEN: usize = 32;

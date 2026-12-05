@@ -1,4 +1,4 @@
-//! Cifrado Grupal Post-Cuántico para Enjambres Autónomos (MLS / TreeKEM-PQC - V23.0.0)
+//! Cifrado Grupal Post-Cuántico para Enjambres Autónomos (MLS / TreeKEM-PQC - V26.0.0)
 //! Garantiza Forward Secrecy y Post-Compromise Security grupal mediante ML-KEM-1024 + HKDF-SHA384.
 
 use pqcrypto_mlkem::mlkem1024;

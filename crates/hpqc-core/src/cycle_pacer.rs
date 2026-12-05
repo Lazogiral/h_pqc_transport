@@ -1,4 +1,4 @@
-//! Marcapasos Monotónico de Ciclos Hardware y Guarda Térmica/Brown-Out (V17.0.0)
+//! Marcapasos Monotónico de Ciclos Hardware y Guarda Térmica/Brown-Out (V26.0.0)
 //! Neutraliza fluctuaciones de tiempo (timing jitter) causadas por calentamiento o caída de voltaje
 //! en ARM Cortex-M4/M7 (DWT CYCCNT) y RISC-V (mcycle).
 

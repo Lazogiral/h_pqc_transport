@@ -1,4 +1,4 @@
-//! Motor de Purga Certificada NIST SP 800-88 Rev. 1 y Cero Huella en SSD NAND (V21.0.0)
+//! Motor de Purga Certificada NIST SP 800-88 Rev. 1 y Cero Huella en SSD NAND (V26.0.0)
 //! 1. Audita /proc/swaps para garantizar que el kernel nunca vuelque RAM al SSD.
 //! 2. Ejecuta Crypto-Shredding O(1) de KEK + comando NVMe Crypto Erase (--sanact=4 / --ses=2).
 //! 3. Verifica lectura directa (O_DIRECT) post-purga y emite certificado auditado.

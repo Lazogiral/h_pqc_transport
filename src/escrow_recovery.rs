@@ -1,4 +1,4 @@
-//! Custodia Dividida de Recuperación Soberana K-de-N (V17.0.0)
+//! Custodia Dividida de Recuperación Soberana K-de-N (V26.0.0)
 //! Resuelve el dilema coacción vs. pérdida de misión: el nodo purga sus claves en terreno,
 //! pero el Mando Central puede reconstruir la clave de recuperación reuniendo K fragmentos.
 

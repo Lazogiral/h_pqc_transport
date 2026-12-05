@@ -1,4 +1,4 @@
-//! Sesión Cifrada de Bus SPI/LPC para TPM 2.0 y Destrucción KEK Hardware (V24.0.0 - Puntos B y D)
+//! Sesión Cifrada de Bus SPI/LPC para TPM 2.0 y Destrucción KEK Hardware (V26.0.0 - Puntos B y D)
 //! Evita que un sniffer físico en los pines SPI entre CPU y TPM lea la KEK en tránsito,
 //! y destruye la KEK directamente en el silicio NV del TPM frente al Wear Leveling de SSD.
 

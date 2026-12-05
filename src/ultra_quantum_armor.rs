@@ -1,4 +1,4 @@
-//! Armadura Post-Cuántica Multi-Familia (V20.0.0)
+//! Armadura Post-Cuántica Multi-Familia (V26.0.0)
 //! Combina 4 dominios matemáticos independientes:
 //! 1. Curvas Elípticas (X25519)
 //! 2. Retículas Estructuradas (ML-KEM-1024 / FIPS 203)

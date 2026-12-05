@@ -1,4 +1,4 @@
-//! PRNG Hedged Multi-Fuente (V14.0.0)
+//! PRNG Hedged Multi-Fuente (V26.0.0)
 //! Mezcla TRNG Hardware + Jitter de Reloj CPU + Secreto Único de Fábrica mediante HKDF-SHA384.
 //! Garantiza impredecibilidad incluso si el TRNG hardware queda atascado en ceros en combate.
 

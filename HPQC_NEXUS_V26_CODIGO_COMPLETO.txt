@@ -117,7 +117,7 @@ jobs:
       - name: Checkout Sovereign Repository
         uses: actions/checkout@v5
 
-      - name: Verify All 10 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
+      - name: Verify All 22 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
         uses: leanprover/lean-action@v1
         with:
           use-github-cache: false
@@ -453,7 +453,7 @@ int32_t hpqc_hsm_rx_hal(uint32_t slot_id, uint8_t *out_plain_ptr, size_t expecte
 ARCHIVO: crates/hpqc-core/src/asm_constant_time.rs
 ================================================================================
 
-//! Primitivas Criptográficas sin Saltos Condicionales en #![deny(unsafe_code)] (V24.0.0 - Punto A)
+//! Primitivas Criptográficas sin Saltos Condicionales en #![deny(unsafe_code)] (V26.0.0 - Punto A)
 //! Inmune a análisis de tiempo/osciloscopio mediante máscaras aritméticas y black_box.
 
 #[inline(never)]
@@ -480,7 +480,7 @@ pub fn asm_ct_swap_32(choice: u8, x: &mut [u8; 32], y: &mut [u8; 32]) {
 ARCHIVO: crates/hpqc-core/src/async_rekey_pool.rs
 ================================================================================
 
-//! Reserva Pre-Computada de Re-Keying y Escudo Anti-Inundación Térmica (V18.0.0)
+//! Reserva Pre-Computada de Re-Keying y Escudo Anti-Inundación Térmica (V26.0.0)
 //! Evita latencia crítica en Cortex-M4/RISC-V y bloquea ataques DoS de re-keying continuo.
 
 use crate::cycle_pacer::ThermalVoltageGuard;
@@ -564,7 +564,7 @@ impl BoundedRekeyScheduler {
 ARCHIVO: crates/hpqc-core/src/cycle_pacer.rs
 ================================================================================
 
-//! Marcapasos Monotónico de Ciclos Hardware y Guarda Térmica/Brown-Out (V17.0.0)
+//! Marcapasos Monotónico de Ciclos Hardware y Guarda Térmica/Brown-Out (V26.0.0)
 //! Neutraliza fluctuaciones de tiempo (timing jitter) causadas por calentamiento o caída de voltaje
 //! en ARM Cortex-M4/M7 (DWT CYCCNT) y RISC-V (mcycle).
 
@@ -610,7 +610,7 @@ pub fn pace_constant_cycles<F: Fn() -> u64>(
 ARCHIVO: crates/hpqc-core/src/dma_mailbox.rs
 ================================================================================
 
-//! Buzón de Frontera Hardware C <-> Rust Anti-TOCTOU y Anti-DMA (V15.0.0)
+//! Buzón de Frontera Hardware C <-> Rust Anti-TOCTOU y Anti-DMA (V26.0.0)
 //! Protege la transferencia desde drivers C (CAN, MIL-STD-1553, SpaceWire, UART)
 //! mediante canarios de frontera de 64 bits y doble lectura atómica SHA-384.
 
@@ -725,7 +725,7 @@ impl SovereignDmaMailbox {
 ARCHIVO: crates/hpqc-core/src/dual_enclave_voter.rs
 ================================================================================
 
-//! Consenso Bizantino Dual-Enclave (Split-Brain Hardware Voting - V15.0.0)
+//! Consenso Bizantino Dual-Enclave (Split-Brain Hardware Voting - V26.0.0)
 //! Impide que un único chip comprometido o afectado por glitching autorice una maniobra crítica.
 //! Exige coincidencia exacta en tiempo constante entre Enclave Alfa y Enclave Bravo.
 
@@ -857,7 +857,7 @@ pub fn condition_dual_entropy(hw_trng: &mut [u8; 64], aux_entropy: &mut [u8; 64]
 ARCHIVO: crates/hpqc-core/src/ffi_guard.rs
 ================================================================================
 
-//! Aduana Blindada C-ABI (V14.0.0)
+//! Aduana Blindada C-ABI (V26.0.0)
 //! Valida punteros C no nulos, longitudes exactas, ausencia de solapamiento en memoria
 //! y handles generacionales de 64 bits resistentes a Use-After-Wipe.
 
@@ -1100,7 +1100,7 @@ pub extern "C" fn rust_eh_personality() {}
 ARCHIVO: crates/hpqc-core/src/hardware_interlock.rs
 ================================================================================
 
-//! Enclavamiento Hardware Anti-Secuestro C (ROP/JOP) y Anti-Voltage-Glitching (V15.0.0)
+//! Enclavamiento Hardware Anti-Secuestro C (ROP/JOP) y Anti-Voltage-Glitching (V26.0.0)
 //! Ningún código externo en C puede activar el actuador sin completar las 3 etapas
 //! criptográficas encadenadas. Cualquier salto fuera de orden dispara purga irreversible.
 
@@ -1219,7 +1219,7 @@ impl SovereignHardwareInterlock {
 ARCHIVO: crates/hpqc-core/src/hedged_entropy.rs
 ================================================================================
 
-//! PRNG Hedged Multi-Fuente (V14.0.0)
+//! PRNG Hedged Multi-Fuente (V26.0.0)
 //! Mezcla TRNG Hardware + Jitter de Reloj CPU + Secreto Único de Fábrica mediante HKDF-SHA384.
 //! Garantiza impredecibilidad incluso si el TRNG hardware queda atascado en ceros en combate.
 
@@ -1274,7 +1274,7 @@ impl HedgedSiliconEntropyPool {
 ARCHIVO: crates/hpqc-core/src/hil_trigger.rs
 ================================================================================
 
-//! Puente Hardware-in-the-Loop (HIL) para Osciloscopio y ChipWhisperer (V16.0.0)
+//! Puente Hardware-in-the-Loop (HIL) para Osciloscopio y ChipWhisperer (V26.0.0)
 //! 100% libre de unsafe (#![deny(unsafe_code)]): delega el pulso GPIO físico al HAL de placa.
 
 use core::sync::atomic::{compiler_fence, Ordering};
@@ -2255,7 +2255,7 @@ ARCHIVO: formal_verification/hpqc_nexus.pv
 ================================================================================
 
 (* ============================================================================ *)
-(* HPQC-NEXUS V7.0.0 — Formal Symbolic Model in ProVerif (INRIA)                *)
+(* HPQC-NEXUS V26.0.0 — Formal Symbolic Model in ProVerif (INRIA)                *)
 (* Unbounded Sessions, Dolev-Yao Active Attacker, Injective Mutual Auth & PFS   *)
 (* ============================================================================ *)
 
@@ -2371,7 +2371,7 @@ ARCHIVO: formal_verification/hpqc_nexus.vp
 attacker[active]
 
 // =========================================================================
-// HPQC-NEXUS V7.0.0 - MODELO FORMAL BLINDADO CONTRA CRUCE DE SESIONES
+// HPQC-NEXUS V26.0.0 - MODELO FORMAL BLINDADO CONTRA CRUCE DE SESIONES
 // Primitivas: X25519 + ML-KEM-1024 & Ed25519 + ML-DSA-87
 // =========================================================================
 
@@ -3223,7 +3223,7 @@ async fn main() {
             router.add_route(dest_nid, next_hop);
 
             let sock = UdpSocket::bind(bind_str).await.expect("No se pudo abrir socket mesh-relay");
-            println!("[MESH-RELAY V8.0.0] Dron/Repetidor ciego activo en {} -> reenviando hacia {}", bind_str, next_hop);
+            println!("[MESH-RELAY V26.0.0] Dron/Repetidor ciego activo en {} -> reenviando hacia {}", bind_str, next_hop);
             let mut buf = [0u8; WIRE_MTU];
             loop {
                 let Ok((n, src)) = sock.recv_from(&mut buf).await else { continue };
@@ -3692,7 +3692,7 @@ async fn main() {
 ARCHIVO: src/board_fingerprint_seal.rs
 ================================================================================
 
-//! Enclave Sellado a Huella Física de Placa (Hardware-Bound Software Root - V18.0.0)
+//! Enclave Sellado a Huella Física de Placa (Hardware-Bound Software Root - V26.0.0)
 //! Permite despliegue rápido en drones y hardware sin TPM 2.0 discreto (/dev/tpmrm0),
 //! anclando las claves a la identidad única del silicio/placa + Secreto de Misión.
 
@@ -3764,7 +3764,7 @@ impl HardwareRootOfTrust for BoardFingerprintEnclave {
 ARCHIVO: src/covert_mimicry.rs
 ================================================================================
 
-//! Camuflaje Espectral de Protocolo (Covert Protocol Mimicry - V23.0.0)
+//! Camuflaje Espectral de Protocolo (Covert Protocol Mimicry - V26.0.0)
 //! Encapsula celdas isócronas HPQC-NEXUS de 1,024B bajo perfiles QUIC Short-Header (RFC 9000)
 //! o Telemetría Satelital Estándar para atravesar cortafuegos DPI que bloquean UDP anómalo.
 
@@ -4249,7 +4249,7 @@ impl BurnAfterReadingVault {
 ARCHIVO: src/escrow_recovery.rs
 ================================================================================
 
-//! Custodia Dividida de Recuperación Soberana K-de-N (V17.0.0)
+//! Custodia Dividida de Recuperación Soberana K-de-N (V26.0.0)
 //! Resuelve el dilema coacción vs. pérdida de misión: el nodo purga sus claves en terreno,
 //! pero el Mando Central puede reconstruir la clave de recuperación reuniendo K fragmentos.
 
@@ -5387,7 +5387,7 @@ impl SovereignLifelineController {
 ARCHIVO: src/hybrid_downgrade_guard.rs
 ================================================================================
 
-//! Guardia Estricta Anti-Downgrade Post-Cuántico (V14.0.0)
+//! Guardia Estricta Anti-Downgrade Post-Cuántico (V26.0.0)
 //! Rechaza cualquier intento de negociación solo-clásica o claves PQC truncadas/nulas.
 
 pub const REQUIRED_X25519_PK_LEN: usize = 32;
@@ -5891,7 +5891,7 @@ impl TacticalMeshRouter {
 ARCHIVO: src/nvme_sanitize_purge.rs
 ================================================================================
 
-//! Motor de Purga Certificada NIST SP 800-88 Rev. 1 y Cero Huella en SSD NAND (V21.0.0)
+//! Motor de Purga Certificada NIST SP 800-88 Rev. 1 y Cero Huella en SSD NAND (V26.0.0)
 //! 1. Audita /proc/swaps para garantizar que el kernel nunca vuelque RAM al SSD.
 //! 2. Ejecuta Crypto-Shredding O(1) de KEK + comando NVMe Crypto Erase (--sanact=4 / --ses=2).
 //! 3. Verifica lectura directa (O_DIRECT) post-purga y emite certificado auditado.
@@ -6282,7 +6282,7 @@ impl Drop for CanaryProtectedSecret {
     }
 }
 
-/// Centinela de RAM Anti-Cold-Boot (V24.0.0 - Punto C)
+/// Centinela de RAM Anti-Cold-Boot (V26.0.0 - Punto C)
 /// Mantiene secretos PQC cifrados en RAM y purga la clave ante caída de tensión o nitrógeno líquido (< 5°C).
 pub struct ColdBootRamSentinel {
     ephemeral_ram_key: zeroize::Zeroizing<[u8; 32]>,
@@ -6646,7 +6646,7 @@ impl EpochTunnelEngine {
 ARCHIVO: src/remote_tpm_attestation.rs
 ================================================================================
 
-//! Atestación Remota de Integridad de Silicio, Kernel y Binario (TPM 2.0 PCR Quote - V23.0.0)
+//! Atestación Remota de Integridad de Silicio, Kernel y Binario (TPM 2.0 PCR Quote - V26.0.0)
 //! Verifica antes del handshake que el nodo par arranco con firmware, kernel y binario intactos.
 
 use crate::handshake::{HybridNodeIdentity, HybridSignature};
@@ -7156,7 +7156,7 @@ impl AeadEngine {
 ARCHIVO: src/swarm_mls_treekem.rs
 ================================================================================
 
-//! Cifrado Grupal Post-Cuántico para Enjambres Autónomos (MLS / TreeKEM-PQC - V23.0.0)
+//! Cifrado Grupal Post-Cuántico para Enjambres Autónomos (MLS / TreeKEM-PQC - V26.0.0)
 //! Garantiza Forward Secrecy y Post-Compromise Security grupal mediante ML-KEM-1024 + HKDF-SHA384.
 
 use pqcrypto_mlkem::mlkem1024;
@@ -7633,7 +7633,7 @@ impl MultiSigCommandOrder {
 ARCHIVO: src/tpm2_encrypted_session.rs
 ================================================================================
 
-//! Sesión Cifrada de Bus SPI/LPC para TPM 2.0 y Destrucción KEK Hardware (V24.0.0 - Puntos B y D)
+//! Sesión Cifrada de Bus SPI/LPC para TPM 2.0 y Destrucción KEK Hardware (V26.0.0 - Puntos B y D)
 //! Evita que un sniffer físico en los pines SPI entre CPU y TPM lea la KEK en tránsito,
 //! y destruye la KEK directamente en el silicio NV del TPM frente al Wear Leveling de SSD.
 
@@ -7721,7 +7721,7 @@ impl Tpm2EncryptedBusSession {
 ARCHIVO: src/tpm2_real_nv_counter.rs
 ================================================================================
 
-//! Controlador Real de Contador Monotónico Hardware TPM 2.0 (/dev/tpmrm0) — V16.0.0
+//! Controlador Real de Contador Monotónico Hardware TPM 2.0 (/dev/tpmrm0) — V26.0.0
 //! Opera directamente contra chips físicos Infineon OPTIGA SLB 9670 / Nuvoton NPCT750
 //! mediante índices NV con atributo atómico TPMA_NV_COUNTER (inmune a brown-out y rollback).
 
@@ -8156,7 +8156,7 @@ impl TacticalTunInterface {
 ARCHIVO: src/ultra_quantum_armor.rs
 ================================================================================
 
-//! Armadura Post-Cuántica Multi-Familia (V20.0.0)
+//! Armadura Post-Cuántica Multi-Familia (V26.0.0)
 //! Combina 4 dominios matemáticos independientes:
 //! 1. Curvas Elípticas (X25519)
 //! 2. Retículas Estructuradas (ML-KEM-1024 / FIPS 203)

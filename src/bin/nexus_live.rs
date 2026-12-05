@@ -231,7 +231,7 @@ async fn main() {
             router.add_route(dest_nid, next_hop);
 
             let sock = UdpSocket::bind(bind_str).await.expect("No se pudo abrir socket mesh-relay");
-            println!("[MESH-RELAY V8.0.0] Dron/Repetidor ciego activo en {} -> reenviando hacia {}", bind_str, next_hop);
+            println!("[MESH-RELAY V26.0.0] Dron/Repetidor ciego activo en {} -> reenviando hacia {}", bind_str, next_hop);
             let mut buf = [0u8; WIRE_MTU];
             loop {
                 let Ok((n, src)) = sock.recv_from(&mut buf).await else { continue };

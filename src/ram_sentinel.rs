@@ -68,7 +68,7 @@ impl Drop for CanaryProtectedSecret {
     }
 }
 
-/// Centinela de RAM Anti-Cold-Boot (V24.0.0 - Punto C)
+/// Centinela de RAM Anti-Cold-Boot (V26.0.0 - Punto C)
 /// Mantiene secretos PQC cifrados en RAM y purga la clave ante caída de tensión o nitrógeno líquido (< 5°C).
 pub struct ColdBootRamSentinel {
     ephemeral_ram_key: zeroize::Zeroizing<[u8; 32]>,

@@ -1,4 +1,4 @@
-//! Enclave Sellado a Huella Física de Placa (Hardware-Bound Software Root - V18.0.0)
+//! Enclave Sellado a Huella Física de Placa (Hardware-Bound Software Root - V26.0.0)
 //! Permite despliegue rápido en drones y hardware sin TPM 2.0 discreto (/dev/tpmrm0),
 //! anclando las claves a la identidad única del silicio/placa + Secreto de Misión.
 

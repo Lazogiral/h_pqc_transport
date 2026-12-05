@@ -1,4 +1,4 @@
-//! Reserva Pre-Computada de Re-Keying y Escudo Anti-Inundación Térmica (V18.0.0)
+//! Reserva Pre-Computada de Re-Keying y Escudo Anti-Inundación Térmica (V26.0.0)
 //! Evita latencia crítica en Cortex-M4/RISC-V y bloquea ataques DoS de re-keying continuo.
 
 use crate::cycle_pacer::ThermalVoltageGuard;

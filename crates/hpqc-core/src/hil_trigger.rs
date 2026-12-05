@@ -1,4 +1,4 @@
-//! Puente Hardware-in-the-Loop (HIL) para Osciloscopio y ChipWhisperer (V16.0.0)
+//! Puente Hardware-in-the-Loop (HIL) para Osciloscopio y ChipWhisperer (V26.0.0)
 //! 100% libre de unsafe (#![deny(unsafe_code)]): delega el pulso GPIO físico al HAL de placa.
 
 use core::sync::atomic::{compiler_fence, Ordering};

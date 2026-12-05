@@ -1,4 +1,4 @@
-//! Controlador Real de Contador Monotónico Hardware TPM 2.0 (/dev/tpmrm0) — V16.0.0
+//! Controlador Real de Contador Monotónico Hardware TPM 2.0 (/dev/tpmrm0) — V26.0.0
 //! Opera directamente contra chips físicos Infineon OPTIGA SLB 9670 / Nuvoton NPCT750
 //! mediante índices NV con atributo atómico TPMA_NV_COUNTER (inmune a brown-out y rollback).
 

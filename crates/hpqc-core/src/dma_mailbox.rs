@@ -1,4 +1,4 @@
-//! Buzón de Frontera Hardware C <-> Rust Anti-TOCTOU y Anti-DMA (V15.0.0)
+//! Buzón de Frontera Hardware C <-> Rust Anti-TOCTOU y Anti-DMA (V26.0.0)
 //! Protege la transferencia desde drivers C (CAN, MIL-STD-1553, SpaceWire, UART)
 //! mediante canarios de frontera de 64 bits y doble lectura atómica SHA-384.
 

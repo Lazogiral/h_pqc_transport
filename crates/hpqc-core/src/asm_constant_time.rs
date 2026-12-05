@@ -1,4 +1,4 @@
-//! Primitivas Criptográficas sin Saltos Condicionales en #![deny(unsafe_code)] (V24.0.0 - Punto A)
+//! Primitivas Criptográficas sin Saltos Condicionales en #![deny(unsafe_code)] (V26.0.0 - Punto A)
 //! Inmune a análisis de tiempo/osciloscopio mediante máscaras aritméticas y black_box.
 
 #[inline(never)]

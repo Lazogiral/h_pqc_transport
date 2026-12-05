@@ -1,4 +1,4 @@
-//! Atestación Remota de Integridad de Silicio, Kernel y Binario (TPM 2.0 PCR Quote - V23.0.0)
+//! Atestación Remota de Integridad de Silicio, Kernel y Binario (TPM 2.0 PCR Quote - V26.0.0)
 //! Verifica antes del handshake que el nodo par arranco con firmware, kernel y binario intactos.
 
 use crate::handshake::{HybridNodeIdentity, HybridSignature};

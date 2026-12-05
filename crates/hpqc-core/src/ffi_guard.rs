@@ -1,4 +1,4 @@
-//! Aduana Blindada C-ABI (V14.0.0)
+//! Aduana Blindada C-ABI (V26.0.0)
 //! Valida punteros C no nulos, longitudes exactas, ausencia de solapamiento en memoria
 //! y handles generacionales de 64 bits resistentes a Use-After-Wipe.
 

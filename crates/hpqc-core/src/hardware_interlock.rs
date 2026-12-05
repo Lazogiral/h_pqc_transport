@@ -1,4 +1,4 @@
-//! Enclavamiento Hardware Anti-Secuestro C (ROP/JOP) y Anti-Voltage-Glitching (V15.0.0)
+//! Enclavamiento Hardware Anti-Secuestro C (ROP/JOP) y Anti-Voltage-Glitching (V26.0.0)
 //! Ningún código externo en C puede activar el actuador sin completar las 3 etapas
 //! criptográficas encadenadas. Cualquier salto fuera de orden dispara purga irreversible.
 
