@@ -1,4 +1,6 @@
 #![allow(dead_code)]
+pub mod red_black_bus_isolation;
+pub mod silent_fec_reed_solomon;
 pub mod organic_ip_less_mesh;
 pub mod pqc_fhss_coordinator;
 pub mod fail_safe_policy;

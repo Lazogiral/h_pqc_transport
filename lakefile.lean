@@ -2,7 +2,7 @@ import Lake
 open Lake DSL
 
 package «hpqc_nexus_formal» where
-  version := v!"36.0.0"
+  version := v!"37.0.0"
 
 @[default_target]
 lean_lib «HpqcNexusSpec» where

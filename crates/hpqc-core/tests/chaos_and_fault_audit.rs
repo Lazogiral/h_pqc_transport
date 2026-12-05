@@ -453,3 +453,28 @@ fn chaos_22_data_diode_framed_integrity_checksum_and_sequence() {
     assert_eq!(u64::from_be_bytes(bus[..8].try_into().unwrap()), 42);
     assert_eq!(u64::from_be_bytes(bus[8..16].try_into().unwrap()), HardwareDataDiode::fnv1a_64_checksum(42, b"RUMBO_270"));
 }
+
+#[test]
+fn chaos_23_tme_realtime_ram_encryption_defeats_cold_boot_dump() {
+    use hpqc_core::tme_ram_encryption::TmeMemoryController;
+    let tme = TmeMemoryController::new([0x7Du8; 32]);
+    let secreto = [0x42u8; 32];
+    let mut ram_fisica = [0u8; 32];
+    tme.store_encrypted_to_ram(0xFFFF_8000_0010_0040, &secreto, &mut ram_fisica);
+    assert_ne!(ram_fisica, secreto);
+    assert_eq!(tme.load_decrypted_from_ram(0xFFFF_8000_0010_0040, &ram_fisica), secreto);
+}
+
+#[test]
+fn chaos_24_photonic_canary_fires_irreversible_efuse_burn_on_single_photon() {
+    use hpqc_core::photonic_canary::{HardwareCanaryTelemetry, SiliconEfuseCanaryGuard};
+    let mut guard = SiliconEfuseCanaryGuard::new();
+    assert!(guard.evaluate_sensors(&HardwareCanaryTelemetry { photons_detected: 0, temperature_celsius: 24, core_voltage_mv: 3300 }).is_ok());
+
+    // Un solo foton detectado -> quema irreversible de silicio
+    assert_eq!(
+        guard.evaluate_sensors(&HardwareCanaryTelemetry { photons_detected: 1, temperature_celsius: 24, core_voltage_mv: 3300 }).unwrap_err(),
+        "ERR_PHOTONIC_INTRUSION_EFUSE_CAPACITOR_FIRED"
+    );
+    assert!(guard.efuse_burned_irreversible);
+}

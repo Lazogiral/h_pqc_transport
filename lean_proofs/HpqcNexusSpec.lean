@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V36.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V37.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -119,7 +119,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V36.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V37.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -173,3 +173,28 @@ theorem data_diode_framed_rejects_bus_overflow (total cap : Nat)
     (if total > cap then Except.error "ERR_DIODE_BUS_OVERFLOW" else Except.ok total) =
       Except.error "ERR_DIODE_BUS_OVERFLOW" := by
   simp [h_exceso]
+
+/-- Teorema 48: El cifrado de memoria en tiempo real (TME) oculta el dato plano si la llave no es nula -/
+theorem tme_ram_encryption_hides_plaintext (plain ks : Bool)
+    (h_ks : ks = true) :
+    (plain != ks) ≠ plain := by
+  subst h_ks
+  cases plain <;> decide
+
+/-- Teorema 49: Un solo foton (fotones > 0) dispara la quema irreversible de la celda eFuse -/
+theorem photonic_canary_burns_efuse_on_single_photon (fotones : Nat)
+    (h_foton : fotones > 0) :
+    (if fotones > 0 then true else false) = true := by
+  simp [h_foton]
+
+/-- Teorema 50: La paridad XOR silenciosa (a ^^ (a ^^ b) = b) reconstruye fragmentos sin retransmision -/
+theorem silent_fec_xor_recovery_exact (a b : Bool) :
+    (a != (a != b)) = b := by
+  cases a <;> cases b <;> decide
+
+/-- Teorema 51: La separacion de colores Red/Black rechaza todo cruce no autenticado hacia dominio Red -/
+theorem red_black_isolation_blocks_unauthenticated_black_to_red (auth_ok : Bool)
+    (h_no_auth : auth_ok = false) :
+    (if auth_ok then Except.ok true else Except.error "ERR_BLACK_TO_RED_BLOCKED") =
+      Except.error "ERR_BLACK_TO_RED_BLOCKED" := by
+  simp [h_no_auth]

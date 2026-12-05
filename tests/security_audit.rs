@@ -1980,3 +1980,30 @@ fn audit_81_organic_mesh_one_time_puzzle_ratchet_forward_secrecy() {
     assert!(!rx.verify_and_advance(&p1));
     assert!(rx.verify_and_advance(&p2));
 }
+
+#[test]
+fn audit_82_silent_fec_recovers_lost_satellite_shard_without_retransmission() {
+    use h_pqc_transport::silent_fec_reed_solomon::SilentFecEncodedGroup;
+    let orden = b"CAMBIO_ORBITA_SATELITE_09_OK";
+    let enc = SilentFecEncodedGroup::encode_silent_emcon(orden).unwrap();
+    // Se pierde completamente el primer fragmento (shard_a = None) -> reconstruccion silenciosa sin NACK
+    let rec = SilentFecEncodedGroup::recover_without_retransmission(None, Some(&enc.shard_b), Some(&enc.parity_xor)).unwrap();
+    assert_eq!(rec, orden);
+}
+
+#[test]
+fn audit_83_red_black_physical_color_separation_blocks_unauthenticated_crossing() {
+    use h_pqc_transport::red_black_bus_isolation::RedPlaintextBus;
+    use h_pqc_transport::shield::AeadEngine;
+    use zeroize::Zeroizing;
+
+    let mut tx_eng = AeadEngine::initialize(Zeroizing::new(vec![0x11u8; 32]), Zeroizing::new(vec![0x22u8; 32]));
+    let mut rx_eng = AeadEngine::initialize(Zeroizing::new(vec![0x22u8; 32]), Zeroizing::new(vec![0x11u8; 32]));
+    let mut evil_black = AeadEngine::initialize(Zeroizing::new(vec![0x99u8; 32]), Zeroizing::new(vec![0x88u8; 32]));
+
+    let red = RedPlaintextBus::new_classified(b"ORDEN_ROJA_CLASIFICADA");
+    let black = red.cross_to_black_via_crypto_bridge(&mut tx_eng).unwrap();
+    assert_ne!(black.wire_bytes(), b"ORDEN_ROJA_CLASIFICADA");
+    assert!(black.cross_to_red_via_crypto_bridge(&mut evil_black).is_err());
+    assert!(black.cross_to_red_via_crypto_bridge(&mut rx_eng).is_ok());
+}

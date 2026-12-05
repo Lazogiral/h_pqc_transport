@@ -322,3 +322,7 @@ pub mod asm_constant_time;
 pub mod crypto_blinding;
 
 pub mod data_diode;
+
+pub mod tme_ram_encryption;
+
+pub mod photonic_canary;
