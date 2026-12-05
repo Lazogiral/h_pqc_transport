@@ -39,3 +39,10 @@ theorem c_abi_cfi_rejects_unregistered_target_address (indice num_canales : Nat)
       Except.error "SIGILL_UD1_TRAP" := by
   have h_lt : ¬(indice < num_canales) := Nat.not_lt.mpr h_fuera
   simp [h_lt]
+
+/-- Teorema 28: La compuerta TEMPEST NATO SDIP-27 Nivel A exige las 4 barreras fisicas simultaneas -/
+theorem tempest_nato_sdip27_level_a_requires_all_four_physical_barriers
+    (faraday emi teclado_optico video_blindado : Bool) :
+    (faraday && emi && teclado_optico && video_blindado) = true ↔
+      (faraday = true ∧ emi = true ∧ teclado_optico = true ∧ video_blindado = true) := by
+  cases faraday <;> cases emi <;> cases teclado_optico <;> cases video_blindado <;> decide

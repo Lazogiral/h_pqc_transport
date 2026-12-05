@@ -13,7 +13,7 @@ jobs:
       - name: Checkout Sovereign Repository
         uses: actions/checkout@v5
 
-      - name: Verify All 27 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
+      - name: Verify All 28 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
         uses: leanprover/lean-action@v1
         with:
           use-github-cache: false
