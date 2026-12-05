@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod tempest_physical_compliance;
 pub mod operator_presence;
 pub mod blackout_dtn_buffer;
 pub mod entropy_mixer;

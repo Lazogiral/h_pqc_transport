@@ -1759,3 +1759,30 @@ fn audit_65_operator_presence_watchdog_purges_ram_on_coercion_or_timeout() {
     );
     assert_eq!(centinela.unseal_temporarily().unwrap_err(), "ERR_COLD_BOOT_SENTINEL_PURGED");
 }
+
+#[test]
+fn audit_66_tempest_nato_sdip27_enclosure_gate_and_active_power_masking() {
+    use h_pqc_transport::tempest_physical_compliance::{
+        execute_with_active_power_masking, TempestPhysicalEnclosureCert,
+    };
+
+    let sin_jaula = TempestPhysicalEnclosureCert {
+        faraday_cage_grounded_ohm_lt_1: false,
+        ac_dc_line_emi_filter_installed: true,
+        optical_isolated_keyboard_no_mcu: true,
+        shielded_or_fiber_video_grounded: true,
+    };
+    assert_eq!(
+        execute_with_active_power_masking(&sin_jaula, 2, || 42).unwrap_err(),
+        "ERR_TEMPEST_JAULA_FARADAY_NO_ATERRIZADA"
+    );
+
+    let certificado = TempestPhysicalEnclosureCert {
+        faraday_cage_grounded_ohm_lt_1: true,
+        ac_dc_line_emi_filter_installed: true,
+        optical_isolated_keyboard_no_mcu: true,
+        shielded_or_fiber_video_grounded: true,
+    };
+    let salida = execute_with_active_power_masking(&certificado, 2, || 0xCAFE_BABEu64).unwrap();
+    assert_eq!(salida, 0xCAFE_BABE);
+}

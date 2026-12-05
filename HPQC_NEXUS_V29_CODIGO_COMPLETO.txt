@@ -1,4 +1,4 @@
-HPQC-NEXUS V28.0.0 - COMPENDIO COMPLETO (102 ARCHIVOS)
+HPQC-NEXUS V29.0.0 - COMPENDIO COMPLETO (104 ARCHIVOS)
 ================================================================================
 
 01. .github/workflows/security_assurance_gate.yml
@@ -10,105 +10,107 @@ HPQC-NEXUS V28.0.0 - COMPENDIO COMPLETO (102 ARCHIVOS)
 07. README.md
 08. SECURITY_ASSURANCE_DOSSIER.md
 09. TACTICAL_FIELD_MANUAL.md
-10. audit_llvm_asm.sh
-11. build_reproducible_signed.sh
-12. compile_hardened_c_bridge.sh
-13. crates/hpqc-core/Cargo.toml
-14. crates/hpqc-core/examples/embedded_avionics_demo.c
-15. crates/hpqc-core/examples/stm32_oscilloscope_tvla.c
-16. crates/hpqc-core/include/hpqc_hsm.h
-17. crates/hpqc-core/src/asm_constant_time.rs
-18. crates/hpqc-core/src/async_rekey_pool.rs
-19. crates/hpqc-core/src/cycle_pacer.rs
-20. crates/hpqc-core/src/dma_mailbox.rs
-21. crates/hpqc-core/src/dual_enclave_voter.rs
-22. crates/hpqc-core/src/entropy_health.rs
-23. crates/hpqc-core/src/ffi_guard.rs
-24. crates/hpqc-core/src/ffi_hsm.rs
-25. crates/hpqc-core/src/hardware_interlock.rs
-26. crates/hpqc-core/src/hedged_entropy.rs
-27. crates/hpqc-core/src/hil_trigger.rs
-28. crates/hpqc-core/src/lib.rs
-29. crates/hpqc-core/src/power_masking.rs
-30. crates/hpqc-core/src/pqc_kem_core.rs
-31. crates/hpqc-core/tests/chaos_and_fault_audit.rs
-32. deploy_tactical_node.sh
-33. formal_verification/hpqc_nexus.pv
-34. formal_verification/hpqc_nexus.vp
-35. formal_verification/hpqc_nexus_eck.pv
-36. formal_verification/hpqc_nexus_pcs.pv
-37. formal_verification/hpqc_v22_interlock_and_quad_armor.pv
-38. formal_verification/hpqc_v22_quad_hybrid.vp
-39. formal_verification/hpqc_v28_swarm_tpm_tempest.pv
-40. formal_verification/hpqc_v28_swarm_tpm_tempest.vp
-41. fuzz/Cargo.toml
-42. fuzz/fuzz_targets/fuzz_handshake_cookie.rs
-43. fuzz/fuzz_targets/fuzz_obfuscator.rs
-44. hardened_zero_nand_mount.sh
-45. lake-manifest.json
-46. lakefile.lean
-47. lean-toolchain
-48. lean_proofs/HpqcNexusSpec.lean
-49. src/anti_rollback_store.rs
-50. src/attestation.rs
-51. src/bin/nexus_live.rs
-52. src/blackout_dtn_buffer.rs
-53. src/board_fingerprint_seal.rs
-54. src/covert_mimicry.rs
-55. src/crypto_shred_storage.rs
-56. src/dead_man_switch.rs
-57. src/domain_signer.rs
-58. src/duress_vault.rs
-59. src/entropy_mixer.rs
-60. src/ephemeral_file.rs
-61. src/escrow_recovery.rs
-62. src/file_vault.rs
-63. src/fips_post.rs
-64. src/fips_provider.rs
-65. src/fragment_guard.rs
-66. src/handshake.rs
-67. src/hardware_hsm_provider.rs
-68. src/human_factor_mfa.rs
-69. src/hybrid_downgrade_guard.rs
-70. src/isochronous.rs
-71. src/keystore.rs
-72. src/lib.rs
-73. src/main.rs
-74. src/memory_guard.rs
-75. src/mesh_router.rs
-76. src/nvme_sanitize_purge.rs
-77. src/obfuscator.rs
-78. src/operator_presence.rs
-79. src/packet_ratchet.rs
-80. src/ram_sentinel.rs
-81. src/rekey.rs
-82. src/remote_tpm_attestation.rs
-83. src/revocation.rs
-84. src/rf_link_shield.rs
-85. src/sas_verify.rs
-86. src/shield.rs
-87. src/swarm_mls_treekem.rs
-88. src/tactical_bridge.rs
-89. src/tactical_command.rs
-90. src/tempest_shield.rs
-91. src/threshold_command.rs
-92. src/tpm2_encrypted_session.rs
-93. src/tpm2_real_nv_counter.rs
-94. src/transport.rs
-95. src/tun_device.rs
-96. src/ultra_quantum_armor.rs
-97. src/wire_handshake.rs
-98. tests/channel_interception_warfare.rs
-99. tests/lethal_leakage_audit.rs
-100. tests/red_black_torture_warfare.rs
-101. tests/red_team_warfare.rs
-102. tests/security_audit.rs
+10. TEMPEST_HARDWARE_BLUEPRINT.md
+11. audit_llvm_asm.sh
+12. build_reproducible_signed.sh
+13. compile_hardened_c_bridge.sh
+14. crates/hpqc-core/Cargo.toml
+15. crates/hpqc-core/examples/embedded_avionics_demo.c
+16. crates/hpqc-core/examples/stm32_oscilloscope_tvla.c
+17. crates/hpqc-core/include/hpqc_hsm.h
+18. crates/hpqc-core/src/asm_constant_time.rs
+19. crates/hpqc-core/src/async_rekey_pool.rs
+20. crates/hpqc-core/src/cycle_pacer.rs
+21. crates/hpqc-core/src/dma_mailbox.rs
+22. crates/hpqc-core/src/dual_enclave_voter.rs
+23. crates/hpqc-core/src/entropy_health.rs
+24. crates/hpqc-core/src/ffi_guard.rs
+25. crates/hpqc-core/src/ffi_hsm.rs
+26. crates/hpqc-core/src/hardware_interlock.rs
+27. crates/hpqc-core/src/hedged_entropy.rs
+28. crates/hpqc-core/src/hil_trigger.rs
+29. crates/hpqc-core/src/lib.rs
+30. crates/hpqc-core/src/power_masking.rs
+31. crates/hpqc-core/src/pqc_kem_core.rs
+32. crates/hpqc-core/tests/chaos_and_fault_audit.rs
+33. deploy_tactical_node.sh
+34. formal_verification/hpqc_nexus.pv
+35. formal_verification/hpqc_nexus.vp
+36. formal_verification/hpqc_nexus_eck.pv
+37. formal_verification/hpqc_nexus_pcs.pv
+38. formal_verification/hpqc_v22_interlock_and_quad_armor.pv
+39. formal_verification/hpqc_v22_quad_hybrid.vp
+40. formal_verification/hpqc_v28_swarm_tpm_tempest.pv
+41. formal_verification/hpqc_v28_swarm_tpm_tempest.vp
+42. fuzz/Cargo.toml
+43. fuzz/fuzz_targets/fuzz_handshake_cookie.rs
+44. fuzz/fuzz_targets/fuzz_obfuscator.rs
+45. hardened_zero_nand_mount.sh
+46. lake-manifest.json
+47. lakefile.lean
+48. lean-toolchain
+49. lean_proofs/HpqcNexusSpec.lean
+50. src/anti_rollback_store.rs
+51. src/attestation.rs
+52. src/bin/nexus_live.rs
+53. src/blackout_dtn_buffer.rs
+54. src/board_fingerprint_seal.rs
+55. src/covert_mimicry.rs
+56. src/crypto_shred_storage.rs
+57. src/dead_man_switch.rs
+58. src/domain_signer.rs
+59. src/duress_vault.rs
+60. src/entropy_mixer.rs
+61. src/ephemeral_file.rs
+62. src/escrow_recovery.rs
+63. src/file_vault.rs
+64. src/fips_post.rs
+65. src/fips_provider.rs
+66. src/fragment_guard.rs
+67. src/handshake.rs
+68. src/hardware_hsm_provider.rs
+69. src/human_factor_mfa.rs
+70. src/hybrid_downgrade_guard.rs
+71. src/isochronous.rs
+72. src/keystore.rs
+73. src/lib.rs
+74. src/main.rs
+75. src/memory_guard.rs
+76. src/mesh_router.rs
+77. src/nvme_sanitize_purge.rs
+78. src/obfuscator.rs
+79. src/operator_presence.rs
+80. src/packet_ratchet.rs
+81. src/ram_sentinel.rs
+82. src/rekey.rs
+83. src/remote_tpm_attestation.rs
+84. src/revocation.rs
+85. src/rf_link_shield.rs
+86. src/sas_verify.rs
+87. src/shield.rs
+88. src/swarm_mls_treekem.rs
+89. src/tactical_bridge.rs
+90. src/tactical_command.rs
+91. src/tempest_physical_compliance.rs
+92. src/tempest_shield.rs
+93. src/threshold_command.rs
+94. src/tpm2_encrypted_session.rs
+95. src/tpm2_real_nv_counter.rs
+96. src/transport.rs
+97. src/tun_device.rs
+98. src/ultra_quantum_armor.rs
+99. src/wire_handshake.rs
+100. tests/channel_interception_warfare.rs
+101. tests/lethal_leakage_audit.rs
+102. tests/red_black_torture_warfare.rs
+103. tests/red_team_warfare.rs
+104. tests/security_audit.rs
 
 ================================================================================
 ARCHIVO: .github/workflows/security_assurance_gate.yml
 ================================================================================
 
-name: HPQC-NEXUS V28.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V29.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -155,7 +157,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (104/104)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (105/105)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -194,9 +196,9 @@ ARCHIVO: Cargo.toml
 
 [package]
 name = "h_pqc_transport"
-version = "28.0.0"
+version = "29.0.0"
 edition = "2021"
-description = "HPQC-NEXUS V28.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
+description = "HPQC-NEXUS V29.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
 
 [dependencies]
 ring = "0.17.8"
@@ -252,6 +254,24 @@ ARCHIVO: TACTICAL_FIELD_MANUAL.md
 
 
 ================================================================================
+ARCHIVO: TEMPEST_HARDWARE_BLUEPRINT.md
+================================================================================
+
+# Plano de Silencio Electromagnético Físico (`HPQC-NEXUS V29.0.0` — NATO SDIP-27 Nivel A)
+
+El software criptográfico protege los datos en RAM y en tránsito, pero **el hardware físico debe silenciarse electromagnéticamente** para impedir captura por sensores de campo cercano, antenas direccionales o análisis de la red eléctrica:
+
+1. **Jaula de Faraday Aterrizada (`< 1 Ω` a tierra física):**
+   * Gabinete continuo de aluminio anodizado o acero galvanizado con juntas de malla conductiva (*EMI gaskets*) en todas las tapas y bahías, conectado mediante trenza de cobre de baja impedancia a jabalina de tierra dedicada.
+2. **Filtros EMI/RFI de Línea Eléctrica y Batería Aislada:**
+   * Filtro pasa-bajos de doble etapa en la entrada AC/DC (atenuación `> 80 dB` entre `10 kHz` y `1 GHz`) o alimentación autónoma por batería interna dentro de la jaula Faraday para eliminar cualquier modulación de consumo en el cable de luz.
+3. **Teclado Óptico Aislado + Generador de Ruido en Bus:**
+   * Teclado con interruptores ópticos sin microcontrolador complejo ni memoria interna, conectado mediante fibra óptica o cable doblemente apantallado conectado a la tierra de la jaula.
+4. **Enlace de Video Blindado / Óptico + Filtro de Polarización:**
+   * Conversión HDMI/DisplayPort a fibra óptica dentro de la jaula Faraday o cable STP doblemente envuelto en cinta de cobre aterrizada, acompañado de filtro de polarización físico en el monitor para impedir reconstrucción óptica a distancia.
+
+
+================================================================================
 ARCHIVO: audit_llvm_asm.sh
 ================================================================================
 
@@ -275,7 +295,7 @@ ARCHIVO: crates/hpqc-core/Cargo.toml
 
 [package]
 name = "hpqc-core"
-version = "28.0.0"
+version = "29.0.0"
 edition = "2021"
 description = "Isolated no_std post-quantum cryptographic enclave core for HPQC-NEXUS"
 
@@ -2296,7 +2316,7 @@ ARCHIVO: formal_verification/hpqc_nexus.pv
 ================================================================================
 
 (* ============================================================================ *)
-(* HPQC-NEXUS V28.0.0 — Formal Symbolic Model in ProVerif (INRIA)                *)
+(* HPQC-NEXUS V29.0.0 — Formal Symbolic Model in ProVerif (INRIA)                *)
 (* Unbounded Sessions, Dolev-Yao Active Attacker, Injective Mutual Auth & PFS   *)
 (* ============================================================================ *)
 
@@ -2412,7 +2432,7 @@ ARCHIVO: formal_verification/hpqc_nexus.vp
 attacker[active]
 
 // =========================================================================
-// HPQC-NEXUS V28.0.0 - MODELO FORMAL BLINDADO CONTRA CRUCE DE SESIONES
+// HPQC-NEXUS V29.0.0 - MODELO FORMAL BLINDADO CONTRA CRUCE DE SESIONES
 // Primitivas: X25519 + ML-KEM-1024 & Ed25519 + ML-DSA-87
 // =========================================================================
 
@@ -2691,7 +2711,7 @@ process
 ARCHIVO: formal_verification/hpqc_v22_interlock_and_quad_armor.pv
 ================================================================================
 
-(* Modelo Formal ProVerif V28.0.0: Enclavamiento Hardware Anti-ROP + Armadura 4 Dominios *)
+(* Modelo Formal ProVerif V29.0.0: Enclavamiento Hardware Anti-ROP + Armadura 4 Dominios *)
 free net: channel.
 type key.
 type secret.
@@ -2735,7 +2755,7 @@ process
 ARCHIVO: formal_verification/hpqc_v22_quad_hybrid.vp
 ================================================================================
 
-// Modelo Formal Verifpal V28.0.0: Acuerdo Cuádruple (X25519 + ML-KEM-1024 + Code-KEM + QKD)
+// Modelo Formal Verifpal V29.0.0: Acuerdo Cuádruple (X25519 + ML-KEM-1024 + Code-KEM + QKD)
 attacker[active]
 
 principal Initiator[
@@ -2780,7 +2800,7 @@ queries[
 ARCHIVO: formal_verification/hpqc_v28_swarm_tpm_tempest.pv
 ================================================================================
 
-(* Modelo Simbolico ProVerif V28.0.0: Enjambre MLS-PQC, Bus SPI TPM 2.0 y Anti-TEMPEST *)
+(* Modelo Simbolico ProVerif V29.0.0: Enjambre MLS-PQC, Bus SPI TPM 2.0 y Anti-TEMPEST *)
 free c_spi : channel.
 free c_rf  : channel.
 
@@ -2811,7 +2831,7 @@ process
 ARCHIVO: formal_verification/hpqc_v28_swarm_tpm_tempest.vp
 ================================================================================
 
-// Modelo Simbolico Verifpal V28.0.0: Bus SPI TPM 2.0 + Enjambre MLS-PQC + Anti-TEMPEST
+// Modelo Simbolico Verifpal V29.0.0: Bus SPI TPM 2.0 + Enjambre MLS-PQC + Anti-TEMPEST
 attacker[active]
 
 principal TpmChip[
@@ -2951,7 +2971,7 @@ ARCHIVO: lean_proofs/HpqcNexusSpec.lean
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V28.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V29.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -5991,6 +6011,7 @@ ARCHIVO: src/lib.rs
 ================================================================================
 
 #![allow(dead_code)]
+pub mod tempest_physical_compliance;
 pub mod operator_presence;
 pub mod blackout_dtn_buffer;
 pub mod entropy_mixer;
@@ -6044,7 +6065,7 @@ ARCHIVO: src/main.rs
 ================================================================================
 
 fn main() {
-    println!("HPQC-NEXUS V28.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
+    println!("HPQC-NEXUS V29.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
     println!("Use the operational tactical binary: nexus_live");
 }
 
@@ -7945,6 +7966,82 @@ impl TacticalCommandEnvelope {
         *last_seq = self.command_seq;
         Ok(&self.order_payload)
     }
+}
+
+
+================================================================================
+ARCHIVO: src/tempest_physical_compliance.rs
+================================================================================
+
+//! Silencio Electromagnetico TEMPEST y Power Masking Activo (V29.0.0 - NATO SDIP-27 Nivel A)
+//! 1) Aplana el consumo electrico de la CPU mediante hilos paralelos de lastre SIMD/ALU.
+//! 2) Exige verificacion de Jaula Faraday, filtros EMI de linea, teclado optico y video blindado.
+
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
+use std::thread;
+
+#[derive(Debug, Clone)]
+pub struct TempestPhysicalEnclosureCert {
+    pub faraday_cage_grounded_ohm_lt_1: bool,
+    pub ac_dc_line_emi_filter_installed: bool,
+    pub optical_isolated_keyboard_no_mcu: bool,
+    pub shielded_or_fiber_video_grounded: bool,
+}
+
+impl TempestPhysicalEnclosureCert {
+    pub fn verify_nato_sdip27_level_a(&self) -> Result<(), &'static str> {
+        if !self.faraday_cage_grounded_ohm_lt_1 {
+            return Err("ERR_TEMPEST_JAULA_FARADAY_NO_ATERRIZADA");
+        }
+        if !self.ac_dc_line_emi_filter_installed {
+            return Err("ERR_TEMPEST_FALTA_FILTRO_EMI_LINEA_ELECTRICA");
+        }
+        if !self.optical_isolated_keyboard_no_mcu {
+            return Err("ERR_TEMPEST_TECLADO_CONVENCIONAL_CON_FUGA_RF");
+        }
+        if !self.shielded_or_fiber_video_grounded {
+            return Err("ERR_TEMPEST_CABLE_VIDEO_ACTUA_COMO_ANTENA");
+        }
+        Ok(())
+    }
+}
+
+/// Ejecuta una operacion criptografica critica rodeada de hilos paralelos de ruido energetico
+/// para aplanar los picos de corriente en los rieles VRM de la CPU (anti-DPA/SPA).
+pub fn execute_with_active_power_masking<F, R>(
+    cert: &TempestPhysicalEnclosureCert,
+    ballast_threads: usize,
+    crypto_op: F,
+) -> Result<R, &'static str>
+where
+    F: FnOnce() -> R,
+{
+    cert.verify_nato_sdip27_level_a()?;
+
+    let stop_flag = Arc::new(AtomicBool::new(false));
+    let mut handles = Vec::with_capacity(ballast_threads);
+
+    for tid in 0..ballast_threads {
+        let flag = Arc::clone(&stop_flag);
+        handles.push(thread::spawn(move || {
+            let mut state: u64 = 0xA5A5_5A5A_1234_5678u64.wrapping_add(tid as u64);
+            while !flag.load(Ordering::Relaxed) {
+                state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                let _ = core::hint::black_box(state.rotate_left(17) ^ state.wrapping_shr(13));
+            }
+        }));
+    }
+
+    let result = crypto_op();
+
+    stop_flag.store(true, Ordering::Relaxed);
+    for h in handles {
+        let _ = h.join();
+    }
+    Ok(result)
 }
 
 
@@ -11906,5 +12003,32 @@ fn audit_65_operator_presence_watchdog_purges_ram_on_coercion_or_timeout() {
         "ERR_SILENT_DURESS_TRIGGERED_RAM_PURGED"
     );
     assert_eq!(centinela.unseal_temporarily().unwrap_err(), "ERR_COLD_BOOT_SENTINEL_PURGED");
+}
+
+#[test]
+fn audit_66_tempest_nato_sdip27_enclosure_gate_and_active_power_masking() {
+    use h_pqc_transport::tempest_physical_compliance::{
+        execute_with_active_power_masking, TempestPhysicalEnclosureCert,
+    };
+
+    let sin_jaula = TempestPhysicalEnclosureCert {
+        faraday_cage_grounded_ohm_lt_1: false,
+        ac_dc_line_emi_filter_installed: true,
+        optical_isolated_keyboard_no_mcu: true,
+        shielded_or_fiber_video_grounded: true,
+    };
+    assert_eq!(
+        execute_with_active_power_masking(&sin_jaula, 2, || 42).unwrap_err(),
+        "ERR_TEMPEST_JAULA_FARADAY_NO_ATERRIZADA"
+    );
+
+    let certificado = TempestPhysicalEnclosureCert {
+        faraday_cage_grounded_ohm_lt_1: true,
+        ac_dc_line_emi_filter_installed: true,
+        optical_isolated_keyboard_no_mcu: true,
+        shielded_or_fiber_video_grounded: true,
+    };
+    let salida = execute_with_active_power_masking(&certificado, 2, || 0xCAFE_BABEu64).unwrap();
+    assert_eq!(salida, 0xCAFE_BABE);
 }
 
