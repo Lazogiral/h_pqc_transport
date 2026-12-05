@@ -1,4 +1,8 @@
 #![allow(dead_code)]
+pub mod logical_deadman_heartbeat;
+pub mod anti_analysis_sentinel;
+pub mod honey_onion_decoy;
+pub mod traffic_morphing;
 pub mod tempest_physical_compliance;
 pub mod operator_presence;
 pub mod blackout_dtn_buffer;

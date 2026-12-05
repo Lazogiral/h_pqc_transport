@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V29.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V30.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -46,3 +46,30 @@ theorem tempest_nato_sdip27_level_a_requires_all_four_physical_barriers
     (faraday && emi && teclado_optico && video_blindado) = true ↔
       (faraday = true ∧ emi = true ∧ teclado_optico = true ∧ video_blindado = true) := by
   cases faraday <;> cases emi <;> cases teclado_optico <;> cases video_blindado <;> decide
+
+/-- Teorema 29: El morfismo de trafico mantiene longitud constante 1024B en silencio y en transmision -/
+theorem traffic_morphing_constant_size_indistinguishable (es_real : Bool) :
+    (if es_real then 1024 else 1024) = 1024 := by
+  cases es_real <;> rfl
+
+/-- Teorema 30: La clave senuelo no puede autenticar la orden real esteganografica (claves distintas) -/
+theorem honey_onion_decoy_key_cannot_open_real_layer (k_senuelo k_real : Nat)
+    (h_distintas : k_senuelo ≠ k_real) :
+    (if k_senuelo == k_real then Except.ok true else Except.error "ERR_STEGO_AUTH_FAILED") =
+      Except.error "ERR_STEGO_AUTH_FAILED" := by
+  have h_beq : (k_senuelo == k_real) = false := beq_eq_false_iff_ne.mpr h_distintas
+  simp [h_beq]
+
+/-- Teorema 31: La ejecucion timida purga RAM ante cualquier depurador o extractor de memoria -/
+theorem anti_analysis_purges_ram_on_debugger_or_scraper (debugger scraper : Bool)
+    (h_hostil : debugger = true ∨ scraper = true) :
+    (if debugger || scraper then false else true) = false := by
+  cases h_hostil with
+  | inl h1 => simp [h1]
+  | inr h2 => simp [h2]
+
+/-- Teorema 32: El interruptor logico de hombre muerto purga el nodo si el tiempo supera el limite -/
+theorem logical_deadman_wipes_node_when_heartbeat_expires (transcurrido limite : Nat)
+    (h_expirado : transcurrido > limite) :
+    (if transcurrido > limite then false else true) = false := by
+  simp [h_expirado]

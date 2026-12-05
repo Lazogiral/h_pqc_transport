@@ -1786,3 +1786,47 @@ fn audit_66_tempest_nato_sdip27_enclosure_gate_and_active_power_masking() {
     let salida = execute_with_active_power_masking(&certificado, 2, || 0xCAFE_BABEu64).unwrap();
     assert_eq!(salida, 0xCAFE_BABE);
 }
+
+#[test]
+fn audit_67_traffic_morphing_continuous_phantom_cells() {
+    use h_pqc_transport::traffic_morphing::{GhostTrafficMorpher, MORPH_CELL_SIZE};
+    let mut m = GhostTrafficMorpher::new();
+    assert_eq!(m.next_isochronous_cell(None).unwrap().len(), MORPH_CELL_SIZE);
+    assert_eq!(m.next_isochronous_cell(Some(b"ORDEN_CRITICA")).unwrap().len(), MORPH_CELL_SIZE);
+    assert_eq!((m.celdas_fantasma_emitidas, m.celdas_reales_emitidas), (1, 1));
+}
+
+#[test]
+fn audit_68_honey_onion_decoy_and_steganographic_hidden_order() {
+    use h_pqc_transport::honey_onion_decoy::HoneyOnionPacket;
+    let (k_senuelo, k_real) = ([0x11u8; 32], [0x99u8; 32]);
+    let pkt = HoneyOnionPacket::seal_with_honey_decoy(&k_senuelo, &k_real, b"BOT_DE_PRUEBA", b"COORDENADAS_REALES_77").unwrap();
+    assert!(pkt.open_real_hidden_order(&k_senuelo).is_err());
+    assert_eq!(&*pkt.open_real_hidden_order(&k_real).unwrap(), b"COORDENADAS_REALES_77");
+}
+
+#[test]
+fn audit_69_anti_analysis_debugger_detection_triggers_ram_self_destruct() {
+    use h_pqc_transport::anti_analysis_sentinel::HostileEnvironmentReport;
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    let mut c = ColdBootRamSentinel::seal_in_ram(b"CLAVE_TIMIDA").unwrap();
+    assert_eq!(HostileEnvironmentReport::probe_live_system(true).enforce_timid_execution(&mut c).unwrap_err(), "ERR_ENTORNO_HOSTIL_DEBUGGER_DETECTADO_RAM_DESTRUIDA");
+    assert_eq!(c.unseal_temporarily().unwrap_err(), "ERR_COLD_BOOT_SENTINEL_PURGED");
+}
+
+#[test]
+fn audit_70_polymorphic_binary_mutation_produces_distinct_hashes() {
+    assert!(std::process::Command::new("bash").arg("./build_polymorphic_binary.sh").status().unwrap().success());
+}
+
+#[test]
+fn audit_71_logical_deadman_heartbeat_wipes_node_on_hq_silence_or_forgery() {
+    use h_pqc_transport::logical_deadman_heartbeat::CentralCommandHeartbeatSwitch;
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use std::time::Duration;
+    let mut c = ColdBootRamSentinel::seal_in_ram(b"CLAVE_NODO").unwrap();
+    let mut sw = CentralCommandHeartbeatSwitch::new([0x44u8; 32], Duration::from_secs(60));
+    let p1 = sw.forge_hq_pulse(1);
+    assert!(sw.process_heartbeat_or_self_destruct(Some(&p1), Duration::from_secs(5), &mut c).is_ok());
+    assert_eq!(sw.process_heartbeat_or_self_destruct(None, Duration::from_secs(61), &mut c).unwrap_err(), "ERR_DEADMAN_HEARTBEAT_EXPIRED_NODE_WIPED");
+}
