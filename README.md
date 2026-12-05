@@ -15,7 +15,7 @@
   * **Kani Model Checker (`crates/hpqc-core/src/asm_constant_time.rs`):** Pruebas simbólicas bit a bit (`#[kani::proof]`) bajo `#![deny(unsafe_code)]`.
   * **ProVerif y Verifpal (`formal_verification/`):** 8 modelos simbólicos activos contra atacantes Dolev-Yao activos.
 
-## Capas Principales Implementadas (`V1.0.0` → `V33.0.0`)
+## Capas Principales Implementadas (`V33.0.0` → `V33.0.0`)
 1. **Criptografía Híbrida Post-Cuántica (NIST FIPS 203 & FIPS 204):** `X25519 + ML-KEM-1024` y `Ed25519 + ML-DSA-87` + firma *stateless* `WOTS-SHA384` + armadura de 4 dominios (`ultra_quantum_armor.rs`).
 2. **Blindaje de Silicio y Bus Físico:** Primitivas en tiempo constante sin saltos (`asm_constant_time.rs`), cegado criptográfico booleano anti-SCA (`crypto_blinding.rs`), sesión cifrada `AES-256-GCM + HMAC-SHA384` sobre bus SPI/LPC hacia TPM 2.0 (`tpm2_encrypted_session.rs`) y centinela anti-*Cold-Boot* (`ram_sentinel.rs`).
 3. **Puente C-ABI Endurecido con LLVM CFI:** Trampa física `ud1` (`SIGILL`) + tabla `__typeid_` + Intel CET + Stack-All + Full RELRO + NX (`compile_hardened_c_bridge.sh`).

@@ -1,5 +1,5 @@
 (* ============================================================================ *)
-(* HPQC-NEXUS V31.0.0 — Formal Symbolic Model in ProVerif (INRIA)                *)
+(* HPQC-NEXUS V33.0.0 — Formal Symbolic Model in ProVerif (INRIA)                *)
 (* Unbounded Sessions, Dolev-Yao Active Attacker, Injective Mutual Auth & PFS   *)
 (* ============================================================================ *)
 
