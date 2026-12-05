@@ -36,3 +36,26 @@ impl PqcFhssFrequencyHopper {
         Ok(self.base_freq_khz + channel_idx * 25) // Espaciado ortogonal de 25 kHz
     }
 }
+
+impl PqcFhssFrequencyHopper {
+    /// Evita canales interferidos (lista negra dinamica) y devuelve ventana [-1, 0, +1] ante deriva de reloj
+    pub fn adaptive_clean_channel_window(
+        &self,
+        microsecond_slot: u64,
+        jammed_channels_khz: &[u64],
+    ) -> Result<[u64; 3], &'static str> {
+        let mut win = [0u64; 3];
+        for (idx, delta) in [0u64, 1u64, 2u64].into_iter().enumerate() {
+            let s = microsecond_slot.saturating_sub(1).saturating_add(delta);
+            let mut freq = self.channel_freq_khz_for_slot(s)?;
+            let mut probe = 0u64;
+            while jammed_channels_khz.contains(&freq) && probe < self.num_orthogonal_channels {
+                probe += 1;
+                let offset = ((freq - self.base_freq_khz) / 25 + 1) % self.num_orthogonal_channels;
+                freq = self.base_freq_khz + offset * 25;
+            }
+            win[idx] = freq;
+        }
+        Ok(win)
+    }
+}

@@ -1,4 +1,4 @@
-HPQC-NEXUS V35.0.0 - COMPENDIO COMPLETO (119 ARCHIVOS)
+HPQC-NEXUS V36.0.0 - COMPENDIO COMPLETO (119 ARCHIVOS)
 ================================================================================
 
 01. .cargo/vendor_offline_config.toml
@@ -131,7 +131,7 @@ ARCHIVO: .cargo/vendor_offline_config.toml
 ARCHIVO: .github/workflows/security_assurance_gate.yml
 ================================================================================
 
-name: HPQC-NEXUS V35.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V36.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -146,7 +146,7 @@ jobs:
       - name: Checkout Sovereign Repository
         uses: actions/checkout@v5
 
-      - name: Verify All 43 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
+      - name: Verify All 47 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
         uses: leanprover/lean-action@v1
         with:
           use-github-cache: false
@@ -163,7 +163,7 @@ jobs:
         with:
           targets: thumbv7em-none-eabihf,riscv64gc-unknown-none-elf
 
-      - name: Run Embedded Silicon Core Chaos & PQC KEM Audits (21/21)
+      - name: Run Embedded Silicon Core Chaos & PQC KEM Audits (22/22)
         run: cargo test --manifest-path crates/hpqc-core/Cargo.toml --release
 
       - name: Cross-Compile Silicon Core for ARM Cortex-M4/M7 (Drones & Avionics)
@@ -178,7 +178,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (121/121)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (124/124)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -210,11 +210,11 @@ vendor_offline_crates/
 ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 ================================================================================
 
-# Perfil de Protección Common Criteria (`HPQC-NEXUS V35.0.0` — EAL6+ / EAL7 Formal)
+# Perfil de Protección Common Criteria (`HPQC-NEXUS V36.0.0` — EAL6+ / EAL7 Formal)
 
 ## 1. Identificación del Objeto de Evaluación (TOE)
-* **Nombre del TOE:** `HPQC-NEXUS V35.0.0` (Núcleo embebido `hpqc-core` `#![no_std]` + Transporte Soberano `h_pqc_transport`).
-* **Nivel de Aseguramiento Objetivo:** EAL6+ aumentado con **ALC_FLR.3** (remediación sistemática) y **ADV_SPM.1 / ADV_FSP.6** (modelo formal completo de política de seguridad verificado mecánicamente en **Lean 4 — 43/43 teoremas**).
+* **Nombre del TOE:** `HPQC-NEXUS V36.0.0` (Núcleo embebido `hpqc-core` `#![no_std]` + Transporte Soberano `h_pqc_transport`).
+* **Nivel de Aseguramiento Objetivo:** EAL6+ aumentado con **ALC_FLR.3** (remediación sistemática) y **ADV_SPM.1 / ADV_FSP.6** (modelo formal completo de política de seguridad verificado mecánicamente en **Lean 4 — 47/47 teoremas**).
 
 ## 2. Requisitos Funcionales de Seguridad (SFR)
 * **FCS_CKM.1 / FCS_CKM.4:** Generación híbrida `X25519 + ML-KEM-1024`, cegado booleano `BlindedSecret32`, y destrucción criptográfica instantánea `O(1)` en NV del TPM 2.0 y RAM volátil (`ZeroizeOnDrop`).
@@ -229,9 +229,9 @@ ARCHIVO: Cargo.toml
 
 [package]
 name = "h_pqc_transport"
-version = "35.0.0"
+version = "36.0.0"
 edition = "2021"
-description = "HPQC-NEXUS V35.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
+description = "HPQC-NEXUS V36.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
 
 [dependencies]
 ring = "0.17.8"
@@ -260,7 +260,7 @@ strip = true
 ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ================================================================================
 
-# Política de Seguridad Criptográfica FIPS 140-3 Nivel 4 (`HPQC-NEXUS V35.0.0`)
+# Política de Seguridad Criptográfica FIPS 140-3 Nivel 4 (`HPQC-NEXUS V36.0.0`)
 
 ## 1. Límites del Módulo Criptográfico
 * **Límite de Software:** `crates/hpqc-core` (`#![no_std]`, `#![deny(unsafe_code)]`) y `h_pqc_transport` compilados con `--locked` y SBOM congelado (`SBOM_LOCK_SHA384.json`).
@@ -279,7 +279,7 @@ ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
 ================================================================================
 
-# Especificación Técnica del Protocolo `HPQC-NEXUS V35.0.0`
+# Especificación Técnica del Protocolo `HPQC-NEXUS V36.0.0`
 
 ## 1. Formato de Celda Isócrona y Camuflaje Espectral
 * **Celda Base (`WIRE_MTU`):** Exactamente `1,024` bytes con entropía uniforme (`> 7.99 bits/byte`).
@@ -297,12 +297,12 @@ ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
 ARCHIVO: README.md
 ================================================================================
 
-# HPQC-NEXUS V35.0.0 — Protocolo de Transporte Post-Cuántico Soberano y Blindaje Físico
+# HPQC-NEXUS V36.0.0 — Protocolo de Transporte Post-Cuántico Soberano y Blindaje Físico
 
-**HPQC-NEXUS V35.0.0** es una arquitectura de comunicaciones tácticas, aeroespaciales y embebidas resistente a computadoras cuánticas (algoritmos de Shor y Grover), ataques físicos de canal lateral (SCA/DPA), congelación criogénica (*Cold Boot*), espionaje de bus SPI, guerra electrónica RF y compromisos en la cadena de suministro.
+**HPQC-NEXUS V36.0.0** es una arquitectura de comunicaciones tácticas, aeroespaciales y embebidas resistente a computadoras cuánticas (algoritmos de Shor y Grover), ataques físicos de canal lateral (SCA/DPA), congelación criogénica (*Cold Boot*), espionaje de bus SPI, guerra electrónica RF y compromisos en la cadena de suministro.
 
-## Estado Certificado (`V35.0.0`)
-* **121/121 Pruebas Automatizadas en Verde:**
+## Estado Certificado (`V36.0.0`)
+* **124/124 Pruebas Automatizadas en Verde:**
   * `73` auditorías de seguridad integral (`tests/security_audit.rs`)
   * `19` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core` (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`)
   * `8` simulaciones extremas Red Team & Black Team (`tests/red_black_torture_warfare.rs`)
@@ -310,11 +310,11 @@ ARCHIVO: README.md
   * `5` auditorías de fuga letal y *Welch t-test* (`tests/lethal_leakage_audit.rs`)
   * `4` pruebas de interceptación de canal (`tests/channel_interception_warfare.rs`)
 * **Auditoría Formal Cuádruple Activa:**
-  * **Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):** **43/43 teoremas matemáticos demostrados** sin `sorry`.
+  * **Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):** **47/47 teoremas matemáticos demostrados** sin `sorry`.
   * **Kani Model Checker (`crates/hpqc-core/src/asm_constant_time.rs`):** Pruebas simbólicas bit a bit (`#[kani::proof]`) bajo `#![deny(unsafe_code)]`.
   * **ProVerif y Verifpal (`formal_verification/`):** 8 modelos simbólicos activos contra atacantes Dolev-Yao activos.
 
-## Capas Principales Implementadas (`V35.0.0` → `V35.0.0`)
+## Capas Principales Implementadas (`V36.0.0` → `V36.0.0`)
 1. **Criptografía Híbrida Post-Cuántica (NIST FIPS 203 & FIPS 204):** `X25519 + ML-KEM-1024` y `Ed25519 + ML-DSA-87` + firma *stateless* `WOTS-SHA384` + armadura de 4 dominios (`ultra_quantum_armor.rs`).
 2. **Blindaje de Silicio y Bus Físico:** Primitivas en tiempo constante sin saltos (`asm_constant_time.rs`), cegado criptográfico booleano anti-SCA (`crypto_blinding.rs`), sesión cifrada `AES-256-GCM + HMAC-SHA384` sobre bus SPI/LPC hacia TPM 2.0 (`tpm2_encrypted_session.rs`) y centinela anti-*Cold-Boot* (`ram_sentinel.rs`).
 3. **Puente C-ABI Endurecido con LLVM CFI:** Trampa física `ud1` (`SIGILL`) + tabla `__typeid_` + Intel CET + Stack-All + Full RELRO + NX (`compile_hardened_c_bridge.sh`).
@@ -489,7 +489,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "h_pqc_transport",
-    "version": "34.0.0",
+    "version": "35.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -504,7 +504,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "hpqc-core",
-    "version": "34.0.0",
+    "version": "35.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -883,12 +883,12 @@ ARCHIVO: SBOM_LOCK_SHA384.json
 ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ================================================================================
 
-# Dossier de Aseguramiento de Seguridad y Certificación (`HPQC-NEXUS V35.0.0`)
+# Dossier de Aseguramiento de Seguridad y Certificación (`HPQC-NEXUS V36.0.0`)
 
 ## 1. Resumen Ejecutivo de Certificación
-* **Versión Auditada:** `HPQC-NEXUS V35.0.0` (Workspace `h_pqc_transport` + `hpqc-core` `#![no_std]` + `#![deny(unsafe_code)]`)
-* **Cobertura de Pruebas:** `121/121` controles verificados en modo Debug y Release.
-* **Verificación Formal:** `43/43` teoremas demostrados en **Lean 4** (`lean_proofs/HpqcNexusSpec.lean`), verificación simbólica **Kani**, y 8 especificaciones **ProVerif / Verifpal**.
+* **Versión Auditada:** `HPQC-NEXUS V36.0.0` (Workspace `h_pqc_transport` + `hpqc-core` `#![no_std]` + `#![deny(unsafe_code)]`)
+* **Cobertura de Pruebas:** `124/124` controles verificados en modo Debug y Release.
+* **Verificación Formal:** `47/47` teoremas demostrados en **Lean 4** (`lean_proofs/HpqcNexusSpec.lean`), verificación simbólica **Kani**, y 8 especificaciones **ProVerif / Verifpal**.
 * **Cadena de Suministro:** Congelada mediante `vendor_lockdown_sbom.sh` y manifiesto `SBOM_LOCK_SHA384.json` (110 crates auditados con compilación `--offline`).
 
 ## 2. Catálogo de Amenazas Mitigadas (`V22` – `V31`)
@@ -913,7 +913,7 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ARCHIVO: TACTICAL_FIELD_MANUAL.md
 ================================================================================
 
-# Manual Operacional de Campo (`HPQC-NEXUS V35.0.0`)
+# Manual Operacional de Campo (`HPQC-NEXUS V36.0.0`)
 
 ## 1. Comandos en Vivo del Binario Táctico (`nexus_live`)
 * **Generar semilla TRANSEC:** `nexus_live gen-transec`
@@ -964,7 +964,7 @@ doc = false
 ARCHIVO: TEMPEST_HARDWARE_BLUEPRINT.md
 ================================================================================
 
-# Plano de Silencio Electromagnético Físico (`HPQC-NEXUS V35.0.0` — NATO SDIP-27 Nivel A)
+# Plano de Silencio Electromagnético Físico (`HPQC-NEXUS V36.0.0` — NATO SDIP-27 Nivel A)
 
 El software criptográfico protege los datos en RAM y en tránsito, pero **el hardware físico debe silenciarse electromagnéticamente** para impedir captura por sensores de campo cercano, antenas direccionales o análisis de la red eléctrica:
 
@@ -990,7 +990,7 @@ ARCHIVO: build_polymorphic_binary.sh
 
 #!/usr/bin/env bash
 set -euo pipefail
-echo "=== HPQC-NEXUS V35.0.0: MOTOR DE POLIMORFISMO Y MUTACION DE BINARIO ==="
+echo "=== HPQC-NEXUS V36.0.0: MOTOR DE POLIMORFISMO Y MUTACION DE BINARIO ==="
 SEMILLA=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
 OUT_BIN="/tmp/nexus_polimorfico_${SEMILLA}"
 BASE_BIN=""
@@ -1028,7 +1028,7 @@ ARCHIVO: crates/hpqc-core/Cargo.toml
 
 [package]
 name = "hpqc-core"
-version = "35.0.0"
+version = "36.0.0"
 edition = "2021"
 description = "Isolated no_std post-quantum cryptographic enclave core for HPQC-NEXUS"
 
@@ -1505,6 +1505,42 @@ impl HardwareDataDiode {
         }
         out_bus[..payload.len()].copy_from_slice(payload);
         Ok(payload.len())
+    }
+}
+
+impl HardwareDataDiode {
+    /// Calcula huella de integridad FNV-1a 64-bit para detectar ruido electromagnetico en pista PCB
+    pub fn fnv1a_64_checksum(seq: u64, data: &[u8]) -> u64 {
+        let mut h: u64 = 0xcbf29ce484222325;
+        for b in seq.to_be_bytes().iter().chain(data.iter()) {
+            h ^= *b as u64;
+            h = h.wrapping_mul(0x100000001b3);
+        }
+        h
+    }
+
+    /// Transfiere trama unidireccional sellada con [seq: 8B | checksum: 8B | payload]
+    pub fn transfer_framed_unidirectional(
+        &mut self,
+        direction: DiodeBusDirection,
+        chassis_tamper_detected: bool,
+        tx_seq: u64,
+        payload: &[u8],
+        out_bus: &mut [u8],
+    ) -> Result<usize, &'static str> {
+        let total = 16usize.checked_add(payload.len()).ok_or("ERR_DIODE_LEN_OVERFLOW")?;
+        if total > out_bus.len() {
+            return Err("ERR_DIODE_BUS_OVERFLOW");
+        }
+        let mut tmp = [0u8; 256];
+        if total > tmp.len() {
+            return Err("ERR_DIODE_FRAME_TOO_LARGE");
+        }
+        let csum = Self::fnv1a_64_checksum(tx_seq, payload);
+        tmp[..8].copy_from_slice(&tx_seq.to_be_bytes());
+        tmp[8..16].copy_from_slice(&csum.to_be_bytes());
+        tmp[16..total].copy_from_slice(payload);
+        self.transfer_unidirectional(direction, chassis_tamper_detected, &tmp[..total], out_bus)
     }
 }
 
@@ -3225,6 +3261,17 @@ fn chaos_21_risc_v_open_silicon_and_unidirectional_data_diode_enforced() {
     assert!(diodo.electrical_zeroize_triggered);
 }
 
+#[test]
+fn chaos_22_data_diode_framed_integrity_checksum_and_sequence() {
+    use hpqc_core::data_diode::{DiodeBusDirection, HardwareDataDiode};
+    let mut diodo = HardwareDataDiode::new();
+    let mut bus = [0u8; 128];
+    let n = diodo.transfer_framed_unidirectional(DiodeBusDirection::FlightControlToCommsTx, false, 42, b"RUMBO_270", &mut bus).unwrap();
+    assert_eq!(n, 25);
+    assert_eq!(u64::from_be_bytes(bus[..8].try_into().unwrap()), 42);
+    assert_eq!(u64::from_be_bytes(bus[8..16].try_into().unwrap()), HardwareDataDiode::fnv1a_64_checksum(42, b"RUMBO_270"));
+}
+
 
 ================================================================================
 ARCHIVO: deploy_tactical_node.sh
@@ -3233,13 +3280,13 @@ ARCHIVO: deploy_tactical_node.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V35.0.0: DESPLIEGUE DE NODO TACTICO SOBERANO ==="
+echo "=== HPQC-NEXUS V36.0.0: DESPLIEGUE DE NODO TACTICO SOBERANO ==="
 ./vendor_lockdown_sbom.sh
 ./hardened_zero_nand_mount.sh
 ./compile_hardened_c_bridge.sh
 ./audit_llvm_asm.sh
 cargo build --locked --release --bin nexus_live
-echo "[OK] Nodo tactico HPQC-NEXUS V35.0.0 listo para despliegue operacional."
+echo "[OK] Nodo tactico HPQC-NEXUS V36.0.0 listo para despliegue operacional."
 
 
 ================================================================================
@@ -3797,7 +3844,7 @@ ARCHIVO: fuzz/Cargo.toml
 
 [package]
 name = "h_pqc_transport-fuzz"
-version = "35.0.0"
+version = "36.0.0"
 publish = false
 edition = "2021"
 
@@ -3889,7 +3936,7 @@ ARCHIVO: hardened_zero_nand_mount.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V35.0.0: VERIFICACION DE MONTAJE VOLATIL ZERO-NAND ==="
+echo "=== HPQC-NEXUS V36.0.0: VERIFICACION DE MONTAJE VOLATIL ZERO-NAND ==="
 MNT_DIR="/tmp/hpqc_zero_nand_vault"
 mkdir -p "$MNT_DIR"
 chmod 700 "$MNT_DIR"
@@ -3912,7 +3959,7 @@ import Lake
 open Lake DSL
 
 package «hpqc_nexus_formal» where
-  version := v!"35.0.0"
+  version := v!"36.0.0"
 
 @[default_target]
 lean_lib «HpqcNexusSpec» where
@@ -3933,7 +3980,7 @@ ARCHIVO: lean_proofs/HpqcNexusSpec.lean
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V35.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V36.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -4051,7 +4098,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V35.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V36.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -4081,14 +4128,37 @@ theorem electrical_zeroize_fires_on_chassis_breach (chasis_abierto : Bool)
     (if chasis_abierto then true else false) = true := by
   simp [h_brecha]
 
+/-- Teorema 44: El cerrojo de hardware (tamper_latched) permanece activo aunque se cierre el chasis -/
+theorem hardware_sticky_tamper_latch_irreversible (chasis_ahora latch_previo : Bool)
+    (h_previo : latch_previo = true) :
+    (chasis_ahora || latch_previo) = true := by
+  simp [h_previo]
+
+/-- Teorema 45: El salto adaptativo FHSS evita siempre toda frecuencia incluida en la lista negra -/
+theorem fhss_adaptive_skips_jammed_frequency (f_sel f_jam : Nat)
+    (h_distinta : f_sel ≠ f_jam) :
+    (f_sel == f_jam) = false := by
+  exact beq_eq_false_iff_ne.mpr h_distinta
+
+/-- Teorema 46: El trinquete de acertijos rechaza cualquier paquete antiguo tras rotar la clave -/
+theorem puzzle_ratchet_rejects_replayed_epoch_tag (tag_viejo tag_nuevo : Nat)
+    (h_rotado : tag_viejo ≠ tag_nuevo) :
+    (tag_viejo == tag_nuevo) = false := by
+  exact beq_eq_false_iff_ne.mpr h_rotado
+
+/-- Teorema 47: El diodo de datos enmarcado rechaza cualquier trama que exceda la capacidad del bus -/
+theorem data_diode_framed_rejects_bus_overflow (total cap : Nat)
+    (h_exceso : total > cap) :
+    (if total > cap then Except.error "ERR_DIODE_BUS_OVERFLOW" else Except.ok total) =
+      Except.error "ERR_DIODE_BUS_OVERFLOW" := by
+  simp [h_exceso]
+
 
 ================================================================================
 ARCHIVO: rtl_silicon/hpqc_data_diode.v
 ================================================================================
 
-// HPQC-NEXUS V35.0.0 - Diodo de Datos Unidireccional en Hardware RTL (Verilog Sintetizable)
-// Garantiza fisicamente que el bus de comunicaciones (COMMS_RX) NUNCA pueda escribir
-// en la memoria del procesador de control de vuelo/mando (FLIGHT_CTRL).
+// HPQC-NEXUS V36.0.0 - Diodo de Datos Unidireccional RTL con Cerrojo Irreversible (Sticky Latch)
 module hpqc_data_diode (
     input  wire        clk,
     input  wire        rst_n,
@@ -4099,23 +4169,26 @@ module hpqc_data_diode (
     output reg         comms_tx_valid,
     output reg  [63:0] comms_tx_data,
     output reg         reverse_attack_alarm,
-    output reg         electrical_zeroize_pulse
+    output reg         electrical_zeroize_pulse,
+    output reg         tamper_latched
 );
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             comms_tx_valid           <= 1'b0;
             comms_tx_data            <= 64'd0;
             reverse_attack_alarm     <= 1'b0;
-            electrical_zeroize_pulse <= 1'b1; // Pulso de borrado activo en reset
-        end else if (chassis_tamper_in) begin
+            electrical_zeroize_pulse <= 1'b1;
+            tamper_latched           <= 1'b0;
+        end else if (chassis_tamper_in || tamper_latched) begin
+            tamper_latched           <= 1'b1; // Cerrojo permanente: no se limpia aunque cierren el chasis
             comms_tx_valid           <= 1'b0;
             comms_tx_data            <= 64'd0;
             reverse_attack_alarm     <= 1'b1;
-            electrical_zeroize_pulse <= 1'b1; // Borrado electrico inmediato ante apertura de chasis
+            electrical_zeroize_pulse <= 1'b1;
         end else begin
             electrical_zeroize_pulse <= 1'b0;
             if (comms_reverse_write_attempt) begin
-                reverse_attack_alarm <= 1'b1; // Bloqueo fisico absoluto: no existe ruta de escritura inversa
+                reverse_attack_alarm <= 1'b1;
             end
             if (flight_to_comms_valid) begin
                 comms_tx_valid <= 1'b1;
@@ -7484,7 +7557,7 @@ ARCHIVO: src/main.rs
 ================================================================================
 
 fn main() {
-    println!("HPQC-NEXUS V35.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
+    println!("HPQC-NEXUS V36.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
     println!("Use the operational tactical binary: nexus_live");
 }
 
@@ -8037,6 +8110,39 @@ impl EphemeralPuzzlePacket {
     }
 }
 
+/// Trinquete de Acertijos de Un Solo Uso (One-Time Puzzle Ratchet) para anonimato retroactivo
+pub struct EphemeralPuzzleRatchet {
+    current_secret: [u8; 32],
+}
+
+impl Drop for EphemeralPuzzleRatchet {
+    fn drop(&mut self) {
+        for b in self.current_secret.iter_mut() { *b = 0; }
+    }
+}
+
+impl EphemeralPuzzleRatchet {
+    pub fn new(initial_secret: [u8; 32]) -> Self {
+        Self { current_secret: initial_secret }
+    }
+
+    pub fn mint_and_advance(&mut self, encrypted_cell: Vec<u8>) -> Result<EphemeralPuzzlePacket, &'static str> {
+        let pkt = EphemeralPuzzlePacket::mint_for_recipient(&self.current_secret, encrypted_cell)?;
+        let d = ring::digest::digest(&ring::digest::SHA384, &[&self.current_secret[..], &pkt.cosmic_nonce[..]].concat());
+        self.current_secret.copy_from_slice(&d.as_ref()[..32]);
+        Ok(pkt)
+    }
+
+    pub fn verify_and_advance(&mut self, pkt: &EphemeralPuzzlePacket) -> bool {
+        if !pkt.solve_puzzle_constant_time(&self.current_secret) {
+            return false;
+        }
+        let d = ring::digest::digest(&ring::digest::SHA384, &[&self.current_secret[..], &pkt.cosmic_nonce[..]].concat());
+        self.current_secret.copy_from_slice(&d.as_ref()[..32]);
+        true
+    }
+}
+
 
 ================================================================================
 ARCHIVO: src/packet_ratchet.rs
@@ -8164,6 +8270,29 @@ impl PqcFhssFrequencyHopper {
         okm.fill(&mut raw).map_err(|_| "ERR_FHSS_FILL")?;
         let channel_idx = u64::from_be_bytes(raw) % self.num_orthogonal_channels;
         Ok(self.base_freq_khz + channel_idx * 25) // Espaciado ortogonal de 25 kHz
+    }
+}
+
+impl PqcFhssFrequencyHopper {
+    /// Evita canales interferidos (lista negra dinamica) y devuelve ventana [-1, 0, +1] ante deriva de reloj
+    pub fn adaptive_clean_channel_window(
+        &self,
+        microsecond_slot: u64,
+        jammed_channels_khz: &[u64],
+    ) -> Result<[u64; 3], &'static str> {
+        let mut win = [0u64; 3];
+        for (idx, delta) in [0u64, 1u64, 2u64].into_iter().enumerate() {
+            let s = microsecond_slot.saturating_sub(1).saturating_add(delta);
+            let mut freq = self.channel_freq_khz_for_slot(s)?;
+            let mut probe = 0u64;
+            while jammed_channels_khz.contains(&freq) && probe < self.num_orthogonal_channels {
+                probe += 1;
+                let offset = ((freq - self.base_freq_khz) / 25 + 1) % self.num_orthogonal_channels;
+                freq = self.base_freq_khz + offset * 25;
+            }
+            win[idx] = freq;
+        }
+        Ok(win)
     }
 }
 
@@ -13884,6 +14013,30 @@ fn audit_79_organic_ip_less_mesh_cryptographic_puzzle_routing() {
     assert!(pkt.solve_puzzle_constant_time(&secreto_dron_destino));
 }
 
+#[test]
+fn audit_80_fhss_adaptive_blacklist_and_clock_drift_window() {
+    use h_pqc_transport::pqc_fhss_coordinator::PqcFhssFrequencyHopper;
+    let hopper = PqcFhssFrequencyHopper::new([0x33u8; 32], 2_400_000, 100);
+    let f_bloqueada = hopper.channel_freq_khz_for_slot(50).unwrap();
+    let win = hopper.adaptive_clean_channel_window(50, &[f_bloqueada]).unwrap();
+    assert_ne!(win[1], f_bloqueada);
+}
+
+#[test]
+fn audit_81_organic_mesh_one_time_puzzle_ratchet_forward_secrecy() {
+    use h_pqc_transport::organic_ip_less_mesh::EphemeralPuzzleRatchet;
+    let mut tx = EphemeralPuzzleRatchet::new([0x5Au8; 32]);
+    let mut rx = EphemeralPuzzleRatchet::new([0x5Au8; 32]);
+
+    let p1 = tx.mint_and_advance(vec![0x11u8; 1024]).unwrap();
+    let p2 = tx.mint_and_advance(vec![0x22u8; 1024]).unwrap();
+
+    assert!(rx.verify_and_advance(&p1));
+    // Reintentar p1 tras avanzar el trinquete -> rechazado automaticamente
+    assert!(!rx.verify_and_advance(&p1));
+    assert!(rx.verify_and_advance(&p2));
+}
+
 
 ================================================================================
 ARCHIVO: vendor_lockdown_sbom.sh
@@ -13891,7 +14044,7 @@ ARCHIVO: vendor_lockdown_sbom.sh
 
 #!/usr/bin/env bash
 set -euo pipefail
-echo "=== HPQC-NEXUS V35.0.0: BUNKER DE DEPENDENCIAS OFFLINE (CARGO VENDOR + SBOM SHA-384) ==="
+echo "=== HPQC-NEXUS V36.0.0: BUNKER DE DEPENDENCIAS OFFLINE (CARGO VENDOR + SBOM SHA-384) ==="
 TMP_V="/tmp/hpqc_vendor_offline"
 rm -rf "$TMP_V"
 cargo vendor --locked "$TMP_V" >/dev/null

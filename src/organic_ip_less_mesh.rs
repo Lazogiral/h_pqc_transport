@@ -32,3 +32,36 @@ impl EphemeralPuzzlePacket {
         expected.as_ref().ct_eq(&self.receiver_puzzle_tag).unwrap_u8() == 1
     }
 }
+
+/// Trinquete de Acertijos de Un Solo Uso (One-Time Puzzle Ratchet) para anonimato retroactivo
+pub struct EphemeralPuzzleRatchet {
+    current_secret: [u8; 32],
+}
+
+impl Drop for EphemeralPuzzleRatchet {
+    fn drop(&mut self) {
+        for b in self.current_secret.iter_mut() { *b = 0; }
+    }
+}
+
+impl EphemeralPuzzleRatchet {
+    pub fn new(initial_secret: [u8; 32]) -> Self {
+        Self { current_secret: initial_secret }
+    }
+
+    pub fn mint_and_advance(&mut self, encrypted_cell: Vec<u8>) -> Result<EphemeralPuzzlePacket, &'static str> {
+        let pkt = EphemeralPuzzlePacket::mint_for_recipient(&self.current_secret, encrypted_cell)?;
+        let d = ring::digest::digest(&ring::digest::SHA384, &[&self.current_secret[..], &pkt.cosmic_nonce[..]].concat());
+        self.current_secret.copy_from_slice(&d.as_ref()[..32]);
+        Ok(pkt)
+    }
+
+    pub fn verify_and_advance(&mut self, pkt: &EphemeralPuzzlePacket) -> bool {
+        if !pkt.solve_puzzle_constant_time(&self.current_secret) {
+            return false;
+        }
+        let d = ring::digest::digest(&ring::digest::SHA384, &[&self.current_secret[..], &pkt.cosmic_nonce[..]].concat());
+        self.current_secret.copy_from_slice(&d.as_ref()[..32]);
+        true
+    }
+}

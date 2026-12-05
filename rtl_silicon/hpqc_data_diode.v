@@ -1,6 +1,4 @@
-// HPQC-NEXUS V35.0.0 - Diodo de Datos Unidireccional en Hardware RTL (Verilog Sintetizable)
-// Garantiza fisicamente que el bus de comunicaciones (COMMS_RX) NUNCA pueda escribir
-// en la memoria del procesador de control de vuelo/mando (FLIGHT_CTRL).
+// HPQC-NEXUS V36.0.0 - Diodo de Datos Unidireccional RTL con Cerrojo Irreversible (Sticky Latch)
 module hpqc_data_diode (
     input  wire        clk,
     input  wire        rst_n,
@@ -11,23 +9,26 @@ module hpqc_data_diode (
     output reg         comms_tx_valid,
     output reg  [63:0] comms_tx_data,
     output reg         reverse_attack_alarm,
-    output reg         electrical_zeroize_pulse
+    output reg         electrical_zeroize_pulse,
+    output reg         tamper_latched
 );
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             comms_tx_valid           <= 1'b0;
             comms_tx_data            <= 64'd0;
             reverse_attack_alarm     <= 1'b0;
-            electrical_zeroize_pulse <= 1'b1; // Pulso de borrado activo en reset
-        end else if (chassis_tamper_in) begin
+            electrical_zeroize_pulse <= 1'b1;
+            tamper_latched           <= 1'b0;
+        end else if (chassis_tamper_in || tamper_latched) begin
+            tamper_latched           <= 1'b1; // Cerrojo permanente: no se limpia aunque cierren el chasis
             comms_tx_valid           <= 1'b0;
             comms_tx_data            <= 64'd0;
             reverse_attack_alarm     <= 1'b1;
-            electrical_zeroize_pulse <= 1'b1; // Borrado electrico inmediato ante apertura de chasis
+            electrical_zeroize_pulse <= 1'b1;
         end else begin
             electrical_zeroize_pulse <= 1'b0;
             if (comms_reverse_write_attempt) begin
-                reverse_attack_alarm <= 1'b1; // Bloqueo fisico absoluto: no existe ruta de escritura inversa
+                reverse_attack_alarm <= 1'b1;
             end
             if (flight_to_comms_valid) begin
                 comms_tx_valid <= 1'b1;

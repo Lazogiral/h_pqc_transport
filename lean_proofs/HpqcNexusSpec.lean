@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V35.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V36.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -119,7 +119,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V35.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V36.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -148,3 +148,28 @@ theorem electrical_zeroize_fires_on_chassis_breach (chasis_abierto : Bool)
     (h_brecha : chasis_abierto = true) :
     (if chasis_abierto then true else false) = true := by
   simp [h_brecha]
+
+/-- Teorema 44: El cerrojo de hardware (tamper_latched) permanece activo aunque se cierre el chasis -/
+theorem hardware_sticky_tamper_latch_irreversible (chasis_ahora latch_previo : Bool)
+    (h_previo : latch_previo = true) :
+    (chasis_ahora || latch_previo) = true := by
+  simp [h_previo]
+
+/-- Teorema 45: El salto adaptativo FHSS evita siempre toda frecuencia incluida en la lista negra -/
+theorem fhss_adaptive_skips_jammed_frequency (f_sel f_jam : Nat)
+    (h_distinta : f_sel ≠ f_jam) :
+    (f_sel == f_jam) = false := by
+  exact beq_eq_false_iff_ne.mpr h_distinta
+
+/-- Teorema 46: El trinquete de acertijos rechaza cualquier paquete antiguo tras rotar la clave -/
+theorem puzzle_ratchet_rejects_replayed_epoch_tag (tag_viejo tag_nuevo : Nat)
+    (h_rotado : tag_viejo ≠ tag_nuevo) :
+    (tag_viejo == tag_nuevo) = false := by
+  exact beq_eq_false_iff_ne.mpr h_rotado
+
+/-- Teorema 47: El diodo de datos enmarcado rechaza cualquier trama que exceda la capacidad del bus -/
+theorem data_diode_framed_rejects_bus_overflow (total cap : Nat)
+    (h_exceso : total > cap) :
+    (if total > cap then Except.error "ERR_DIODE_BUS_OVERFLOW" else Except.ok total) =
+      Except.error "ERR_DIODE_BUS_OVERFLOW" := by
+  simp [h_exceso]

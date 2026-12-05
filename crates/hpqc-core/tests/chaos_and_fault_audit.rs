@@ -442,3 +442,14 @@ fn chaos_21_risc_v_open_silicon_and_unidirectional_data_diode_enforced() {
     );
     assert!(diodo.electrical_zeroize_triggered);
 }
+
+#[test]
+fn chaos_22_data_diode_framed_integrity_checksum_and_sequence() {
+    use hpqc_core::data_diode::{DiodeBusDirection, HardwareDataDiode};
+    let mut diodo = HardwareDataDiode::new();
+    let mut bus = [0u8; 128];
+    let n = diodo.transfer_framed_unidirectional(DiodeBusDirection::FlightControlToCommsTx, false, 42, b"RUMBO_270", &mut bus).unwrap();
+    assert_eq!(n, 25);
+    assert_eq!(u64::from_be_bytes(bus[..8].try_into().unwrap()), 42);
+    assert_eq!(u64::from_be_bytes(bus[8..16].try_into().unwrap()), HardwareDataDiode::fnv1a_64_checksum(42, b"RUMBO_270"));
+}

@@ -58,3 +58,39 @@ impl HardwareDataDiode {
         Ok(payload.len())
     }
 }
+
+impl HardwareDataDiode {
+    /// Calcula huella de integridad FNV-1a 64-bit para detectar ruido electromagnetico en pista PCB
+    pub fn fnv1a_64_checksum(seq: u64, data: &[u8]) -> u64 {
+        let mut h: u64 = 0xcbf29ce484222325;
+        for b in seq.to_be_bytes().iter().chain(data.iter()) {
+            h ^= *b as u64;
+            h = h.wrapping_mul(0x100000001b3);
+        }
+        h
+    }
+
+    /// Transfiere trama unidireccional sellada con [seq: 8B | checksum: 8B | payload]
+    pub fn transfer_framed_unidirectional(
+        &mut self,
+        direction: DiodeBusDirection,
+        chassis_tamper_detected: bool,
+        tx_seq: u64,
+        payload: &[u8],
+        out_bus: &mut [u8],
+    ) -> Result<usize, &'static str> {
+        let total = 16usize.checked_add(payload.len()).ok_or("ERR_DIODE_LEN_OVERFLOW")?;
+        if total > out_bus.len() {
+            return Err("ERR_DIODE_BUS_OVERFLOW");
+        }
+        let mut tmp = [0u8; 256];
+        if total > tmp.len() {
+            return Err("ERR_DIODE_FRAME_TOO_LARGE");
+        }
+        let csum = Self::fnv1a_64_checksum(tx_seq, payload);
+        tmp[..8].copy_from_slice(&tx_seq.to_be_bytes());
+        tmp[8..16].copy_from_slice(&csum.to_be_bytes());
+        tmp[16..total].copy_from_slice(payload);
+        self.transfer_unidirectional(direction, chassis_tamper_detected, &tmp[..total], out_bus)
+    }
+}

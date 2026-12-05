@@ -1956,3 +1956,27 @@ fn audit_79_organic_ip_less_mesh_cryptographic_puzzle_routing() {
     assert!(!pkt.solve_puzzle_constant_time(&secreto_nodo_intermedio));
     assert!(pkt.solve_puzzle_constant_time(&secreto_dron_destino));
 }
+
+#[test]
+fn audit_80_fhss_adaptive_blacklist_and_clock_drift_window() {
+    use h_pqc_transport::pqc_fhss_coordinator::PqcFhssFrequencyHopper;
+    let hopper = PqcFhssFrequencyHopper::new([0x33u8; 32], 2_400_000, 100);
+    let f_bloqueada = hopper.channel_freq_khz_for_slot(50).unwrap();
+    let win = hopper.adaptive_clean_channel_window(50, &[f_bloqueada]).unwrap();
+    assert_ne!(win[1], f_bloqueada);
+}
+
+#[test]
+fn audit_81_organic_mesh_one_time_puzzle_ratchet_forward_secrecy() {
+    use h_pqc_transport::organic_ip_less_mesh::EphemeralPuzzleRatchet;
+    let mut tx = EphemeralPuzzleRatchet::new([0x5Au8; 32]);
+    let mut rx = EphemeralPuzzleRatchet::new([0x5Au8; 32]);
+
+    let p1 = tx.mint_and_advance(vec![0x11u8; 1024]).unwrap();
+    let p2 = tx.mint_and_advance(vec![0x22u8; 1024]).unwrap();
+
+    assert!(rx.verify_and_advance(&p1));
+    // Reintentar p1 tras avanzar el trinquete -> rechazado automaticamente
+    assert!(!rx.verify_and_advance(&p1));
+    assert!(rx.verify_and_advance(&p2));
+}

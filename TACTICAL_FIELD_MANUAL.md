@@ -1,4 +1,4 @@
-# Manual Operacional de Campo (`HPQC-NEXUS V35.0.0`)
+# Manual Operacional de Campo (`HPQC-NEXUS V36.0.0`)
 
 ## 1. Comandos en Vivo del Binario Táctico (`nexus_live`)
 * **Generar semilla TRANSEC:** `nexus_live gen-transec`
