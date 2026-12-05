@@ -1,4 +1,8 @@
 #![allow(dead_code)]
+pub mod operator_presence;
+pub mod blackout_dtn_buffer;
+pub mod entropy_mixer;
+pub mod tempest_shield;
 pub mod tpm2_encrypted_session;
 pub mod covert_mimicry;
 pub mod remote_tpm_attestation;

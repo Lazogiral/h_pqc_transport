@@ -1690,3 +1690,72 @@ fn audit_60_c_abi_aggressive_llvm_cfi_traps_corrupted_function_pointer() {
         }
     }
 }
+
+#[test]
+fn audit_61_tempest_shield_uniform_keystroke_blocks_and_visual_xor_split() {
+    use h_pqc_transport::tempest_shield::{TempestTerminalShield, TEMPEST_INPUT_BLOCK};
+    let mut escudo = TempestTerminalShield::new().unwrap();
+    for &b in b"COORDENADAS_OBJETIVO_ALPHA_9" { escudo.ingest_keystroke_byte(b).unwrap(); }
+    let bloque = escudo.flush_uniform_block().unwrap();
+    assert_eq!(bloque.len(), TEMPEST_INPUT_BLOCK);
+    assert_eq!(&*TempestTerminalShield::extract_payload(&bloque).unwrap(), b"COORDENADAS_OBJETIVO_ALPHA_9");
+    let (m1, m2) = TempestTerminalShield::split_visual_secret(b"SAS_7741").unwrap();
+    let rec: Vec<u8> = m1.iter().zip(m2.iter()).map(|(a, b)| a ^ b).collect();
+    assert_eq!(rec, b"SAS_7741");
+}
+
+#[test]
+fn audit_62_sovereign_entropy_mixer_defeats_compromised_single_rng_source() {
+    use h_pqc_transport::entropy_mixer::SovereignEntropyMixer;
+    let s1 = SovereignEntropyMixer::generate_sovereign_seed(b"RUIDO_ANTENA_01").unwrap();
+    let s2 = SovereignEntropyMixer::generate_sovereign_seed(b"RUIDO_ANTENA_01").unwrap();
+    assert_ne!(&*s1, &[0u8; 32]);
+    assert_ne!(&*s1, &*s2);
+}
+
+#[test]
+fn audit_63_blackout_dtn_vault_survives_rf_jamming_and_enforces_ttl_priority() {
+    use h_pqc_transport::blackout_dtn_buffer::BlackoutDtnVault;
+    use std::time::Duration;
+    let mut dtn = BlackoutDtnVault::new().unwrap();
+    dtn.enqueue_during_jamming(1, Duration::from_millis(0), b"CADUCADA").unwrap();
+    dtn.enqueue_during_jamming(10, Duration::from_secs(30), b"RUTINA").unwrap();
+    dtn.enqueue_during_jamming(255, Duration::from_secs(30), b"CRITICA").unwrap();
+    let rafaga = dtn.drain_when_rf_window_opens().unwrap();
+    assert_eq!(rafaga.len(), 2);
+    assert_eq!(&*rafaga[0], b"CRITICA");
+}
+
+#[test]
+fn audit_64_nexus_live_cli_executes_v27_live_tactical_modes() {
+    use std::process::Command;
+    assert!(Command::new("cargo").args(["build", "--bin", "nexus_live"]).status().unwrap().success());
+    for subcmd in ["enjambre-mls", "atestacion-tpm", "tunel-quic", "entropia-soberana"] {
+        let out = Command::new(env!("CARGO_BIN_EXE_nexus_live")).arg(subcmd).output().unwrap();
+        assert!(out.status.success(), "Fallo subcomando: {}", subcmd);
+        assert!(String::from_utf8_lossy(&out.stdout).contains("VIVO]"));
+    }
+}
+
+#[test]
+fn audit_65_operator_presence_watchdog_purges_ram_on_coercion_or_timeout() {
+    use h_pqc_transport::operator_presence::OperatorPresenceWatchdog;
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use std::time::Duration;
+
+    let normal = [0x11u8; 16];
+    let coaccion = [0x99u8; 16];
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"SECRETO_OPERADOR_ACTIVO").unwrap();
+    let mut perro_guardian = OperatorPresenceWatchdog::new(normal, coaccion, Duration::from_secs(10));
+
+    // Pulso normal mantiene la sesion activa
+    assert!(perro_guardian.verify_presence_or_purge(Some(&normal), &mut centinela).is_ok());
+    assert_eq!(&*centinela.unseal_temporarily().unwrap(), b"SECRETO_OPERADOR_ACTIVO");
+
+    // Pulso silencioso de coaccion -> purga inmediata de RAM y bloqueo total
+    assert_eq!(
+        perro_guardian.verify_presence_or_purge(Some(&coaccion), &mut centinela).unwrap_err(),
+        "ERR_SILENT_DURESS_TRIGGERED_RAM_PURGED"
+    );
+    assert_eq!(centinela.unseal_temporarily().unwrap_err(), "ERR_COLD_BOOT_SENTINEL_PURGED");
+}

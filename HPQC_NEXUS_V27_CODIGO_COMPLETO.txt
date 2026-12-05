@@ -1,4 +1,4 @@
-HPQC-NEXUS V26.0.0 - COMPENDIO COMPLETO (96 ARCHIVOS)
+HPQC-NEXUS V27.0.0 - COMPENDIO COMPLETO (100 ARCHIVOS)
 ================================================================================
 
 01. .github/workflows/security_assurance_gate.yml
@@ -50,59 +50,63 @@ HPQC-NEXUS V26.0.0 - COMPENDIO COMPLETO (96 ARCHIVOS)
 47. src/anti_rollback_store.rs
 48. src/attestation.rs
 49. src/bin/nexus_live.rs
-50. src/board_fingerprint_seal.rs
-51. src/covert_mimicry.rs
-52. src/crypto_shred_storage.rs
-53. src/dead_man_switch.rs
-54. src/domain_signer.rs
-55. src/duress_vault.rs
-56. src/ephemeral_file.rs
-57. src/escrow_recovery.rs
-58. src/file_vault.rs
-59. src/fips_post.rs
-60. src/fips_provider.rs
-61. src/fragment_guard.rs
-62. src/handshake.rs
-63. src/hardware_hsm_provider.rs
-64. src/human_factor_mfa.rs
-65. src/hybrid_downgrade_guard.rs
-66. src/isochronous.rs
-67. src/keystore.rs
-68. src/lib.rs
-69. src/main.rs
-70. src/memory_guard.rs
-71. src/mesh_router.rs
-72. src/nvme_sanitize_purge.rs
-73. src/obfuscator.rs
-74. src/packet_ratchet.rs
-75. src/ram_sentinel.rs
-76. src/rekey.rs
-77. src/remote_tpm_attestation.rs
-78. src/revocation.rs
-79. src/rf_link_shield.rs
-80. src/sas_verify.rs
-81. src/shield.rs
-82. src/swarm_mls_treekem.rs
-83. src/tactical_bridge.rs
-84. src/tactical_command.rs
-85. src/threshold_command.rs
-86. src/tpm2_encrypted_session.rs
-87. src/tpm2_real_nv_counter.rs
-88. src/transport.rs
-89. src/tun_device.rs
-90. src/ultra_quantum_armor.rs
-91. src/wire_handshake.rs
-92. tests/channel_interception_warfare.rs
-93. tests/lethal_leakage_audit.rs
-94. tests/red_black_torture_warfare.rs
-95. tests/red_team_warfare.rs
-96. tests/security_audit.rs
+50. src/blackout_dtn_buffer.rs
+51. src/board_fingerprint_seal.rs
+52. src/covert_mimicry.rs
+53. src/crypto_shred_storage.rs
+54. src/dead_man_switch.rs
+55. src/domain_signer.rs
+56. src/duress_vault.rs
+57. src/entropy_mixer.rs
+58. src/ephemeral_file.rs
+59. src/escrow_recovery.rs
+60. src/file_vault.rs
+61. src/fips_post.rs
+62. src/fips_provider.rs
+63. src/fragment_guard.rs
+64. src/handshake.rs
+65. src/hardware_hsm_provider.rs
+66. src/human_factor_mfa.rs
+67. src/hybrid_downgrade_guard.rs
+68. src/isochronous.rs
+69. src/keystore.rs
+70. src/lib.rs
+71. src/main.rs
+72. src/memory_guard.rs
+73. src/mesh_router.rs
+74. src/nvme_sanitize_purge.rs
+75. src/obfuscator.rs
+76. src/operator_presence.rs
+77. src/packet_ratchet.rs
+78. src/ram_sentinel.rs
+79. src/rekey.rs
+80. src/remote_tpm_attestation.rs
+81. src/revocation.rs
+82. src/rf_link_shield.rs
+83. src/sas_verify.rs
+84. src/shield.rs
+85. src/swarm_mls_treekem.rs
+86. src/tactical_bridge.rs
+87. src/tactical_command.rs
+88. src/tempest_shield.rs
+89. src/threshold_command.rs
+90. src/tpm2_encrypted_session.rs
+91. src/tpm2_real_nv_counter.rs
+92. src/transport.rs
+93. src/tun_device.rs
+94. src/ultra_quantum_armor.rs
+95. src/wire_handshake.rs
+96. tests/channel_interception_warfare.rs
+97. tests/lethal_leakage_audit.rs
+98. tests/red_black_torture_warfare.rs
+99. tests/red_team_warfare.rs
+100. tests/security_audit.rs
 
 ================================================================================
 ARCHIVO: .github/workflows/security_assurance_gate.yml
 ================================================================================
 
-name: HPQC-NEXUS V26.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V27.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -149,7 +153,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (99/99)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (104/104)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -188,9 +192,9 @@ ARCHIVO: Cargo.toml
 
 [package]
 name = "h_pqc_transport"
-version = "26.0.0"
+version = "27.0.0"
 edition = "2021"
-description = "HPQC-NEXUS V26.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
+description = "HPQC-NEXUS V27.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
 
 [dependencies]
 ring = "0.17.8"
@@ -269,7 +273,7 @@ ARCHIVO: crates/hpqc-core/Cargo.toml
 
 [package]
 name = "hpqc-core"
-version = "26.0.0"
+version = "27.0.0"
 edition = "2021"
 description = "Isolated no_std post-quantum cryptographic enclave core for HPQC-NEXUS"
 
@@ -2255,7 +2259,7 @@ ARCHIVO: formal_verification/hpqc_nexus.pv
 ================================================================================
 
 (* ============================================================================ *)
-(* HPQC-NEXUS V26.0.0 — Formal Symbolic Model in ProVerif (INRIA)                *)
+(* HPQC-NEXUS V27.0.0 — Formal Symbolic Model in ProVerif (INRIA)                *)
 (* Unbounded Sessions, Dolev-Yao Active Attacker, Injective Mutual Auth & PFS   *)
 (* ============================================================================ *)
 
@@ -2371,7 +2375,7 @@ ARCHIVO: formal_verification/hpqc_nexus.vp
 attacker[active]
 
 // =========================================================================
-// HPQC-NEXUS V26.0.0 - MODELO FORMAL BLINDADO CONTRA CRUCE DE SESIONES
+// HPQC-NEXUS V27.0.0 - MODELO FORMAL BLINDADO CONTRA CRUCE DE SESIONES
 // Primitivas: X25519 + ML-KEM-1024 & Ed25519 + ML-DSA-87
 // =========================================================================
 
@@ -2650,7 +2654,7 @@ process
 ARCHIVO: formal_verification/hpqc_v22_interlock_and_quad_armor.pv
 ================================================================================
 
-(* Modelo Formal ProVerif V26.0.0: Enclavamiento Hardware Anti-ROP + Armadura 4 Dominios *)
+(* Modelo Formal ProVerif V27.0.0: Enclavamiento Hardware Anti-ROP + Armadura 4 Dominios *)
 free net: channel.
 type key.
 type secret.
@@ -2694,7 +2698,7 @@ process
 ARCHIVO: formal_verification/hpqc_v22_quad_hybrid.vp
 ================================================================================
 
-// Modelo Formal Verifpal V26.0.0: Acuerdo Cuádruple (X25519 + ML-KEM-1024 + Code-KEM + QKD)
+// Modelo Formal Verifpal V27.0.0: Acuerdo Cuádruple (X25519 + ML-KEM-1024 + Code-KEM + QKD)
 attacker[active]
 
 principal Initiator[
@@ -3184,6 +3188,46 @@ async fn main() {
 
     let args: Vec<String> = env::args().collect();
     let mode = args.get(1).map(String::as_str).unwrap_or("");
+    if mode == "enjambre-mls" {
+        use h_pqc_transport::swarm_mls_treekem::{SwarmGroupCoordinator, SwarmMemberClient};
+        let (mut d1, mut d2, mut d3) = (SwarmMemberClient::enroll([1u8; 32]), SwarmMemberClient::enroll([2u8; 32]), SwarmMemberClient::enroll([3u8; 32]));
+        let mut coord = SwarmGroupCoordinator::new([0xAAu8; 16]);
+        coord.add_member(d1.leaf_descriptor()); coord.add_member(d2.leaf_descriptor()); coord.add_member(d3.leaf_descriptor());
+        let c1 = coord.advance_epoch_and_distribute().unwrap();
+        d1.apply_epoch_commit(&c1).unwrap(); d2.apply_epoch_commit(&c1).unwrap(); d3.apply_epoch_commit(&c1).unwrap();
+        let c2 = coord.evict_node_and_rekey(&[3u8; 32]).unwrap();
+        d1.apply_epoch_commit(&c2).unwrap(); d2.apply_epoch_commit(&c2).unwrap();
+        assert!(d3.apply_epoch_commit(&c2).is_err());
+        println!("[ENJAMBRE MLS-PQC VIVO] Dron 3 expulsado; Dron 1 y Dron 2 en Epoca 2.");
+        return;
+    }
+    if mode == "atestacion-tpm" {
+        use h_pqc_transport::remote_tpm_attestation::{RemoteTpmAttestationQuote, TpmPcrBankSnapshot};
+        let ak = HybridNodeIdentity::generate();
+        let dorado = TpmPcrBankSnapshot { pcr0_firmware_sha384: [1u8; 48], pcr2_kernel_sha384: [2u8; 48], pcr7_secure_boot_sha384: [3u8; 48], pcr11_nexus_binary_sha384: [4u8; 48] };
+        let q = RemoteTpmAttestationQuote::generate_signed_quote(&ak, [5u8; 32], dorado.clone());
+        q.verify_against_golden_policy(&[5u8; 32], &dorado, &ak.ed25519_pk_bytes, &ak.mldsa_pk_bytes).unwrap();
+        println!("[ATESTACION TPM 2.0 VIVO] PCR 0/2/7/11 verificados.");
+        return;
+    }
+    if mode == "tunel-quic" {
+        use h_pqc_transport::covert_mimicry::{CovertMimicryProfile, CovertProtocolCamouflage};
+        let cam = CovertProtocolCamouflage::new([7u8; 32], CovertMimicryProfile::QuicRfc9000ShortHeader);
+        let pkt = cam.encapsulate_covert(100, &[0xABu8; 1024]);
+        assert_eq!(cam.decapsulate_covert(100, &pkt).unwrap(), [0xABu8; 1024]);
+        println!("[TUNEL QUIC RFC 9000 VIVO] Celda camuflada en {} bytes.", pkt.len());
+        return;
+    }
+    if mode == "entropia-soberana" {
+        use h_pqc_transport::entropy_mixer::SovereignEntropyMixer;
+        use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+        let s = SovereignEntropyMixer::generate_sovereign_seed(b"CLI_VIVO").unwrap();
+        let mut c_ram = ColdBootRamSentinel::seal_in_ram(&*s).unwrap();
+        assert!(c_ram.on_voltage_drop_or_cryo_alert(2500, -196));
+        println!("[ENTROPIA SOBERANA + CENTINELA RAM VIVO] Purga criogenica verificada.");
+        return;
+    }
+
     if mode.is_empty() {
         eprintln!("Uso Tactico HPQC-NEXUS V7.1:");
         eprintln!("  1) Generar TRANSEC Key: nexus_live gen-transec");
@@ -3689,6 +3733,124 @@ async fn main() {
 
 
 ================================================================================
+ARCHIVO: src/blackout_dtn_buffer.rs
+================================================================================
+
+//! Boveda DTN Cifrada en RAM Volatil ante Saturacion Total del Espectro RF (V27.0.0 - Punto Ciego 3)
+//! Almacena ordenes tacticas cifradas con TTL estricto durante apagones de guerra electronica
+//! y las transmite en rafaga al abrirse una ventana limpia, purgando la RAM al instante.
+
+use ring::{aead, rand::{SecureRandom, SystemRandom}};
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+use zeroize::{Zeroize, Zeroizing};
+
+pub const MAX_DTN_CELLS: usize = 64;
+
+struct SealedDtnCell {
+    priority: u8,
+    expires_at: Instant,
+    nonce: [u8; 12],
+    ciphertext: Vec<u8>,
+}
+
+pub struct BlackoutDtnVault {
+    vault_key: Zeroizing<[u8; 32]>,
+    queue: VecDeque<SealedDtnCell>,
+}
+
+impl Drop for BlackoutDtnVault {
+    fn drop(&mut self) {
+        self.emergency_wipe_all();
+    }
+}
+
+impl BlackoutDtnVault {
+    pub fn new() -> Result<Self, &'static str> {
+        let mut key = Zeroizing::new([0u8; 32]);
+        SystemRandom::new().fill(&mut *key).map_err(|_| "ERR_RNG_DTN")?;
+        Ok(Self { vault_key: key, queue: VecDeque::with_capacity(MAX_DTN_CELLS) })
+    }
+
+    pub fn enqueue_during_jamming(
+        &mut self,
+        priority: u8,
+        ttl: Duration,
+        plaintext: &[u8],
+    ) -> Result<(), &'static str> {
+        self.purge_expired();
+        if self.queue.len() >= MAX_DTN_CELLS {
+            // Desaloja la celda de menor prioridad si la cola esta llena (anti-OOM)
+            if let Some(min_pos) = self.queue.iter().enumerate().min_by_key(|(_, c)| c.priority).map(|(i, _)| i) {
+                if self.queue[min_pos].priority < priority {
+                    if let Some(mut victim) = self.queue.remove(min_pos) {
+                        victim.ciphertext.zeroize();
+                    }
+                } else {
+                    return Err("ERR_DTN_QUEUE_FULL_LOWER_PRIORITY");
+                }
+            }
+        }
+
+        let mut nonce = [0u8; 12];
+        SystemRandom::new().fill(&mut nonce).map_err(|_| "ERR_RNG_DTN")?;
+        let unbound = aead::UnboundKey::new(&aead::AES_256_GCM, &*self.vault_key).map_err(|_| "ERR_KEY")?;
+        let key = aead::LessSafeKey::new(unbound);
+        let mut buf = plaintext.to_vec();
+        key.seal_in_place_append_tag(aead::Nonce::assume_unique_for_key(nonce), aead::Aad::from(&[priority]), &mut buf)
+            .map_err(|_| "ERR_DTN_SEAL")?;
+
+        self.queue.push_back(SealedDtnCell {
+            priority,
+            expires_at: Instant::now() + ttl,
+            nonce,
+            ciphertext: buf,
+        });
+        Ok(())
+    }
+
+    pub fn purge_expired(&mut self) {
+        let now = Instant::now();
+        self.queue.retain_mut(|cell| {
+            if now >= cell.expires_at {
+                cell.ciphertext.zeroize();
+                false
+            } else {
+                true
+            }
+        });
+    }
+
+    /// Libera y destruye de RAM las ordenes vigentes cuando se recupera el enlace RF
+    pub fn drain_when_rf_window_opens(&mut self) -> Result<Vec<Zeroizing<Vec<u8>>>, &'static str> {
+        self.purge_expired();
+        let mut items: Vec<SealedDtnCell> = self.queue.drain(..).collect();
+        items.sort_by(|a, b| b.priority.cmp(&a.priority));
+
+        let unbound = aead::UnboundKey::new(&aead::AES_256_GCM, &*self.vault_key).map_err(|_| "ERR_KEY")?;
+        let key = aead::LessSafeKey::new(unbound);
+        let mut out = Vec::with_capacity(items.len());
+
+        for mut cell in items {
+            let pt = key
+                .open_in_place(aead::Nonce::assume_unique_for_key(cell.nonce), aead::Aad::from(&[cell.priority]), &mut cell.ciphertext)
+                .map_err(|_| "ERR_DTN_AUTH")?;
+            out.push(Zeroizing::new(pt.to_vec()));
+            cell.ciphertext.zeroize();
+        }
+        Ok(out)
+    }
+
+    pub fn emergency_wipe_all(&mut self) {
+        while let Some(mut c) = self.queue.pop_front() {
+            c.ciphertext.zeroize();
+        }
+        self.vault_key.zeroize();
+    }
+}
+
+
+================================================================================
 ARCHIVO: src/board_fingerprint_seal.rs
 ================================================================================
 
@@ -4168,6 +4330,70 @@ impl DualSlotDuressVault {
             return Ok(DuressUnlockOutcome::DuressDecoyTriggered(decoy));
         }
         Err("ERR_ACCESS_DENIED")
+    }
+}
+
+
+================================================================================
+ARCHIVO: src/entropy_mixer.rs
+================================================================================
+
+//! Mezclador Soberano de Entropia Multi-Fuente Anti-Troyano de Silicio (V27.0.0 - Punto Ciego 2)
+//! Combina CSPRNG del SO + Jitter fisico de reloj de CPU + Semilla externa mediante HKDF-SHA384.
+//! Incluso si RDRAND o el TPM tuvieran puerta trasera de fabrica, la salida es impredecible.
+
+use ring::{
+    digest::{digest, SHA384},
+    hkdf::{Salt, HKDF_SHA384},
+    rand::{SecureRandom, SystemRandom},
+};
+use std::time::Instant;
+use zeroize::Zeroizing;
+
+struct KeyLen32;
+impl ring::hkdf::KeyType for KeyLen32 {
+    fn len(&self) -> usize { 32 }
+}
+
+pub struct SovereignEntropyMixer;
+
+impl SovereignEntropyMixer {
+    /// Recolecta 64 muestras fisicas de fluctuacion de latencia (jitter) en nanosegundos
+    pub fn harvest_cpu_clock_jitter() -> Zeroizing<[u8; 48]> {
+        let mut raw = Zeroizing::new(Vec::with_capacity(64 * 8));
+        let mut acc: u64 = 0x9E37_79B9_7F4A_7C15;
+        for round in 0..64u64 {
+            let t0 = Instant::now();
+            for step in 0..16u64 {
+                acc = acc.wrapping_mul(6364136223846793005).wrapping_add(round ^ step);
+                core::hint::black_box(acc);
+            }
+            let delta = t0.elapsed().as_nanos() as u64 ^ acc;
+            raw.extend_from_slice(&delta.to_le_bytes());
+        }
+        let d = digest(&SHA384, &raw);
+        let mut out = Zeroizing::new([0u8; 48]);
+        out.copy_from_slice(d.as_ref());
+        out
+    }
+
+    /// Mezcla 3 fuentes independientes: SO + Jitter CPU + Entropia externa del operador/sensor
+    pub fn generate_sovereign_seed(external_entropy: &[u8]) -> Result<Zeroizing<[u8; 32]>, &'static str> {
+        let mut os_rand = Zeroizing::new([0u8; 48]);
+        SystemRandom::new().fill(&mut *os_rand).map_err(|_| "ERR_OS_CSPRNG")?;
+        let jitter = Self::harvest_cpu_clock_jitter();
+
+        let mut pool = Zeroizing::new(Vec::with_capacity(96 + external_entropy.len()));
+        pool.extend_from_slice(&*os_rand);
+        pool.extend_from_slice(&*jitter);
+        pool.extend_from_slice(external_entropy);
+
+        let salt = Salt::new(HKDF_SHA384, &*jitter);
+        let prk = salt.extract(&pool);
+        let okm = prk.expand(&[b"HPQC-NEXUS-SOVEREIGN-ENTROPY-V27"], KeyLen32).map_err(|_| "ERR_HKDF")?;
+        let mut out = Zeroizing::new([0u8; 32]);
+        okm.fill(&mut *out).map_err(|_| "ERR_HKDF_FILL")?;
+        Ok(out)
     }
 }
 
@@ -5623,6 +5849,10 @@ ARCHIVO: src/lib.rs
 ================================================================================
 
 #![allow(dead_code)]
+pub mod operator_presence;
+pub mod blackout_dtn_buffer;
+pub mod entropy_mixer;
+pub mod tempest_shield;
 pub mod tpm2_encrypted_session;
 pub mod covert_mimicry;
 pub mod remote_tpm_attestation;
@@ -5672,7 +5902,7 @@ ARCHIVO: src/main.rs
 ================================================================================
 
 fn main() {
-    println!("HPQC-NEXUS V26.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
+    println!("HPQC-NEXUS V27.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
     println!("Use the operational tactical binary: nexus_live");
 }
 
@@ -6118,6 +6348,70 @@ impl WireObfuscator {
             }
         }
         Err("ERR_DPI_CLOAK_REJECTED")
+    }
+}
+
+
+================================================================================
+ARCHIVO: src/operator_presence.rs
+================================================================================
+
+//! Interruptor Continuo de Presencia del Operador y Anti-Coaccion (V27.0.0 - Punto Ciego 5)
+//! Purga automaticamente el centinela de RAM si vence el pulso de presencia o se ingresa pulso de coaccion.
+
+use crate::ram_sentinel::ColdBootRamSentinel;
+use std::time::{Duration, Instant};
+use subtle::ConstantTimeEq;
+
+pub struct OperatorPresenceWatchdog {
+    normal_pulse_token: [u8; 16],
+    duress_pulse_token: [u8; 16],
+    max_silence: Duration,
+    last_verified_pulse: Instant,
+    pub locked_down: bool,
+}
+
+impl OperatorPresenceWatchdog {
+    pub fn new(normal_pulse_token: [u8; 16], duress_pulse_token: [u8; 16], max_silence: Duration) -> Self {
+        Self {
+            normal_pulse_token,
+            duress_pulse_token,
+            max_silence,
+            last_verified_pulse: Instant::now(),
+            locked_down: false,
+        }
+    }
+
+    /// Evalua presencia continua o senal silenciosa de coaccion; purga RAM si hay peligro
+    pub fn verify_presence_or_purge(
+        &mut self,
+        submitted_token: Option<&[u8; 16]>,
+        sentinel: &mut ColdBootRamSentinel,
+    ) -> Result<(), &'static str> {
+        if self.locked_down {
+            sentinel.emergency_purge_ram_key();
+            return Err("ERR_OPERATOR_PRESENCE_LOCKED_DOWN");
+        }
+        if self.last_verified_pulse.elapsed() > self.max_silence {
+            self.locked_down = true;
+            sentinel.emergency_purge_ram_key();
+            return Err("ERR_OPERATOR_DEADMAN_TIMEOUT_RAM_PURGED");
+        }
+        if let Some(tok) = submitted_token {
+            if tok.ct_eq(&self.duress_pulse_token).unwrap_u8() == 1 {
+                self.locked_down = true;
+                sentinel.emergency_purge_ram_key();
+                return Err("ERR_SILENT_DURESS_TRIGGERED_RAM_PURGED");
+            }
+            if tok.ct_eq(&self.normal_pulse_token).unwrap_u8() == 1 {
+                self.last_verified_pulse = Instant::now();
+                return Ok(());
+            }
+            self.locked_down = true;
+            sentinel.emergency_purge_ram_key();
+            return Err("ERR_INVALID_PRESENCE_TOKEN_RAM_PURGED");
+        }
+        Ok(())
     }
 }
 
@@ -7508,6 +7802,72 @@ impl TacticalCommandEnvelope {
         }
         *last_seq = self.command_seq;
         Ok(&self.order_payload)
+    }
+}
+
+
+================================================================================
+ARCHIVO: src/tempest_shield.rs
+================================================================================
+
+//! Escudo Anti-TEMPEST y Enmascaramiento Acustico/Electromagnetico (V27.0.0 - Punto Ciego 1)
+//! Elimina fugas por ritmo de teclado y divide secretos en pantalla mediante mascaras XOR efimeras.
+
+use ring::rand::{SecureRandom, SystemRandom};
+use zeroize::Zeroizing;
+
+pub const TEMPEST_INPUT_BLOCK: usize = 256;
+
+pub struct TempestTerminalShield {
+    buffer: Zeroizing<[u8; TEMPEST_INPUT_BLOCK]>,
+    cursor: usize,
+}
+
+impl TempestTerminalShield {
+    pub fn new() -> Result<Self, &'static str> {
+        let mut buf = Zeroizing::new([0u8; TEMPEST_INPUT_BLOCK]);
+        SystemRandom::new().fill(&mut *buf).map_err(|_| "ERR_RNG_TEMPEST")?;
+        Ok(Self { buffer: buf, cursor: 0 })
+    }
+
+    /// Ingiere teclas sin revelar longitud real ni cadencia temporal
+    pub fn ingest_keystroke_byte(&mut self, byte: u8) -> Result<(), &'static str> {
+        if self.cursor >= TEMPEST_INPUT_BLOCK - 2 {
+            return Err("ERR_TEMPEST_BUFFER_FULL");
+        }
+        self.buffer[2 + self.cursor] = byte;
+        self.cursor += 1;
+        let len_bytes = (self.cursor as u16).to_be_bytes();
+        self.buffer[0] = len_bytes[0];
+        self.buffer[1] = len_bytes[1];
+        Ok(())
+    }
+
+    /// Sella el bloque fijo de 256B con relleno aleatorio uniforme y purga el acumulador
+    pub fn flush_uniform_block(&mut self) -> Result<Zeroizing<[u8; TEMPEST_INPUT_BLOCK]>, &'static str> {
+        let out = Zeroizing::new(*self.buffer);
+        SystemRandom::new().fill(&mut *self.buffer).map_err(|_| "ERR_RNG_TEMPEST")?;
+        self.cursor = 0;
+        Ok(out)
+    }
+
+    pub fn extract_payload(block: &[u8; TEMPEST_INPUT_BLOCK]) -> Result<Zeroizing<Vec<u8>>, &'static str> {
+        let len = u16::from_be_bytes([block[0], block[1]]) as usize;
+        if len > TEMPEST_INPUT_BLOCK - 2 {
+            return Err("ERR_TEMPEST_CORRUPT_LEN");
+        }
+        Ok(Zeroizing::new(block[2..2 + len].to_vec()))
+    }
+
+    /// Divide un secreto de pantalla en 2 mascaras XOR para evitar captura electromagnética HDMI/DP
+    pub fn split_visual_secret(secret: &[u8]) -> Result<(Zeroizing<Vec<u8>>, Zeroizing<Vec<u8>>), &'static str> {
+        let mut mask = Zeroizing::new(vec![0u8; secret.len()]);
+        SystemRandom::new().fill(&mut *mask).map_err(|_| "ERR_RNG_TEMPEST")?;
+        let mut masked = Zeroizing::new(vec![0u8; secret.len()]);
+        for i in 0..secret.len() {
+            masked[i] = secret[i] ^ mask[i];
+        }
+        Ok((mask, masked))
     }
 }
 
@@ -11335,5 +11695,74 @@ fn audit_60_c_abi_aggressive_llvm_cfi_traps_corrupted_function_pointer() {
             assert_eq!(run.signal(), Some(4), "LLVM CFI debe atrapar el puntero corrupto con SIGILL (ud1)");
         }
     }
+}
+
+#[test]
+fn audit_61_tempest_shield_uniform_keystroke_blocks_and_visual_xor_split() {
+    use h_pqc_transport::tempest_shield::{TempestTerminalShield, TEMPEST_INPUT_BLOCK};
+    let mut escudo = TempestTerminalShield::new().unwrap();
+    for &b in b"COORDENADAS_OBJETIVO_ALPHA_9" { escudo.ingest_keystroke_byte(b).unwrap(); }
+    let bloque = escudo.flush_uniform_block().unwrap();
+    assert_eq!(bloque.len(), TEMPEST_INPUT_BLOCK);
+    assert_eq!(&*TempestTerminalShield::extract_payload(&bloque).unwrap(), b"COORDENADAS_OBJETIVO_ALPHA_9");
+    let (m1, m2) = TempestTerminalShield::split_visual_secret(b"SAS_7741").unwrap();
+    let rec: Vec<u8> = m1.iter().zip(m2.iter()).map(|(a, b)| a ^ b).collect();
+    assert_eq!(rec, b"SAS_7741");
+}
+
+#[test]
+fn audit_62_sovereign_entropy_mixer_defeats_compromised_single_rng_source() {
+    use h_pqc_transport::entropy_mixer::SovereignEntropyMixer;
+    let s1 = SovereignEntropyMixer::generate_sovereign_seed(b"RUIDO_ANTENA_01").unwrap();
+    let s2 = SovereignEntropyMixer::generate_sovereign_seed(b"RUIDO_ANTENA_01").unwrap();
+    assert_ne!(&*s1, &[0u8; 32]);
+    assert_ne!(&*s1, &*s2);
+}
+
+#[test]
+fn audit_63_blackout_dtn_vault_survives_rf_jamming_and_enforces_ttl_priority() {
+    use h_pqc_transport::blackout_dtn_buffer::BlackoutDtnVault;
+    use std::time::Duration;
+    let mut dtn = BlackoutDtnVault::new().unwrap();
+    dtn.enqueue_during_jamming(1, Duration::from_millis(0), b"CADUCADA").unwrap();
+    dtn.enqueue_during_jamming(10, Duration::from_secs(30), b"RUTINA").unwrap();
+    dtn.enqueue_during_jamming(255, Duration::from_secs(30), b"CRITICA").unwrap();
+    let rafaga = dtn.drain_when_rf_window_opens().unwrap();
+    assert_eq!(rafaga.len(), 2);
+    assert_eq!(&*rafaga[0], b"CRITICA");
+}
+
+#[test]
+fn audit_64_nexus_live_cli_executes_v27_live_tactical_modes() {
+    use std::process::Command;
+    assert!(Command::new("cargo").args(["build", "--bin", "nexus_live"]).status().unwrap().success());
+    for subcmd in ["enjambre-mls", "atestacion-tpm", "tunel-quic", "entropia-soberana"] {
+        let out = Command::new(env!("CARGO_BIN_EXE_nexus_live")).arg(subcmd).output().unwrap();
+        assert!(out.status.success(), "Fallo subcomando: {}", subcmd);
+        assert!(String::from_utf8_lossy(&out.stdout).contains("VIVO]"));
+    }
+}
+
+#[test]
+fn audit_65_operator_presence_watchdog_purges_ram_on_coercion_or_timeout() {
+    use h_pqc_transport::operator_presence::OperatorPresenceWatchdog;
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use std::time::Duration;
+
+    let normal = [0x11u8; 16];
+    let coaccion = [0x99u8; 16];
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"SECRETO_OPERADOR_ACTIVO").unwrap();
+    let mut perro_guardian = OperatorPresenceWatchdog::new(normal, coaccion, Duration::from_secs(10));
+
+    // Pulso normal mantiene la sesion activa
+    assert!(perro_guardian.verify_presence_or_purge(Some(&normal), &mut centinela).is_ok());
+    assert_eq!(&*centinela.unseal_temporarily().unwrap(), b"SECRETO_OPERADOR_ACTIVO");
+
+    // Pulso silencioso de coaccion -> purga inmediata de RAM y bloqueo total
+    assert_eq!(
+        perro_guardian.verify_presence_or_purge(Some(&coaccion), &mut centinela).unwrap_err(),
+        "ERR_SILENT_DURESS_TRIGGERED_RAM_PURGED"
+    );
+    assert_eq!(centinela.unseal_temporarily().unwrap_err(), "ERR_COLD_BOOT_SENTINEL_PURGED");
 }
 

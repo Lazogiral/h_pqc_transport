@@ -192,6 +192,46 @@ async fn main() {
 
     let args: Vec<String> = env::args().collect();
     let mode = args.get(1).map(String::as_str).unwrap_or("");
+    if mode == "enjambre-mls" {
+        use h_pqc_transport::swarm_mls_treekem::{SwarmGroupCoordinator, SwarmMemberClient};
+        let (mut d1, mut d2, mut d3) = (SwarmMemberClient::enroll([1u8; 32]), SwarmMemberClient::enroll([2u8; 32]), SwarmMemberClient::enroll([3u8; 32]));
+        let mut coord = SwarmGroupCoordinator::new([0xAAu8; 16]);
+        coord.add_member(d1.leaf_descriptor()); coord.add_member(d2.leaf_descriptor()); coord.add_member(d3.leaf_descriptor());
+        let c1 = coord.advance_epoch_and_distribute().unwrap();
+        d1.apply_epoch_commit(&c1).unwrap(); d2.apply_epoch_commit(&c1).unwrap(); d3.apply_epoch_commit(&c1).unwrap();
+        let c2 = coord.evict_node_and_rekey(&[3u8; 32]).unwrap();
+        d1.apply_epoch_commit(&c2).unwrap(); d2.apply_epoch_commit(&c2).unwrap();
+        assert!(d3.apply_epoch_commit(&c2).is_err());
+        println!("[ENJAMBRE MLS-PQC VIVO] Dron 3 expulsado; Dron 1 y Dron 2 en Epoca 2.");
+        return;
+    }
+    if mode == "atestacion-tpm" {
+        use h_pqc_transport::remote_tpm_attestation::{RemoteTpmAttestationQuote, TpmPcrBankSnapshot};
+        let ak = HybridNodeIdentity::generate();
+        let dorado = TpmPcrBankSnapshot { pcr0_firmware_sha384: [1u8; 48], pcr2_kernel_sha384: [2u8; 48], pcr7_secure_boot_sha384: [3u8; 48], pcr11_nexus_binary_sha384: [4u8; 48] };
+        let q = RemoteTpmAttestationQuote::generate_signed_quote(&ak, [5u8; 32], dorado.clone());
+        q.verify_against_golden_policy(&[5u8; 32], &dorado, &ak.ed25519_pk_bytes, &ak.mldsa_pk_bytes).unwrap();
+        println!("[ATESTACION TPM 2.0 VIVO] PCR 0/2/7/11 verificados.");
+        return;
+    }
+    if mode == "tunel-quic" {
+        use h_pqc_transport::covert_mimicry::{CovertMimicryProfile, CovertProtocolCamouflage};
+        let cam = CovertProtocolCamouflage::new([7u8; 32], CovertMimicryProfile::QuicRfc9000ShortHeader);
+        let pkt = cam.encapsulate_covert(100, &[0xABu8; 1024]);
+        assert_eq!(cam.decapsulate_covert(100, &pkt).unwrap(), [0xABu8; 1024]);
+        println!("[TUNEL QUIC RFC 9000 VIVO] Celda camuflada en {} bytes.", pkt.len());
+        return;
+    }
+    if mode == "entropia-soberana" {
+        use h_pqc_transport::entropy_mixer::SovereignEntropyMixer;
+        use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+        let s = SovereignEntropyMixer::generate_sovereign_seed(b"CLI_VIVO").unwrap();
+        let mut c_ram = ColdBootRamSentinel::seal_in_ram(&*s).unwrap();
+        assert!(c_ram.on_voltage_drop_or_cryo_alert(2500, -196));
+        println!("[ENTROPIA SOBERANA + CENTINELA RAM VIVO] Purga criogenica verificada.");
+        return;
+    }
+
     if mode.is_empty() {
         eprintln!("Uso Tactico HPQC-NEXUS V7.1:");
         eprintln!("  1) Generar TRANSEC Key: nexus_live gen-transec");
