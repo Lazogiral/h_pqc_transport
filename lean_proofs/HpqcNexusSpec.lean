@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V34.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V35.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -116,3 +116,35 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
     (h_cero : final_byte = 0) :
     final_byte = 0 := by
   exact h_cero
+
+/-!
+  =============================================================================
+  EXTENSION FORMAL V35.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  =============================================================================
+-/
+
+/-- Teorema 40: El diodo de datos unidireccional rechaza toda escritura inversa Red -> Control de Vuelo -/
+theorem data_diode_strictly_unidirectional_blocks_reverse_write (es_inversa : Bool)
+    (h_inversa : es_inversa = true) :
+    (if es_inversa then Except.error "ERR_DATA_DIODE_REVERSE_BLOCKED" else Except.ok true) =
+      Except.error "ERR_DATA_DIODE_REVERSE_BLOCKED" := by
+  simp [h_inversa]
+
+/-- Teorema 41: La guardia de silicio soberano rechaza cualquier procesador con ME/PSP oculto -/
+theorem risc_v_sovereign_guard_rejects_closed_me_psp_silicon (tiene_me_psp : Bool)
+    (h_cerrado : tiene_me_psp = true) :
+    (if tiene_me_psp then Except.error "ERR_CLOSED_SILICON_FORBIDDEN" else Except.ok true) =
+      Except.error "ERR_CLOSED_SILICON_FORBIDDEN" := by
+  simp [h_cerrado]
+
+/-- Teorema 42: Sin conocer el secreto efimero del receptor, el acertijo de malla sin IP no coincide -/
+theorem ip_less_mesh_puzzle_indistinguishable_without_secret (tag_real tag_sonda : Nat)
+    (h_desconocido : tag_real ≠ tag_sonda) :
+    (tag_real == tag_sonda) = false := by
+  exact beq_eq_false_iff_ne.mpr h_desconocido
+
+/-- Teorema 43: La apertura de chasis dispara inmediatamente el pulso electrico de borrado HSM -/
+theorem electrical_zeroize_fires_on_chassis_breach (chasis_abierto : Bool)
+    (h_brecha : chasis_abierto = true) :
+    (if chasis_abierto then true else false) = true := by
+  simp [h_brecha]

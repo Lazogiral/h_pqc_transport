@@ -410,3 +410,35 @@ fn chaos_20_ffi_hsm_atomic_spinlock_prevents_multicore_data_races() {
     assert_eq!(hpqc_hsm_seal_frame(0, b"AVIONICS_OK".as_ptr(), 11, wire.as_mut_ptr()), 0);
     assert_eq!(hpqc_hsm_emergency_wipe(0), 0);
 }
+
+#[test]
+fn chaos_21_risc_v_open_silicon_and_unidirectional_data_diode_enforced() {
+    use hpqc_core::data_diode::{
+        enforce_open_silicon_policy, DiodeBusDirection, HardwareDataDiode, SiliconIsaArchitecture,
+    };
+
+    assert!(enforce_open_silicon_policy(SiliconIsaArchitecture::RiscV64OpenSource, false).is_ok());
+    assert_eq!(
+        enforce_open_silicon_policy(SiliconIsaArchitecture::X86ClosedMePsp, true).unwrap_err(),
+        "ERR_CLOSED_SILICON_BACKDOOR_ME_PSP_FORBIDDEN"
+    );
+
+    let mut diodo = HardwareDataDiode::new();
+    let mut bus = [0u8; 64];
+    // Flujo valido: Control de Vuelo -> Radio Comms
+    assert_eq!(
+        diodo.transfer_unidirectional(DiodeBusDirection::FlightControlToCommsTx, false, b"TELEMETRIA_VUELO", &mut bus).unwrap(),
+        16
+    );
+    // Ataque inverso: Radio Comms intentando escribir en Control de Vuelo -> bloqueado fisicamente
+    assert_eq!(
+        diodo.transfer_unidirectional(DiodeBusDirection::CommsRxToFlightControlReverse, false, b"EXPLOIT", &mut bus).unwrap_err(),
+        "ERR_DATA_DIODE_REVERSE_WRITE_PHYSICALLY_BLOCKED"
+    );
+    // Apertura de chasis -> pulso electrico de zeroize
+    assert_eq!(
+        diodo.transfer_unidirectional(DiodeBusDirection::FlightControlToCommsTx, true, b"X", &mut bus).unwrap_err(),
+        "ERR_CHASSIS_BREACH_ELECTRICAL_ZEROIZE_FIRED"
+    );
+    assert!(diodo.electrical_zeroize_triggered);
+}

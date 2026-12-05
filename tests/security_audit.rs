@@ -1926,3 +1926,33 @@ fn audit_77_forensic_7pass_ram_shred_and_montgomery_power_mimicry() {
     let out = execute_with_montgomery_mimicry_masking(2, || 0x1337_BEEFu64);
     assert_eq!(out, 0x1337_BEEF);
 }
+
+#[test]
+fn audit_78_pqc_kem_coordinated_frequency_hopping_fhss() {
+    use h_pqc_transport::pqc_fhss_coordinator::PqcFhssFrequencyHopper;
+    let hopper_a = PqcFhssFrequencyHopper::new([0x77u8; 32], 2_400_000, 400);
+    let hopper_b = PqcFhssFrequencyHopper::new([0x77u8; 32], 2_400_000, 400);
+    let enemigo = PqcFhssFrequencyHopper::new([0x00u8; 32], 2_400_000, 400);
+
+    let mut aciertos_enemigo = 0;
+    for slot in 0..50u64 {
+        let fa = hopper_a.channel_freq_khz_for_slot(slot).unwrap();
+        let fb = hopper_b.channel_freq_khz_for_slot(slot).unwrap();
+        let fe = enemigo.channel_freq_khz_for_slot(slot).unwrap();
+        assert_eq!(fa, fb);
+        if fa == fe { aciertos_enemigo += 1; }
+    }
+    assert!(aciertos_enemigo <= 3);
+}
+
+#[test]
+fn audit_79_organic_ip_less_mesh_cryptographic_puzzle_routing() {
+    use h_pqc_transport::organic_ip_less_mesh::EphemeralPuzzlePacket;
+    let secreto_dron_destino = [0x91u8; 32];
+    let secreto_nodo_intermedio = [0x44u8; 32];
+
+    let pkt = EphemeralPuzzlePacket::mint_for_recipient(&secreto_dron_destino, vec![0xAAu8; 1024]).unwrap();
+    // El nodo intermedio no ve IP ni puede resolver el acertijo; solo el receptor legitimo lo abre
+    assert!(!pkt.solve_puzzle_constant_time(&secreto_nodo_intermedio));
+    assert!(pkt.solve_puzzle_constant_time(&secreto_dron_destino));
+}

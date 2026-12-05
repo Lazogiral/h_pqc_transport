@@ -320,3 +320,5 @@ pub mod async_rekey_pool;
 pub mod asm_constant_time;
 
 pub mod crypto_blinding;
+
+pub mod data_diode;
