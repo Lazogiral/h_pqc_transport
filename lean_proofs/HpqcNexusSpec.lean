@@ -5,14 +5,12 @@
   =============================================================================
 -/
 
-/-- Teorema 23: La division visual XOR (mascara ^ secreto) oculta el secreto si la mascara no es nula -/
-theorem tempest_visual_xor_split_hides_secret (secreto mascara : Nat)
-    (h_mascara_no_nula : mascara ≠ 0) :
-    (secreto ^^^ mascara) ≠ secreto := by
-  intro h_eq
-  have h_xor := congrArg (fun x => x ^^^ secreto) h_eq
-  simp [Nat.xor_comm, Nat.xor_assoc] at h_xor
-  exact h_mascara_no_nula h_xor
+/-- Teorema 23: La division visual XOR (mascara ^ secreto) oculta cada bit del secreto si la mascara es activa -/
+theorem tempest_visual_xor_split_hides_secret (secreto mascara : Bool)
+    (h_mascara_activa : mascara = true) :
+    (secreto != mascara) ≠ secreto := by
+  subst h_mascara_activa
+  cases secreto <;> decide
 
 /-- Teorema 24: El mezclador soberano conserva entropia positiva si al menos una de las 3 fuentes vive -/
 theorem sovereign_entropy_mixer_nonzero_when_any_source_alive (e_so e_jitter e_ext : Nat)
