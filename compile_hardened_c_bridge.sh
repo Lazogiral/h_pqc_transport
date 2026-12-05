@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V25.0.0: COMPILACION ENDURECIDA DE PUENTE C-ABI (AGGRESSIVE LLVM CFI + CET + NX) ==="
+echo "=== HPQC-NEXUS V26.0.0: COMPILACION ENDURECIDA DE PUENTE C-ABI (AGGRESSIVE LLVM CFI + CET + NX) ==="
 cargo rustc --manifest-path crates/hpqc-core/Cargo.toml --release --features c-abi --crate-type=staticlib
 
 OUT_BIN="/tmp/avionics_hardened_demo"

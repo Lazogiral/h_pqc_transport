@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V25.0.0: BLINDAJE ZERO-NAND (RAMFS PURO + CERO SWAP EN SSD) ==="
+echo "=== HPQC-NEXUS V26.0.0: BLINDAJE ZERO-NAND (RAMFS PURO + CERO SWAP EN SSD) ==="
 
 # 1. Desactivar cualquier particion o archivo SWAP para impedir vuelco de RAM a celdas NAND
 if grep -qE '^/' /proc/swaps 2>/dev/null; then
