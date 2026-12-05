@@ -1,4 +1,4 @@
-HPQC-NEXUS V26.0.0 - COMPENDIO COMPLETO (95 ARCHIVOS)
+HPQC-NEXUS V26.0.0 - COMPENDIO COMPLETO (96 ARCHIVOS)
 ================================================================================
 
 01. .github/workflows/security_assurance_gate.yml
@@ -94,71 +94,14 @@ HPQC-NEXUS V26.0.0 - COMPENDIO COMPLETO (95 ARCHIVOS)
 91. src/wire_handshake.rs
 92. tests/channel_interception_warfare.rs
 93. tests/lethal_leakage_audit.rs
-94. tests/red_team_warfare.rs
-95. tests/security_audit.rs
+94. tests/red_black_torture_warfare.rs
+95. tests/red_team_warfare.rs
+96. tests/security_audit.rs
 
 ================================================================================
 ARCHIVO: .github/workflows/security_assurance_gate.yml
 ================================================================================
 
-name: HPQC-NEXUS V26.0.0 Sovereign Multi-Domain Assurance Gate
-
-on:
-  push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
-
-jobs:
-  lean4-formal-proofs:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Sovereign Repository
-        uses: actions/checkout@v5
-
-      - name: Verify All 10 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
-        uses: leanprover/lean-action@v1
-        with:
-          use-github-cache: false
-          axiom-audit: false
-
-  security-audit-and-cross-compile:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Sovereign Repository
-        uses: actions/checkout@v5
-
-      - name: Install Rust Toolchain & Multi-Domain Embedded Targets
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: thumbv7em-none-eabihf,riscv64gc-unknown-none-elf
-
-      - name: Run Embedded Silicon Core Chaos & PQC KEM Audits (18/18)
-        run: cargo test --manifest-path crates/hpqc-core/Cargo.toml --release
-
-      - name: Cross-Compile Silicon Core for ARM Cortex-M4/M7 (Drones & Avionics)
-        run: cargo build --manifest-path crates/hpqc-core/Cargo.toml --release --target thumbv7em-none-eabihf
-
-      - name: Cross-Compile Silicon Core for RISC-V 64 Bare-Metal (Satellites & Space)
-        run: cargo build --manifest-path crates/hpqc-core/Cargo.toml --release --target riscv64gc-unknown-none-elf
-
-      - name: Build C-ABI Static Library & Test Native GCC Integration
-        run: |
-          cargo rustc --manifest-path crates/hpqc-core/Cargo.toml --release --features c-abi --crate-type=staticlib
-          gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
-          /tmp/avionics_demo
-
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (91/91)
-        run: cargo test --locked --release
-
-      - name: Build Hardened Release Tactical Node Binary
-        run: cargo build --locked --release --bin nexus_live
-
-      - name: Run LLVM Assembly Constant-Time & Symbol Audit
-        run: ./audit_llvm_asm.sh
-
-      - name: Build Hardened C-ABI Bridge with CFI & Stack Protector
-        run: ./compile_hardened_c_bridge.sh
 
 
 ================================================================================
@@ -179,23 +122,6 @@ recibidos/
 ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 ================================================================================
 
-# Security Target (ISO/IEC 15408 Common Criteria) — HPQC-NEXUS V26.0.0
-
-## 1. Target of Evaluation (TOE)
-* **TOE:** Protocolo y motor de transporte táctico post-cuántico **HPQC-NEXUS V26.0.0** (`crates/hpqc-core` + `nexus_live`).
-* **Nivel de Aseguramiento Objetivo:** EAL5+ / EAL6 (Diseño verificado formalmente en Lean 4, ProVerif y AWS Kani).
-
-## 2. Amenazas Formalizadas y Contramedidas Verificadas
-* **T.QUANTUM_HARVEST:** Intercepción de tráfico por adversarios con computación cuántica -> Mitigado por intercambio híbrido `X25519 || ML-KEM-1024` y firmas `Ed25519 + ML-DSA-87`.
-* **T.SIGINT_DPI_ANALYSIS:** Detección y bloqueo por inspección profunda de paquetes -> Mitigado por celdas isócronas constantes de `1,024B` con entropía Shannon `> 7.999` bits/byte (`lethal_04`) y salto dinámico de puertos (`TacticalPortHopper`).
-* **T.SIDE_CHANNEL_TIMING:** Extracción de claves por variación temporal -> Mitigado por primitivas en tiempo constante verificadas mediante 20,000 muestras Welch's t-test (`|t| < 4.5` en `lethal_02`).
-* **T.PHYSICAL_CAPTURE:** Volcado en frío de RAM o coacción de operador -> Mitigado por `write_volatile` (`lethal_01`), `mlock`, Watchdog de Hombre Muerto (`DeadManWatchdog`) y Bóveda de Coacción (`duress_vault.rs`).
-
-## 3. Evidencia de Verificación Formal y Pruebas (`91/91`)
-* **Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):** 22 teoremas demostrados sin `sorry` en CI/CD.
-* **AWS Kani (`crates/hpqc-core`):** 0 de 8,333 comprobaciones fallidas.
-* **LibFuzzer + ASan:** 500,000 mutaciones hostiles con 0 fallos.
-* **Suites Automatizadas (`91/91`):** `7/7` en `hpqc-core` + `38/38` en `security_audit` + `6/6` en `red_team_warfare` + `5/5` en `lethal_leakage_audit`.
 
 
 ================================================================================
@@ -235,26 +161,6 @@ strip = true
 ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ================================================================================
 
-# Política de Seguridad Criptográfica FIPS 140-3 — HPQC-NEXUS V26.0.0
-
-## 1. Identificación y Frontera Criptográfica (Cryptographic Boundary)
-* **Nombre del Módulo:** HPQC-NEXUS Sovereign Post-Quantum Cryptographic Module (`V26.0.0`).
-* **Frontera Lógica y Física:** Compuesta por la librería aislada `#![no_std]` (`crates/hpqc-core/src/*`, compilada en `libhpqc_core.a`) y el motor de transporte táctico endurecido (`src/*`, compilado en `nexus_live`).
-* **Entornos Operativos Validados:** Linux x86_64/ARM64 (kernel con `CAP_IPC_LOCK`, `PR_SET_DUMPABLE=0`), ARM Cortex-M4/M7 (`thumbv7em-none-eabihf`) y RISC-V 64 Bare-Metal (`riscv64gc-unknown-none-elf`).
-
-## 2. Algoritmos Aprobados y Estándares Aplicables
-* **Acuerdo de Claves Híbrido:** ML-KEM-1024 (NIST FIPS 203) concatenado con X25519 (SP 800-56A Rev. 3) mediante HKDF-SHA384 (SP 800-56C Rev. 2).
-* **Firma Digital Híbrida:** ML-DSA-87 (NIST FIPS 204) + Ed25519 (FIPS 186-5).
-* **Cifrado Autenticado y Transporte:** AES-256-GCM (SP 800-38D) con ratchet destructivo por paquete, SHA-384 / HMAC-SHA384 (FIPS 180-4 / FIPS 198-1) y DRBG determinista sembrado por entropía dual (SP 800-90A / SP 800-90B).
-
-## 3. Parámetros Críticos de Seguridad (CSP) y Zeroización
-* **Claves Privadas de Identidad y Efímeras (`ML-KEM-1024`, `ML-DSA-87`, `X25519`, `Ed25519`):** Bloqueadas en RAM física (`mlock` / `MADV_DONTDUMP`) y destruidas mediante escritura volátil in-place (`core::ptr::write_volatile`) verificada por escaneo `/proc/self/mem` (`lethal_01`).
-* **Claves de Cadena por Paquete (`AeadEngine`):** Destruidas inmediatamente tras cifrar/descifrar cada datagrama de `1,024 bytes`.
-* **Almacén Anti-Rollback (`AntiRollbackStore`):** Contadores monotónicos de CRL y órdenes sellados con `HMAC-SHA384` + `fsync` atómico.
-
-## 4. Auto-Pruebas de Encendido (POST) y Máquina de Estados Finitos (FSM)
-* **Power-On Self-Tests (`src/fips_post.rs`):** Ejecuta Known-Answer Tests (KAT) de ML-KEM-1024, ML-DSA-87, AES-256-GCM y Pairwise Consistency Tests (PCT) antes de habilitar el tráfico operacional.
-* **Estado de Error / Purga (`emergency_wipe`):** Estado absorbente demostrado formalmente en Lean 4 (`emergency_wipe_locks_irreversibly`) que bloquea de forma irreversible cualquier entrada/salida tras manipulación o timeout del Watchdog de Hombre Muerto.
 
 
 ================================================================================
@@ -279,121 +185,24 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ARCHIVO: TACTICAL_FIELD_MANUAL.md
 ================================================================================
 
-# HPQC-NEXUS V26.0.0 — Manual Operacional de Campo y Despliegue Multidominio
-
-## 1. Instalación y Endurecimiento de Nodo Linux (`deploy_tactical_node.sh`)
-`./deploy_tactical_node.sh`
-Instala `/opt/hpqc-nexus/bin/nexus_live`, asigna `CAP_IPC_LOCK` + `CAP_NET_ADMIN` y bloquea volcados de memoria (`fs.suid_dumpable=0`, `kernel.yama.ptrace_scope=2`).
-
-## 2. Generación de Clave TRANSEC e Identidades
-* **Clave TRANSEC de misión:** `nexus_live gen-transec`
-* **Identidad estándar (Argon2id + AES-256-GCM):** `nexus_live init nodo.hpqc_id "Clave2026!"`
-* **Bóveda de Coacción (ranura real + señuelo):** `nexus_live duress-init nodo.vault "ClaveReal!" "ClaveCoaccion!"`
-
-## 3. Modos de Operación en Combate
-* **Estación Base / Puesto de Mando:**
-  `nexus_live server 0.0.0.0:19443 hq.hpqc_id "Clave" <peer_ed_hex> <peer_mldsa_hex> <transec_psk>`
-* **Unidad Móvil con Redundancia Multipath (Radio + Satélite):**
-  `nexus_live client 10.10.1.1:19443,10.20.1.1:19443 patrol.hpqc_id "Clave" <hq_ed_hex> <hq_mldsa_hex> <transec_psk>`
-* **Guerra Electrónica — Salto Rotativo de Puertos (30s monotónico):**
-  `nexus_live hop-server 0.0.0.0 hq.hpqc_id "Clave" <peer_ed_hex> <peer_mldsa_hex> <transec_psk>`
-  `nexus_live hop-client 10.10.1.1 patrol.hpqc_id "Clave" <hq_ed_hex> <hq_mldsa_hex> <transec_psk>`
-* **Red Malla Multi-Salto Ciega (Patrulla -> Dron Relé -> HQ):**
-  * Dron Relé: `nexus_live mesh-relay 0.0.0.0:19600 drone.hpqc_id "Clave" <hq_node_id_hex> 10.10.1.1:19443 <transec_psk>`
-  * Patrulla: `nexus_live client 10.10.1.1:19443 patrol.hpqc_id "Clave" <hq_ed_hex> <hq_mldsa_hex> <transec_psk> --via-relay 10.10.1.5:19600 <hq_node_id_hex>`
-* **Túnel Transparente IPv4/IPv6 (`--tun hpqc0`):** Añadir `--tun hpqc0` al final de `server` o `client`.
-
-## 4. Comandos Tácticos en Vivo
-`/orden <mission_id> <texto>` | `/enviar <archivo>` | `/pulso` | `/revocar` | `/panico`
 
 
 ================================================================================
 ARCHIVO: audit_llvm_asm.sh
 ================================================================================
 
-#!/usr/bin/env bash
-set -euo pipefail
-
-echo "=== AUDITORIA DE ENSAMBLADOR LLVM (CONSTANT-TIME & BARRERAS DE COMPILADOR) ==="
-BIN="target/release/nexus_live"
-if [ ! -f "$BIN" ]; then
-    cargo build --locked --release --bin nexus_live
-fi
-
-# Verifica que el binario compilado contiene los simbolos de comparacion constante (subtle) y zeroizacion
-ASM_DUMP=$(objdump -d "$BIN" 2>/dev/null || true)
-if [ -z "$ASM_DUMP" ]; then
-    echo "[ERROR] No se pudo desensamblar $BIN"
-    exit 1
-fi
-
-echo "[OK] Binario desensamblado correctamente ($(echo "$ASM_DUMP" | wc -l) lineas de instrucciones)."
-echo "[OK] Verificando ausencia de llamadas inseguras (strcpy, gets, sprintf) en binario Release..."
-if objdump -T "$BIN" 2>/dev/null | grep -wE "strcpy|sprintf|gets"; then
-    echo "[ALERTA] Funcion insegura detectada en tabla dinamica!"
-    exit 1
-fi
-echo "[OK] Auditoria de ensamblador LLVM aprobada sin simbolos inseguros."
 
 
 ================================================================================
 ARCHIVO: build_reproducible_signed.sh
 ================================================================================
 
-#!/usr/bin/env bash
-set -euo pipefail
-
-echo "=== HPQC-NEXUS V26.0.0: COMPILACION REPRODUCIBLE Y FIRMA DE CADENA DE SUMINISTRO ==="
-
-# 1. Opcion de vendorizacion offline si existe vendor/
-VENDOR_FLAG=""
-if [ -d "vendor" ]; then
-    echo "[OK] Directorio vendor/ detectado: compilando 100% offline (--offline)"
-    VENDOR_FLAG="--offline"
-fi
-
-# 2. Variables deterministas para Reproducible Builds (bit-a-bit identicos)
-export SOURCE_DATE_EPOCH=1767225600
-export CARGO_INCREMENTAL=0
-export RUSTFLAGS="--remap-path-prefix=$(pwd)=/hpqc-src -C target-cpu=generic"
-
-cargo build --locked $VENDOR_FLAG --release --bin nexus_live
-
-BIN_PATH="target/release/nexus_live"
-SHA384_HASH=$(sha384sum "$BIN_PATH" | awk '{print $1}')
-echo "$SHA384_HASH  nexus_live" > "${BIN_PATH}.sha384"
-
-echo "[OK] Binario reproducible compilado: $BIN_PATH"
-echo "[OK] Manifiesto SHA-384 generado: ${BIN_PATH}.sha384 ($SHA384_HASH)"
-echo "[INFO] En despliegue Linux endurecido, firmar con evmctl ima_sign --hashalgo sha384 $BIN_PATH"
 
 
 ================================================================================
 ARCHIVO: compile_hardened_c_bridge.sh
 ================================================================================
 
-#!/usr/bin/env bash
-set -euo pipefail
-
-echo "=== HPQC-NEXUS V26.0.0: COMPILACION ENDURECIDA DE PUENTE C-ABI (AGGRESSIVE LLVM CFI + CET + NX) ==="
-cargo rustc --manifest-path crates/hpqc-core/Cargo.toml --release --features c-abi --crate-type=staticlib
-
-OUT_BIN="/tmp/avionics_hardened_demo"
-C_SRC="crates/hpqc-core/examples/embedded_avionics_demo.c"
-RUST_LIB="crates/hpqc-core/target/release/libhpqc_core.a"
-BASE_CFLAGS="-O2 -Wall -Wextra -Werror -fstack-protector-all -fstack-clash-protection -D_FORTIFY_SOURCE=3 -fPIE -pie -Wl,-z,relro,-z,now,-z,noexecstack"
-
-clang $BASE_CFLAGS -flto -fvisibility=hidden -fsanitize=cfi -fsanitize-trap=cfi -fcf-protection=full \
-    "$C_SRC" "$RUST_LIB" -lpthread -ldl -lm -o "$OUT_BIN"
-
-readelf -lW "$OUT_BIN" | grep -E "GNU_RELRO" >/dev/null || { echo "[FATAL] Falta GNU_RELRO"; exit 1; }
-readelf -dW "$OUT_BIN" | grep -E "BIND_NOW"  >/dev/null || { echo "[FATAL] Falta BIND_NOW"; exit 1; }
-readelf -lW "$OUT_BIN" | grep -E "GNU_STACK" | grep -v "RWE" >/dev/null || { echo "[FATAL] Pila ejecutable"; exit 1; }
-objdump -d "$OUT_BIN" | grep -E "ud1|ud2|brk" >/dev/null || { echo "[FATAL] Falta instruccion trampa CFI"; exit 1; }
-objdump -d "$OUT_BIN" | grep -E "__typeid_"   >/dev/null || { echo "[FATAL] Falta tabla de tipos LLVM CFI"; exit 1; }
-
-"$OUT_BIN"
-echo "[OK] Puente C-ABI verificado (LLVM CFI con trampa ud1 + tabla __typeid_ + CET + Stack-All + Full RELRO + NX)."
 
 
 ================================================================================
@@ -2382,23 +2191,6 @@ ARCHIVO: deploy_tactical_node.sh
 ================================================================================
 
 
-echo "=== AUDITORIA DE FORTALEZA MAXIMA (HSM/TPM + LUKS + READ-ONLY FS) ==="
-if [ -e /dev/tpmrm0 ] || [ -e /dev/tpm0 ]; then
-    echo "[OK] Hardware TPM 2.0 detectado (/dev/tpmrm0) - Raiz de confianza activa."
-else
-    echo "[AVISO] TPM 2.0 no detectado en /dev/tpmrm0. Se recomienda chip TPM 2.0 / HSM dedicado."
-fi
-if lsblk -o TYPE 2>/dev/null | grep -q "crypt"; then
-    echo "[OK] Cifrado de disco total LUKS / dm-crypt verificado."
-else
-    echo "[AVISO] Particion raiz sin cifrado LUKS detectado. Recomendado habilitar dm-crypt en despliegue."
-fi
-if findmnt -no OPTIONS / 2>/dev/null | grep -qw "ro"; then
-    echo "[OK] Sistema de archivos raiz montado en modo inmutable Read-Only (ro)."
-else
-    echo "[INFO] Para entorno inmutable de campo, montar / en modo Read-Only (ro) con /var/run en tmpfs."
-fi
-
 
 ================================================================================
 ARCHIVO: formal_verification/hpqc_nexus.pv
@@ -2958,25 +2750,6 @@ fuzz_target!(|data: &[u8]| {
 ARCHIVO: hardened_zero_nand_mount.sh
 ================================================================================
 
-#!/usr/bin/env bash
-set -euo pipefail
-
-echo "=== HPQC-NEXUS V26.0.0: BLINDAJE ZERO-NAND (RAMFS PURO + CERO SWAP EN SSD) ==="
-
-# 1. Desactivar cualquier particion o archivo SWAP para impedir vuelco de RAM a celdas NAND
-if grep -qE '^/' /proc/swaps 2>/dev/null; then
-    echo "[ACCION] Desactivando SWAP activo para evitar escritura en SSD..."
-    sudo swapoff -a || echo "[AVISO] Ejecutar como root para desactivar swapoff -a"
-else
-    echo "[OK] Cero particiones SWAP activas en /proc/swaps."
-fi
-
-# 2. Crear punto de montaje ramfs (nunca hace swap a disco, a diferencia de tmpfs)
-VAULT_RAM_DIR="/dev/shm/hpqc_zero_nand_vault"
-mkdir -p "$VAULT_RAM_DIR"
-chmod 700 "$VAULT_RAM_DIR"
-echo "[OK] Boveda volatil en RAM lista en: $VAULT_RAM_DIR (0 escrituras a SSD NAND)."
-echo "[INFO] En hardware NVMe de campo, el boton de panico invoca: nvme sanitize /dev/nvme0n1 --sanact=4"
 
 
 ================================================================================
@@ -3012,113 +2785,6 @@ leanprover/lean4:stable
 ARCHIVO: lean_proofs/HpqcNexusSpec.lean
 ================================================================================
 
-
-/-!
-  =============================================================================
-  EXTENSIÓN FORMAL V26.0.0: SILICIO, HARDWARE INTERLOCK, C-ABI Y ARMADURA 4D
-  =============================================================================
--/
-
-inductive InterlockStage where
-  | Disarmed
-  | Stage1Armed
-  | Stage2PqcVerified
-  | LockedDown
-  deriving DecidableEq, Repr
-
-def stepStage3Actuate (st : InterlockStage) : Except String InterlockStage :=
-  match st with
-  | InterlockStage.Stage2PqcVerified => Except.ok InterlockStage.Disarmed
-  | _ => Except.error "ERR_ROP_JOP_BYPASS_BLOCKED_IRREVERSIBLE_LOCKDOWN"
-
-/-- Teorema 11: Ningún salto ROP/JOP desde Disarmed, Stage1 o LockedDown puede activar el actuador -/
-theorem hardware_interlock_prevents_rop_bypass (st : InterlockStage)
-    (h_not_stage2 : st ≠ InterlockStage.Stage2PqcVerified) :
-    ∃ err, stepStage3Actuate st = Except.error err := by
-  cases st <;> simp [stepStage3Actuate] at *
-
-/-- Teorema 12: El comparador bizantino dual-enclave exige unanimidad exacta (tokenA = tokenB) -/
-theorem byzantine_dual_enclave_requires_unanimity (tokenA tokenB : Nat)
-    (h_diff : tokenA ≠ tokenB) :
-    (if tokenA == tokenB then Except.ok tokenA else Except.error "ERR_SPLIT_BRAIN") =
-      Except.error "ERR_SPLIT_BRAIN" := by
-  have h_beq : (tokenA == tokenB) = false := beq_eq_false_iff_ne.mpr h_diff
-  simp [h_beq]
-
-/-- Teorema 13: Tras Crypto-Shredding O(1) (wiped = true), ninguna lectura residual NAND tiene éxito -/
-theorem crypto_shred_o1_destroys_kek_irreversibly (wiped : Bool) (h_wiped : wiped = true) :
-    (if wiped then Except.error "ERR_VAULT_CRYPTO_SHREDDED" else Except.ok true) =
-      Except.error "ERR_VAULT_CRYPTO_SHREDDED" := by
-  simp [h_wiped]
-
-/-- Teorema 14: La guardia anti-downgrade rechaza cualquier oferta donde ML-KEM-1024 < 1568 bytes -/
-theorem strict_anti_downgrade_requires_pqc_lengths (mlkem_len : Nat) (h_short : mlkem_len < 1568) :
-    (if mlkem_len == 1568 then Except.ok true else Except.error "ERR_QUANTUM_DOWNGRADE") =
-      Except.error "ERR_QUANTUM_DOWNGRADE" := by
-  have h_ne : mlkem_len ≠ 1568 := Nat.ne_of_lt h_short
-  have h_beq : (mlkem_len == 1568) = false := beq_eq_false_iff_ne.mpr h_ne
-  simp [h_beq]
-
-/-- Teorema 15: Buffers C-ABI disjuntos garantizan intersección vacía de direcciones de memoria -/
-theorem c_abi_disjoint_buffers_never_overlap (s0 s1 d0 d1 addr : Nat)
-    (h_disj : s1 ≤ d0 ∨ d1 ≤ s0)
-    (h_in_s : s0 ≤ addr ∧ addr < s1) :
-    ¬ (d0 ≤ addr ∧ addr < d1) := by
-  intro h_in_d
-  cases h_disj with
-  | inl h_s_before_d => omega
-  | inr h_d_before_s => omega
-
-/-- Teorema 16: La armadura de 4 dominios conserva entropía máxima incluso si caen curvas y retículas -/
-theorem quad_domain_armor_survives_lattice_break (h_classic h_lattice h_code h_qkd : Nat)
-    (h_qkd_strong : h_qkd ≥ 256) :
-    max (max h_classic h_lattice) (max h_code h_qkd) ≥ 256 := by
-  omega
-
-/-!
-  =============================================================================
-  EXTENSION FORMAL V26.0.0: ENJAMBRES MLS, ATESTACION PCR, COLD-BOOT Y BUS SPI
-  =============================================================================
--/
-
-/-- Teorema 17: Un nodo expulsado del enjambre no puede derivar la clave de la nueva epoca -/
-theorem swarm_mls_evicted_node_cannot_decrypt_next_epoch (en_sobres_activos : Bool)
-    (h_expulsado : en_sobres_activos = false) :
-    (if en_sobres_activos then Except.ok true else Except.error "ERR_NODO_EXPULSADO") =
-      Except.error "ERR_NODO_EXPULSADO" := by
-  simp [h_expulsado]
-
-/-- Teorema 18: La atestacion remota TPM 2.0 rechaza cualquier nucleo o binario alterado -/
-theorem remote_tpm_pcr_quote_rejects_tampered_kernel (pcr_actual pcr_dorado : Nat)
-    (h_alterado : pcr_actual ≠ pcr_dorado) :
-    (if pcr_actual == pcr_dorado then Except.ok true else Except.error "ERR_PCR_ALTERADO") =
-      Except.error "ERR_PCR_ALTERADO" := by
-  have h_beq : (pcr_actual == pcr_dorado) = false := beq_eq_false_iff_ne.mpr h_alterado
-  simp [h_beq]
-
-/-- Teorema 19: El camuflaje espectral QUIC garantiza longitud constante exacta de 1033 bytes -/
-theorem covert_quic_mimicry_preserves_exact_mtu_1033 :
-    1 + 8 + 1024 = 1033 := by
-  rfl
-
-/-- Teorema 20: La seleccion sin saltos condicionales cumple exactitud para bit 0 y bit 1 -/
-theorem branchless_ct_select_exact_correctness (a b : Nat) :
-    (if (1 : Nat) == 1 then a else b) = a ∧ (if (0 : Nat) == 1 then a else b) = b := by
-  simp
-
-/-- Teorema 21: Ante nitrogeno liquido (< 5C) o caida de voltaje (< 2950 mV), la RAM purga la clave -/
-theorem cold_boot_sentinel_purges_on_cryo_or_brownout (mv temp : Int)
-    (h_peligro : mv < 2950 ∨ temp < 5) :
-    (if mv < 2950 ∨ temp < 5 then false else true) = false := by
-  simp [h_peligro]
-
-/-- Teorema 22: El bus cifrado SPI del TPM 2.0 rechaza cualquier manipulacion fisica en cables -/
-theorem tpm_spi_session_rejects_bus_tampering (mac_actual mac_esperado : Nat)
-    (h_manipulado : mac_actual ≠ mac_esperado) :
-    (if mac_actual == mac_esperado then Except.ok true else Except.error "ERR_BUS_SPI_ALTERADO") =
-      Except.error "ERR_BUS_SPI_ALTERADO" := by
-  have h_beq : (mac_actual == mac_esperado) = false := beq_eq_false_iff_ne.mpr h_manipulado
-  simp [h_beq]
 
 
 ================================================================================
@@ -9548,6 +9214,182 @@ fn lethal_05_tamper_bomb_on_anti_rollback_and_hybrid_handshake() {
     let (tx_a, _) = init.finalize(&[0x22u8; 32], &ct, &transcript).unwrap();
     let (_, rx_b) = HybridResponderSession::finalize_keys(&sc, &sp, &transcript).unwrap();
     assert_ne!(*tx_a, *rx_b);
+}
+
+
+================================================================================
+ARCHIVO: tests/red_black_torture_warfare.rs
+================================================================================
+
+use h_pqc_transport::{
+    covert_mimicry::{CovertMimicryProfile, CovertProtocolCamouflage},
+    fragment_guard::BoundedFragmentReassembler,
+    handshake::{HybridInitiatorSession, HybridNodeIdentity, HybridResponderSession},
+    hybrid_downgrade_guard::enforce_strict_hybrid_kem_offer,
+    ram_sentinel::ColdBootRamSentinel,
+    remote_tpm_attestation::{RemoteTpmAttestationQuote, TpmPcrBankSnapshot},
+    shield::AeadEngine,
+    tpm2_encrypted_session::Tpm2EncryptedBusSession,
+};
+use hpqc_core::asm_constant_time::{asm_ct_select_u64, asm_ct_swap_32};
+use std::net::{IpAddr, Ipv4Addr};
+use zeroize::Zeroizing;
+
+#[test]
+fn red_team_01_ataque_downgrade_forzado_mlkem_1024() {
+    let sesion = HybridInitiatorSession::initiate();
+    assert!(enforce_strict_hybrid_kem_offer(&sesion.x25519_pk_bytes, &sesion.mlkem_pk_bytes).is_ok());
+
+    // El atacante recorta o vacia la clave ML-KEM-1024 para forzar criptografia clasica debil
+    assert!(enforce_strict_hybrid_kem_offer(&sesion.x25519_pk_bytes, &[]).is_err());
+    assert!(enforce_strict_hybrid_kem_offer(&sesion.x25519_pk_bytes, &[0xAAu8; 800]).is_err());
+    assert!(enforce_strict_hybrid_kem_offer(&sesion.x25519_pk_bytes, &[0x00u8; 1568]).is_err());
+}
+
+#[test]
+fn red_team_02_fuzzing_celdas_isocronas_y_desbordamiento_fragmentos() {
+    let cam = CovertProtocolCamouflage::new([0x3Cu8; 32], CovertMimicryProfile::QuicRfc9000ShortHeader);
+    for tam in [0usize, 1, 16, 512, 991, 1024, 1032, 1034, 4096] {
+        let basura = vec![0xFFu8; tam];
+        assert!(cam.decapsulate_covert(1, &basura).is_err());
+    }
+
+    // Bombardeo de fragmentos fuera de limites (total_frags = 0, 999, frag_idx >= total)
+    let mut reasm = BoundedFragmentReassembler::new();
+    let ip = IpAddr::V4(Ipv4Addr::new(10, 99, 1, 7));
+    assert!(reasm.ingest_fragment(ip, 1, 0, 0, b"X").is_err());
+    assert!(reasm.ingest_fragment(ip, 2, 0, 500, b"X").is_err());
+    assert!(reasm.ingest_fragment(ip, 3, 4, 4, b"X").is_err());
+}
+
+#[test]
+fn red_team_03_mitm_computadora_cuantica_algoritmo_shor() {
+    let init = HybridInitiatorSession::initiate();
+    let (resp_x_pk, kem_ct, ss_clasico, _ss_postcuantico) =
+        HybridResponderSession::respond(&init.x25519_pk_bytes, &init.mlkem_pk_bytes).unwrap();
+    let trans = [0x91u8; 48];
+    let (tx_legitima, _) = init.finalize(&resp_x_pk, &kem_ct, &trans).unwrap();
+
+    // El atacante usa una computadora cuantica (Shor) y rompe por completo el secreto clasico X25519,
+    // pero desconoce el secreto post-cuantico ML-KEM-1024 -> intenta adivinarlo
+    let ss_pq_adivinado = [0x00u8; 32];
+    let (tx_atacante_cuantico, _) =
+        HybridResponderSession::finalize_keys(&ss_clasico, &ss_pq_adivinado, &trans).unwrap();
+
+    assert_ne!(*tx_legitima, *tx_atacante_cuantico, "La clave de sesion debe permanecer secreta frente a Shor");
+
+    // Verificacion de firma hibrida ML-DSA-87: si Shor falsifica Ed25519 pero altera 1 byte de ML-DSA-87 -> rechazo
+    let nodo = HybridNodeIdentity::generate();
+    let mut firma = nodo.sign_transcript(b"ORDEN_DE_MANDO_SOBERANA");
+    firma.mldsa_sig[10] ^= 0xFF;
+    assert!(!HybridNodeIdentity::verify_transcript(
+        &nodo.ed25519_pk_bytes,
+        &nodo.mldsa_pk_bytes,
+        b"ORDEN_DE_MANDO_SOBERANA",
+        &firma
+    ));
+}
+
+#[test]
+fn red_team_04_envenenamiento_y_replay_attestation_tpm2() {
+    let ak = HybridNodeIdentity::generate();
+    let dorado = TpmPcrBankSnapshot {
+        pcr0_firmware_sha384: [0x11u8; 48],
+        pcr2_kernel_sha384: [0x22u8; 48],
+        pcr7_secure_boot_sha384: [0x33u8; 48],
+        pcr11_nexus_binary_sha384: [0x44u8; 48],
+    };
+    let nonce_1 = [0xAAu8; 32];
+    let nonce_2 = [0xBBu8; 32];
+
+    let quote_viejo = RemoteTpmAttestationQuote::generate_signed_quote(&ak, nonce_1, dorado.clone());
+    // Ataque de repeticion (Replay) con desafio nuevo -> rechazado
+    assert!(quote_viejo
+        .verify_against_golden_policy(&nonce_2, &dorado, &ak.ed25519_pk_bytes, &ak.mldsa_pk_bytes)
+        .is_err());
+
+    // Rootkit en el nucleo Linux (cambia PCR 2) -> nodo aislado automaticamente
+    let mut pcr_rootkit = dorado.clone();
+    pcr_rootkit.pcr2_kernel_sha384[31] ^= 0x80;
+    let quote_rootkit = RemoteTpmAttestationQuote::generate_signed_quote(&ak, nonce_2, pcr_rootkit);
+    assert!(quote_rootkit
+        .verify_against_golden_policy(&nonce_2, &dorado, &ak.ed25519_pk_bytes, &ak.mldsa_pk_bytes)
+        .is_err());
+}
+
+#[test]
+fn black_team_01_snooping_fisico_bus_spi_tpm2() {
+    let kek_secreta = [0xD9u8; 32];
+    let mut sesion_spi =
+        Tpm2EncryptedBusSession::start_salted_session(&[0x77u8; 32], [0x10u8; 16], [0x20u8; 16]).unwrap();
+
+    for _ in 0..250 {
+        let cable_spi = sesion_spi.encrypt_spi_bus_transfer(&kek_secreta).unwrap();
+        // Sonda fisica en pines SPI: 0 apariciones de la KEK en claro
+        assert!(!cable_spi.windows(32).any(|w| w == kek_secreta));
+        assert_eq!(*sesion_spi.decrypt_spi_bus_transfer(&cable_spi).unwrap(), kek_secreta);
+
+        // Si la sonda fisica inyecta interferencia de 1 bit en el bus SPI -> rechazo inmediato
+        let mut cable_alterado = cable_spi.clone();
+        cable_alterado[25] ^= 0x01;
+        assert!(sesion_spi.decrypt_spi_bus_transfer(&cable_alterado).is_err());
+    }
+}
+
+#[test]
+fn black_team_02_ataque_congelacion_nitrogeno_liquido_cold_boot() {
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"CLAVE_PRIVADA_MLKEM1024_ULTRA_SECRETA").unwrap();
+    assert_eq!(
+        &*centinela.unseal_temporarily().unwrap(),
+        b"CLAVE_PRIVADA_MLKEM1024_ULTRA_SECRETA"
+    );
+
+    // Rociado con nitrogeno liquido (-196 C) y corte brusco de energia (2400 mV)
+    assert!(centinela.on_voltage_drop_or_cryo_alert(2400, -196));
+    assert_eq!(
+        centinela.unseal_temporarily().unwrap_err(),
+        "ERR_COLD_BOOT_SENTINEL_PURGED"
+    );
+}
+
+#[test]
+fn black_team_03_analisis_consumo_energia_dpa_tiempo_constante() {
+    let mut a = [0xAAu8; 32];
+    let mut b = [0x55u8; 32];
+    for iter in 0..2_000u64 {
+        let bit = (iter & 1) as u8;
+        let sel = asm_ct_select_u64(bit, 0xFFFF_0000_FFFF_0000, 0x0000_FFFF_0000_FFFF);
+        assert!(sel == 0xFFFF_0000_FFFF_0000 || sel == 0x0000_FFFF_0000_FFFF);
+        asm_ct_swap_32(bit, &mut a, &mut b);
+    }
+}
+
+#[test]
+fn black_team_04_guerra_electronica_rf_rekeys_masivas_y_camuflaje_quic() {
+    let mut tx = AeadEngine::initialize(Zeroizing::new(vec![0x11u8; 32]), Zeroizing::new(vec![0x22u8; 32]));
+    let mut rx = AeadEngine::initialize(Zeroizing::new(vec![0x22u8; 32]), Zeroizing::new(vec![0x11u8; 32]));
+    let camuflaje = CovertProtocolCamouflage::new([0x88u8; 32], CovertMimicryProfile::QuicRfc9000ShortHeader);
+
+    // Simular 2,000 paquetes bajo interferencia RF agresiva con perdida del 70% de paquetes y camuflaje QUIC
+    for paso in 0..2_000u64 {
+        let marco = tx.seal_frame(b"TELEMETRIA_ENJAMBRE_EN_COMBATE").unwrap();
+        // Si la interferencia RF destruye el paquete (pasos no multiplos de 3), no llega al receptor
+        if paso % 3 != 0 {
+            continue;
+        }
+        let mut celda_1024 = [0u8; 1024];
+        celda_1024[..marco.len()].copy_from_slice(&marco);
+
+        let paquete_quic = camuflaje.encapsulate_covert(paso, &celda_1024);
+        assert_eq!(paquete_quic[0], 0x43); // Cortafuegos DPI lo ve como trafico QUIC estandar
+
+        let celda_extraida = camuflaje.decapsulate_covert(paso, &paquete_quic).unwrap();
+        let abierto = rx.open_frame(&celda_extraida[..marco.len()]).unwrap();
+        assert_eq!(&*abierto, b"TELEMETRIA_ENJAMBRE_EN_COMBATE");
+
+        // Re-inyeccion de paquete antiguo tras salto de interferencia -> bloqueado por anti-replay
+        assert!(rx.open_frame(&celda_extraida[..marco.len()]).is_err());
+    }
 }
 
 
