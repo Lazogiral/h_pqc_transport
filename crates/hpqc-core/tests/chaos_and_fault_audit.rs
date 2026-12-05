@@ -391,3 +391,12 @@ fn chaos_18_inline_assembly_constant_time_select_and_swap_zero_branches() {
     assert_eq!(a, [0x99u8; 32]);
     assert_eq!(b, [0x11u8; 32]);
 }
+
+#[test]
+fn chaos_19_cryptographic_blinding_rotates_shares_without_leaking_key() {
+    use hpqc_core::crypto_blinding::BlindedSecret32;
+    let clave = [0xA7u8; 32];
+    let mut cegada = BlindedSecret32::blind(&clave, &[0x19u8; 32]);
+    cegada.refresh_blinding(&[0x84u8; 32]);
+    assert_eq!(cegada.unblind(), clave);
+}

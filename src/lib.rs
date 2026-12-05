@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod fail_safe_policy;
 pub mod logical_deadman_heartbeat;
 pub mod anti_analysis_sentinel;
 pub mod honey_onion_decoy;

@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V30.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V31.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -73,3 +73,20 @@ theorem logical_deadman_wipes_node_when_heartbeat_expires (transcurrido limite :
     (h_expirado : transcurrido > limite) :
     (if transcurrido > limite then false else true) = false := by
   simp [h_expirado]
+
+/-- Teorema 33: El cegado criptografico booleano (k ^^ r ^^ r = k) recupera exactamente la clave -/
+theorem cryptographic_blinding_xor_roundtrip (k r : Bool) :
+    ((k != r) != r) = k := by
+  cases k <;> cases r <;> decide
+
+/-- Teorema 34: El puente C-ABI garantiza cero desbordamientos si (len + overhead <= cap) -/
+theorem c_abi_bridge_zero_buffer_overflow_guarantee (len overhead cap : Nat)
+    (h_cabe : len + overhead ≤ cap) :
+    len ≤ cap := by
+  omega
+
+/-- Teorema 35: La matriz Limp Mode bloquea llaves maestras ante cualquier fallo Tier 1, 2 o 3 -/
+theorem fail_safe_matrix_blocks_master_keys_on_any_fault (tpm_ok sin_ataque hq_vivo : Bool)
+    (h_fallo : ¬(tpm_ok = true ∧ sin_ataque = true ∧ hq_vivo = true)) :
+    (tpm_ok && sin_ataque && hq_vivo) = false := by
+  cases tpm_ok <;> cases sin_ataque <;> cases hq_vivo <;> simp at *

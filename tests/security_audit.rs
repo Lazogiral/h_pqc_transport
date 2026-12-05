@@ -1830,3 +1830,33 @@ fn audit_71_logical_deadman_heartbeat_wipes_node_on_hq_silence_or_forgery() {
     assert!(sw.process_heartbeat_or_self_destruct(Some(&p1), Duration::from_secs(5), &mut c).is_ok());
     assert_eq!(sw.process_heartbeat_or_self_destruct(None, Duration::from_secs(61), &mut c).unwrap_err(), "ERR_DEADMAN_HEARTBEAT_EXPIRED_NODE_WIPED");
 }
+
+#[test]
+fn audit_72_supply_chain_offline_vendor_and_frozen_sbom() {
+    assert!(std::process::Command::new("bash").arg("./vendor_lockdown_sbom.sh").status().unwrap().success());
+    assert!(std::path::Path::new("SBOM_LOCK_SHA384.json").exists());
+}
+
+#[test]
+fn audit_73_fail_safe_limp_mode_tier1_tier2_tier3_survival_matrix() {
+    use h_pqc_transport::fail_safe_policy::{evaluate_fail_safe_matrix, LimpModeTier};
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+
+    let mut c1 = ColdBootRamSentinel::seal_in_ram(b"LLAVE_MAESTRA_1").unwrap();
+    // Tier 1: fallo TPM -> sin llaves maestras, pero mantiene telemetria basica
+    let t1 = evaluate_fail_safe_matrix(false, false, true, false, &mut c1);
+    assert_eq!(t1.tier, LimpModeTier::Tier1DegradadoRestringido);
+    assert!(!t1.acceso_llaves_maestras);
+    assert!(t1.telemetria_supervivencia_activa);
+
+    // Tier 3: sin latido HQ y sin SmartCard -> auto-borrado
+    let t3 = evaluate_fail_safe_matrix(true, false, false, false, &mut c1);
+    assert_eq!(t3.tier, LimpModeTier::Tier3SoberaniaRequiereLlaveFisica);
+    assert!(c1.unseal_temporarily().is_err());
+
+    // Tier 2: ataque Cold Boot / debugger -> aislamiento panico RAM
+    let mut c2 = ColdBootRamSentinel::seal_in_ram(b"LLAVE_MAESTRA_2").unwrap();
+    let t2 = evaluate_fail_safe_matrix(true, true, true, true, &mut c2);
+    assert_eq!(t2.tier, LimpModeTier::Tier2AislamientoPanicoRam);
+    assert!(c2.unseal_temporarily().is_err());
+}
