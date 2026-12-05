@@ -121,7 +121,7 @@ impl SwarmMemberClient {
 
     pub fn open_swarm_broadcast(&self, packet: &[u8]) -> Result<Zeroizing<Vec<u8>>, &'static str> {
         if self.current_epoch == 0 || packet.len() < 68 { return Err("ERR_SWARM_PACKET_INVALID"); }
-        let pkt_epoch = u64::from_be_bytes(packet[0..8].try_into().unwrap());
+        let pkt_epoch = u64::from_be_bytes(packet.get(0..8).and_then(|s| s.try_into().ok()).ok_or("ERR_MLS_PKT_SHORT")?);
         if pkt_epoch != self.current_epoch { return Err("ERR_SWARM_EPOCH_MISMATCH_REVOKED_OR_STALE"); }
 
         let aad = &packet[0..40];

@@ -38,8 +38,8 @@ impl SiliconHybridKemInitiator {
         let mut peer_x_pk = [0u8; 32];
         peer_x_pk.copy_from_slice(&peer_ct_bundle[0..32]);
         let x_ss = X25519Secret::from(self.x25519_sk).diffie_hellman(&X25519Public::from(peer_x_pk));
-        let ct_arr = ml_kem::Ciphertext::<MlKem1024>::try_from(&peer_ct_bundle[32..HYBRID_KEM_CT_LEN]).unwrap();
-        let pq_ss = self.mlkem_dk.decapsulate(&ct_arr).unwrap();
+        let ct_arr = ml_kem::Ciphertext::<MlKem1024>::try_from(&peer_ct_bundle[32..HYBRID_KEM_CT_LEN]).unwrap_or_default();
+        let pq_ss = self.mlkem_dk.decapsulate(&ct_arr).unwrap_or_default();
         let mut h = Sha384::new();
         h.update(b"HPQC-SILICON-HYBRID-KEM-V11");
         h.update(x_ss.as_bytes());

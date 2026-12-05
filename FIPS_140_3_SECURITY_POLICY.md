@@ -1,4 +1,4 @@
-# Política de Seguridad Criptográfica FIPS 140-3 Nivel 4 (`HPQC-NEXUS V32.0.0`)
+# Política de Seguridad Criptográfica FIPS 140-3 Nivel 4 (`HPQC-NEXUS V33.0.0`)
 
 ## 1. Límites del Módulo Criptográfico
 * **Límite de Software:** `crates/hpqc-core` (`#![no_std]`, `#![deny(unsafe_code)]`) y `h_pqc_transport` compilados con `--locked` y SBOM congelado (`SBOM_LOCK_SHA384.json`).

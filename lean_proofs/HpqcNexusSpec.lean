@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V32.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V33.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -97,3 +97,9 @@ theorem traffic_morphing_temporal_jitter_bounded (min_us max_us offset : Nat)
     (h_mod : offset ≤ max_us - min_us) :
     min_us ≤ min_us + offset ∧ min_us + offset ≤ max_us := by
   omega
+
+/-- Teorema 37: La conversion segura de longitud (< 65536) impide truncamiento silencioso u16 -/
+theorem checked_u16_length_prevents_silent_truncation (n : Nat)
+    (h_valido : n ≤ 65535) :
+    n % 65536 = n := by
+  exact Nat.mod_eq_of_lt (Nat.lt_succ_of_le h_valido)

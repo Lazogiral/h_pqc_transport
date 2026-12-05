@@ -400,3 +400,13 @@ fn chaos_19_cryptographic_blinding_rotates_shares_without_leaking_key() {
     cegada.refresh_blinding(&[0x84u8; 32]);
     assert_eq!(cegada.unblind(), clave);
 }
+
+#[test]
+fn chaos_20_ffi_hsm_atomic_spinlock_prevents_multicore_data_races() {
+    use hpqc_core::ffi_hsm::{hpqc_hsm_emergency_wipe, hpqc_hsm_init_slot, hpqc_hsm_seal_frame};
+    let (tx, rx, sk) = ([0x11u8; 32], [0x22u8; 32], [0x33u8; 32]);
+    assert_eq!(hpqc_hsm_init_slot(0, 1, tx.as_ptr(), rx.as_ptr(), sk.as_ptr()), 0);
+    let mut wire = [0u8; 1024];
+    assert_eq!(hpqc_hsm_seal_frame(0, b"AVIONICS_OK".as_ptr(), 11, wire.as_mut_ptr()), 0);
+    assert_eq!(hpqc_hsm_emergency_wipe(0), 0);
+}

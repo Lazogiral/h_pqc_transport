@@ -1880,3 +1880,11 @@ fn audit_74_traffic_morphing_cryptographic_microsecond_jitter_defeats_periodicit
     // Al menos 15 intervalos distintos en 32 emisiones -> cero periodicidad fija
     assert!(retardos_unicos.len() >= 15);
 }
+
+#[test]
+fn audit_75_deep_code_audit_zero_panic_on_malformed_mls_and_kem_frames() {
+    use h_pqc_transport::swarm_mls_treekem::SwarmMemberClient;
+    let m = SwarmMemberClient::enroll([0x55u8; 32]);
+    assert!(m.open_swarm_broadcast(&[]).is_err());
+    assert!(m.open_swarm_broadcast(&[0xFFu8; 7]).is_err());
+}

@@ -14,6 +14,25 @@ struct HardwareSlot {
     signing_key: SigningKey,
 }
 
+use core::sync::atomic::{AtomicBool, Ordering};
+static HSM_BANK_LOCK: AtomicBool = AtomicBool::new(false);
+struct HsmSpinGuard;
+impl HsmSpinGuard {
+    #[inline(always)]
+    fn acquire() -> Self {
+        while HSM_BANK_LOCK.compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed).is_err() {
+            core::hint::spin_loop();
+        }
+        Self
+    }
+}
+impl Drop for HsmSpinGuard {
+    #[inline(always)]
+    fn drop(&mut self) {
+        HSM_BANK_LOCK.store(false, Ordering::Release);
+    }
+}
+
 static mut HSM_KEY_BANK: [Option<HardwareSlot>; MAX_HSM_SLOTS] = [
     None, None, None, None, None, None, None, None,
 ];
@@ -22,6 +41,7 @@ static mut HSM_KEY_BANK: [Option<HardwareSlot>; MAX_HSM_SLOTS] = [
 pub extern "C" fn hpqc_hsm_init_slot(
     slot_id: u32, epoch: u32, tx_ptr: *const u8, rx_ptr: *const u8, sign_ptr: *const u8,
 ) -> i32 {
+    let _lock = HsmSpinGuard::acquire();
     if (slot_id as usize) >= MAX_HSM_SLOTS || tx_ptr.is_null() || rx_ptr.is_null() || sign_ptr.is_null() {
         return -1;
     }
@@ -44,6 +64,7 @@ pub extern "C" fn hpqc_hsm_init_slot(
 pub extern "C" fn hpqc_hsm_seal_frame(
     slot_id: u32, plain_ptr: *const u8, plain_len: usize, out_wire_ptr: *mut u8,
 ) -> i32 {
+    let _lock = HsmSpinGuard::acquire();
     if (slot_id as usize) >= MAX_HSM_SLOTS || plain_ptr.is_null() || out_wire_ptr.is_null() {
         return -1;
     }
@@ -58,6 +79,7 @@ pub extern "C" fn hpqc_hsm_seal_frame(
 
 #[no_mangle]
 pub extern "C" fn hpqc_hsm_open_frame(slot_id: u32, wire_ptr: *mut u8, plain_len: usize) -> i32 {
+    let _lock = HsmSpinGuard::acquire();
     if (slot_id as usize) >= MAX_HSM_SLOTS || wire_ptr.is_null() { return -1; }
     unsafe {
         let Some(ref mut slot) = HSM_KEY_BANK[slot_id as usize] else { return -2 };
@@ -71,6 +93,7 @@ pub extern "C" fn hpqc_hsm_open_frame(slot_id: u32, wire_ptr: *mut u8, plain_len
 pub extern "C" fn hpqc_hsm_sign_bellcore(
     slot_id: u32, msg_ptr: *const u8, msg_len: usize, out_sig_ptr: *mut u8,
 ) -> i32 {
+    let _lock = HsmSpinGuard::acquire();
     if (slot_id as usize) >= MAX_HSM_SLOTS || msg_ptr.is_null() || out_sig_ptr.is_null() { return -1; }
     unsafe {
         let Some(ref mut slot) = HSM_KEY_BANK[slot_id as usize] else { return -2 };
@@ -104,6 +127,7 @@ pub extern "C" fn hpqc_hsm_sha384(msg_ptr: *const u8, msg_len: usize, out_48_ptr
 
 #[no_mangle]
 pub extern "C" fn hpqc_hsm_emergency_wipe(slot_id: u32) -> i32 {
+    let _lock = HsmSpinGuard::acquire();
     if (slot_id as usize) >= MAX_HSM_SLOTS { return -1; }
     unsafe {
         if let Some(ref mut slot) = HSM_KEY_BANK[slot_id as usize] {

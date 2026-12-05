@@ -76,13 +76,13 @@ fn load_or_create_identity(path: &str, pass: &str) -> HybridNodeIdentity {
 fn enqueue_stream_message(queue: &mut std::collections::VecDeque<Vec<u8>>, msg_id: u32, payload: &[u8]) {
     const MAX_FRAG: usize = 940;
     let chunks: Vec<&[u8]> = if payload.is_empty() { vec![&[]] } else { payload.chunks(MAX_FRAG).collect() };
-    let total = chunks.len() as u16;
+    let total = u16::try_from(chunks.len()).expect("Exceso de fragmentos > 65535");
     for (idx, chunk) in chunks.into_iter().enumerate() {
         let mut pkt = Vec::with_capacity(11 + chunk.len());
         pkt.push(CTRL_APP_DATA);
         pkt.push(APP_STREAM_FRAG);
         pkt.extend_from_slice(&msg_id.to_be_bytes());
-        pkt.extend_from_slice(&(idx as u16).to_be_bytes());
+        pkt.extend_from_slice(&u16::try_from(idx).unwrap_or(u16::MAX).to_be_bytes());
         pkt.extend_from_slice(&total.to_be_bytes());
         pkt.extend_from_slice(chunk);
         queue.push_back(pkt);
