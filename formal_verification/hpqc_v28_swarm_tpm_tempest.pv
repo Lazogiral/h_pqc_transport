@@ -1,4 +1,4 @@
-(* Modelo Simbolico ProVerif V29.0.0: Enjambre MLS-PQC, Bus SPI TPM 2.0 y Anti-TEMPEST *)
+(* Modelo Simbolico ProVerif V31.0.0: Enjambre MLS-PQC, Bus SPI TPM 2.0 y Anti-TEMPEST *)
 free c_spi : channel.
 free c_rf  : channel.
 
