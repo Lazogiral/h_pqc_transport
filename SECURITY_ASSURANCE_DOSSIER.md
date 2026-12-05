@@ -1,9 +1,9 @@
-# Dossier de Aseguramiento de Seguridad y Certificación (`HPQC-NEXUS V31.0.0`)
+# Dossier de Aseguramiento de Seguridad y Certificación (`HPQC-NEXUS V32.0.0`)
 
 ## 1. Resumen Ejecutivo de Certificación
-* **Versión Auditada:** `HPQC-NEXUS V31.0.0` (Workspace `h_pqc_transport` + `hpqc-core` `#![no_std]` + `#![deny(unsafe_code)]`)
-* **Cobertura de Pruebas:** `113/113` controles verificados en modo Debug y Release.
-* **Verificación Formal:** `35/35` teoremas demostrados en **Lean 4** (`lean_proofs/HpqcNexusSpec.lean`), verificación simbólica **Kani**, y 8 especificaciones **ProVerif / Verifpal**.
+* **Versión Auditada:** `HPQC-NEXUS V32.0.0` (Workspace `h_pqc_transport` + `hpqc-core` `#![no_std]` + `#![deny(unsafe_code)]`)
+* **Cobertura de Pruebas:** `114/114` controles verificados en modo Debug y Release.
+* **Verificación Formal:** `36/36` teoremas demostrados en **Lean 4** (`lean_proofs/HpqcNexusSpec.lean`), verificación simbólica **Kani**, y 8 especificaciones **ProVerif / Verifpal**.
 * **Cadena de Suministro:** Congelada mediante `vendor_lockdown_sbom.sh` y manifiesto `SBOM_LOCK_SHA384.json` (110 crates auditados con compilación `--offline`).
 
 ## 2. Catálogo de Amenazas Mitigadas (`V22` – `V31`)

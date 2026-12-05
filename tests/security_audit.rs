@@ -1860,3 +1860,23 @@ fn audit_73_fail_safe_limp_mode_tier1_tier2_tier3_survival_matrix() {
     assert_eq!(t2.tier, LimpModeTier::Tier2AislamientoPanicoRam);
     assert!(c2.unseal_temporarily().is_err());
 }
+
+#[test]
+fn audit_74_traffic_morphing_cryptographic_microsecond_jitter_defeats_periodicity() {
+    use h_pqc_transport::traffic_morphing::GhostTrafficMorpher;
+    use std::collections::HashSet;
+
+    let mut morpher = GhostTrafficMorpher::new();
+    let mut retardos_unicos = HashSet::new();
+
+    for i in 0..32u64 {
+        let payload = if i % 4 == 0 { Some(&b"PULSO_MANDO"[..]) } else { None };
+        let (celda, delay) = morpher.emit_with_temporal_jitter(payload, 50, 450).unwrap();
+        assert_eq!(celda.len(), 1024);
+        let us = delay.as_micros() as u64;
+        assert!((50..=450).contains(&us));
+        retardos_unicos.insert(us);
+    }
+    // Al menos 15 intervalos distintos en 32 emisiones -> cero periodicidad fija
+    assert!(retardos_unicos.len() >= 15);
+}

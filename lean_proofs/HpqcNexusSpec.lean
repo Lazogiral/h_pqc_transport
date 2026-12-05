@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V31.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V32.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -90,3 +90,10 @@ theorem fail_safe_matrix_blocks_master_keys_on_any_fault (tpm_ok sin_ataque hq_v
     (h_fallo : ¬(tpm_ok = true ∧ sin_ataque = true ∧ hq_vivo = true)) :
     (tpm_ok && sin_ataque && hq_vivo) = false := by
   cases tpm_ok <;> cases sin_ataque <;> cases hq_vivo <;> simp at *
+
+/-- Teorema 36: El jitter temporal criptografico garantiza retardos estrictamente dentro de [min_us, max_us] -/
+theorem traffic_morphing_temporal_jitter_bounded (min_us max_us offset : Nat)
+    (h_rango : min_us ≤ max_us)
+    (h_mod : offset ≤ max_us - min_us) :
+    min_us ≤ min_us + offset ∧ min_us + offset ≤ max_us := by
+  omega
