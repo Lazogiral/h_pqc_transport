@@ -1,4 +1,4 @@
-# Especificación Técnica del Protocolo `HPQC-NEXUS V33.0.0`
+# Especificación Técnica del Protocolo `HPQC-NEXUS V34.0.0`
 
 ## 1. Formato de Celda Isócrona y Camuflaje Espectral
 * **Celda Base (`WIRE_MTU`):** Exactamente `1,024` bytes con entropía uniforme (`> 7.99 bits/byte`).

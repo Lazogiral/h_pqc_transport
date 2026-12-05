@@ -68,3 +68,37 @@ where
     }
     Ok(result)
 }
+
+/// Mimetismo de Capa Fisica: ejecuta multiplicaciones modulares de 128 bits (imitando reduccion Montgomery
+/// de ML-KEM-1024) en hilos paralelos para camuflar la firma energetica en el osciloscopio.
+pub fn execute_with_montgomery_mimicry_masking<F, R>(
+    ballast_threads: usize,
+    crypto_op: F,
+) -> R
+where
+    F: FnOnce() -> R,
+{
+    let stop_flag = Arc::new(AtomicBool::new(false));
+    let mut handles = Vec::with_capacity(ballast_threads);
+    const KYBER_Q: u128 = 3329;
+
+    for tid in 0..ballast_threads {
+        let flag = Arc::clone(&stop_flag);
+        handles.push(thread::spawn(move || {
+            let mut acc: u128 = 0x1234_5678_9ABC_DEF0_1111_2222_3333_4444u128.wrapping_add(tid as u128);
+            let factor: u128 = 0x9E37_79B9_7F4A_7C15_F39C_C060_5CED_C835u128;
+            while !flag.load(Ordering::Relaxed) {
+                acc = acc.wrapping_mul(factor) % KYBER_Q;
+                acc = acc.rotate_left(23) ^ 0x5A5A_A5A5_5A5A_A5A5_u128;
+                let _ = core::hint::black_box(acc);
+            }
+        }));
+    }
+
+    let res = crypto_op();
+    stop_flag.store(true, Ordering::Relaxed);
+    for h in handles {
+        let _ = h.join();
+    }
+    res
+}

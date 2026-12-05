@@ -65,3 +65,53 @@ impl GhostTrafficMorpher {
         Ok((cell, delay))
     }
 }
+
+impl GhostTrafficMorpher {
+    /// Distribucion Gaussiana (aproximacion Irwin-Hall de 12 muestras criptograficas)
+    /// para variar tanto la longitud del paquete [520..1380B] como el retardo temporal.
+    pub fn next_gaussian_chameleon_packet(
+        &mut self,
+        orden_real: Option<&[u8]>,
+        media_us: u64,
+        desviacion_us: u64,
+    ) -> Result<(Zeroizing<Vec<u8>>, std::time::Duration), &'static str> {
+        let rng = SystemRandom::new();
+        let mut muestras = [0u16; 12];
+        let mut raw = [0u8; 24];
+        rng.fill(&mut raw).map_err(|_| "ERR_RNG_GAUSS")?;
+        for i in 0..12 {
+            muestras[i] = u16::from_le_bytes([raw[i * 2], raw[i * 2 + 1]]);
+        }
+        // Suma normalizada en [0..12*65535], centrada en 6*65535 (campana de Gauss discreta)
+        let suma: u64 = muestras.iter().map(|&x| x as u64).sum();
+        let norm_0_to_1000 = (suma * 1000) / (12 * 65535); // campana centrada en ~500
+
+        let min_len = 520usize;
+        let max_len = 1380usize;
+        let payload_len = orden_real.map(|d| d.len()).unwrap_or(0);
+        if payload_len + 4 > max_len {
+            return Err("ERR_GAUSS_PAYLOAD_TOO_LARGE");
+        }
+        let target_len = (min_len + ((max_len - min_len) * (norm_0_to_1000 as usize)) / 1000)
+            .max(payload_len + 4);
+
+        let mut pkt = Zeroizing::new(vec![0u8; target_len]);
+        rng.fill(&mut *pkt).map_err(|_| "ERR_RNG_GAUSS_FILL")?;
+        if let Some(datos) = orden_real {
+            pkt[0] = 0xC7;
+            let lb = (datos.len() as u16).to_be_bytes();
+            pkt[1] = lb[0];
+            pkt[2] = lb[1];
+            pkt[3..3 + datos.len()].copy_from_slice(datos);
+            self.celdas_reales_emitidas += 1;
+        } else {
+            pkt[0] &= 0x7F; // bit alto 0 -> paquete fantasma indistinguible en entropia
+            self.celdas_fantasma_emitidas += 1;
+        }
+
+        // Retardo gaussiano centrado en media_us +- desviacion_us
+        let delta = ((norm_0_to_1000 as i64 - 500) * (desviacion_us as i64)) / 250;
+        let delay_us = (media_us as i64 + delta).max(10) as u64;
+        Ok((pkt, std::time::Duration::from_micros(delay_us)))
+    }
+}

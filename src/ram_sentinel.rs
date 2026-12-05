@@ -122,3 +122,25 @@ impl ColdBootRamSentinel {
         Ok(zeroize::Zeroizing::new(pt.to_vec()))
     }
 }
+
+/// Sobrescritura forense de RAM en 7 pasadas destructivas (aleatorio + patrones complementarios + ceros)
+/// para anular remanencia fisica ante congelacion con nitrogeno liquido (Cold Boot).
+pub fn forensic_7pass_ram_shred(target: &mut [u8]) {
+    let rng = ring::rand::SystemRandom::new();
+    let patrones: [u8; 4] = [0xFF, 0x00, 0xAA, 0x55];
+    for pass in 0..7usize {
+        if pass == 0 || pass == 5 {
+            let _ = ring::rand::SecureRandom::fill(&rng, target);
+        } else if pass == 6 {
+            for b in target.iter_mut() {
+                unsafe { core::ptr::write_volatile(b, 0x00); }
+            }
+        } else {
+            let pat = patrones[(pass - 1) % patrones.len()];
+            for b in target.iter_mut() {
+                unsafe { core::ptr::write_volatile(b, pat); }
+            }
+        }
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+    }
+}

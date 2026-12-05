@@ -1888,3 +1888,40 @@ fn audit_75_deep_code_audit_zero_panic_on_malformed_mls_and_kem_frames() {
     assert!(m.open_swarm_broadcast(&[]).is_err());
     assert!(m.open_swarm_broadcast(&[0xFFu8; 7]).is_err());
 }
+
+#[test]
+fn audit_76_gaussian_chameleon_morphing_and_embedded_lsb_honey_stego() {
+    use h_pqc_transport::honey_onion_decoy::HoneyOnionPacket;
+    use h_pqc_transport::traffic_morphing::GhostTrafficMorpher;
+    use std::collections::HashSet;
+
+    let mut morph = GhostTrafficMorpher::new();
+    let mut longitudes = HashSet::new();
+    for i in 0..24 {
+        let ord = if i % 3 == 0 { Some(&b"ORDEN_CAMALEON"[..]) } else { None };
+        let (pkt, delay) = morph.next_gaussian_chameleon_packet(ord, 300, 150).unwrap();
+        assert!((520..=1380).contains(&pkt.len()));
+        assert!(delay.as_micros() >= 10);
+        longitudes.insert(pkt.len());
+    }
+    assert!(longitudes.len() >= 8);
+
+    let (k_senuelo, k_real) = ([0x22u8; 32], [0x88u8; 32]);
+    let senuelo = b"COORDENADAS_SERVIDOR_RESPALDO: 192.168.14.88 | ESTADO: NOMINAL_BOT_METEO";
+    let real = b"OBJETIVO_ALPHA_99";
+    let portadora = HoneyOnionPacket::seal_embedded_stego_decoy(&k_senuelo, &k_real, senuelo, real).unwrap();
+    assert_eq!(&*HoneyOnionPacket::extract_embedded_stego_decoy(&portadora, &k_senuelo, &k_real, real.len()).unwrap(), real);
+}
+
+#[test]
+fn audit_77_forensic_7pass_ram_shred_and_montgomery_power_mimicry() {
+    use h_pqc_transport::ram_sentinel::forensic_7pass_ram_shred;
+    use h_pqc_transport::tempest_physical_compliance::execute_with_montgomery_mimicry_masking;
+
+    let mut zona_clave = [0xDEu8; 64];
+    forensic_7pass_ram_shred(&mut zona_clave);
+    assert_eq!(zona_clave, [0x00u8; 64]);
+
+    let out = execute_with_montgomery_mimicry_masking(2, || 0x1337_BEEFu64);
+    assert_eq!(out, 0x1337_BEEF);
+}
