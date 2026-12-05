@@ -36,3 +36,16 @@ impl BlackCiphertextBus {
         Ok(RedPlaintextBus { classified_command: plain })
     }
 }
+
+impl RedPlaintextBus {
+    /// Transicion lineal destructiva: consume el mensaje en claro (ZeroizeOnDrop inmediato)
+    /// en el mismo instante en que nace el marco cifrado del dominio Black.
+    pub fn consume_and_cross_to_black(
+        self,
+        engine: &mut AeadEngine,
+    ) -> Result<BlackCiphertextBus, &'static str> {
+        let black = self.cross_to_black_via_crypto_bridge(engine)?;
+        drop(self); // Destruccion determinista del bufer en claro en el dominio Red
+        Ok(black)
+    }
+}

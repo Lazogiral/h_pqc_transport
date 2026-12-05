@@ -478,3 +478,35 @@ fn chaos_24_photonic_canary_fires_irreversible_efuse_burn_on_single_photon() {
     );
     assert!(guard.efuse_burned_irreversible);
 }
+
+#[test]
+fn chaos_25_tme_authenticated_line_blocks_dram_rowhammer_bitflip() {
+    use hpqc_core::tme_ram_encryption::TmeMemoryController;
+    let tme = TmeMemoryController::new([0xA5u8; 32]);
+    let mut line = tme.store_authenticated_to_ram(0x1000_2000, &[0x99u8; 32]);
+    assert_eq!(tme.load_authenticated_from_ram(0x1000_2000, &line).unwrap(), [0x99u8; 32]);
+
+    // Simular impacto cosmico o Rowhammer de 1 bit en la celda DRAM fisica
+    line.ciphertext[17] ^= 0x01;
+    assert_eq!(
+        tme.load_authenticated_from_ram(0x1000_2000, &line).unwrap_err(),
+        "ERR_TME_RAM_INTEGRITY_BITFLIP_OR_REMAP_DETECTED"
+    );
+}
+
+#[test]
+fn chaos_26_photonic_canary_annihilates_coupled_tme_register_key() {
+    use hpqc_core::photonic_canary::{HardwareCanaryTelemetry, SiliconEfuseCanaryGuard};
+    use hpqc_core::tme_ram_encryption::TmeMemoryController;
+
+    let mut guard = SiliconEfuseCanaryGuard::new();
+    let mut tme = TmeMemoryController::new([0xFFu8; 32]);
+    let line = tme.store_authenticated_to_ram(0x4000, &[0x55u8; 32]);
+
+    assert!(guard.evaluate_and_annihilate_coupled_tme(
+        &HardwareCanaryTelemetry { photons_detected: 1, temperature_celsius: 25, core_voltage_mv: 3300 },
+        &mut tme
+    ).is_err());
+    // La llave TME quedo aniquilada junto con el eFuse -> imposible descifrar la RAM
+    assert!(tme.load_authenticated_from_ram(0x4000, &line).is_err());
+}

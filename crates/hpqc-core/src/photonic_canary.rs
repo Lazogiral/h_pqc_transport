@@ -39,3 +39,19 @@ impl SiliconEfuseCanaryGuard {
         Ok(())
     }
 }
+
+impl SiliconEfuseCanaryGuard {
+    /// Aniquilacion acoplada: si salta el sensor fotonico/termico/voltaje, quema el eFuse
+    /// Y destruye en el mismo instante la llave de registros del controlador TME.
+    pub fn evaluate_and_annihilate_coupled_tme(
+        &mut self,
+        tele: &HardwareCanaryTelemetry,
+        tme_ctrl: &mut crate::tme_ram_encryption::TmeMemoryController,
+    ) -> Result<(), &'static str> {
+        if let Err(reason) = self.evaluate_sensors(tele) {
+            zeroize::Zeroize::zeroize(tme_ctrl);
+            return Err(reason);
+        }
+        Ok(())
+    }
+}

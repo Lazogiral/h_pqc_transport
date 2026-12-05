@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V37.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V38.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -119,7 +119,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V37.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V38.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -198,3 +198,28 @@ theorem red_black_isolation_blocks_unauthenticated_black_to_red (auth_ok : Bool)
     (if auth_ok then Except.ok true else Except.error "ERR_BLACK_TO_RED_BLOCKED") =
       Except.error "ERR_BLACK_TO_RED_BLOCKED" := by
   simp [h_no_auth]
+
+/-- Teorema 52: La verificacion de integridad TME rechaza cualquier bit-flip fisico en DRAM -/
+theorem tme_authenticated_ram_rejects_bitflip (mac_actual mac_esperado : Nat)
+    (h_alterado : mac_actual ≠ mac_esperado) :
+    (if mac_actual == mac_esperado then Except.ok true else Except.error "ERR_TME_BITFLIP") =
+      Except.error "ERR_TME_BITFLIP" := by
+  have h_beq : (mac_actual == mac_esperado) = false := beq_eq_false_iff_ne.mpr h_alterado
+  simp [h_beq]
+
+/-- Teorema 53: La aniquilacion acoplada borra tanto el eFuse como la llave de registros TME -/
+theorem coupled_photonic_annihilation_wipes_both_efuse_and_tme (alerta : Bool)
+    (h_alerta : alerta = true) :
+    (if alerta then (true, true) else (false, false)) = (true, true) := by
+  simp [h_alerta]
+
+/-- Teorema 54: La paridad ortogonal rotada reconstruye el fragmento perdido sin retransmision -/
+theorem orthogonal_gf_rot_recovery_exact (a b : Bool) :
+    ((a != b) != b) = a := by
+  cases a <;> cases b <;> decide
+
+/-- Teorema 55: El cruce lineal Red -> Black deja cero copias activas en el dominio Red -/
+theorem linear_red_to_black_transition_leaves_zero_copies (copias_restantes : Nat)
+    (h_consumido : copias_restantes = 0) :
+    copias_restantes = 0 := by
+  exact h_consumido

@@ -44,3 +44,42 @@ impl TmeMemoryController {
         out
     }
 }
+
+pub struct TmeAuthenticatedLine {
+    pub ciphertext: [u8; 32],
+    pub integrity_mac: u64,
+}
+
+impl TmeMemoryController {
+    fn compute_line_mac(&self, phys_addr: u64, ciphertext: &[u8; 32]) -> u64 {
+        let mut h: u64 = 0xcbf29ce484222325 ^ phys_addr.rotate_left(13);
+        for (i, b) in self.cpu_register_key.iter().chain(ciphertext.iter()).enumerate() {
+            h ^= (*b as u64).wrapping_add(i as u64);
+            h = h.wrapping_mul(0x100000001b3).rotate_left(7);
+        }
+        h
+    }
+
+    /// Escribe en RAM fisica con cifrado + sello de integridad ligado a la direccion fisica (anti-Rowhammer)
+    #[inline(never)]
+    pub fn store_authenticated_to_ram(&self, phys_addr: u64, plaintext: &[u8; 32]) -> TmeAuthenticatedLine {
+        let mut ciphertext = [0u8; 32];
+        self.store_encrypted_to_ram(phys_addr, plaintext, &mut ciphertext);
+        let integrity_mac = self.compute_line_mac(phys_addr, &ciphertext);
+        TmeAuthenticatedLine { ciphertext, integrity_mac }
+    }
+
+    /// Verifica integridad antes de descifrar: rechaza cualquier bit-flip fisico en DRAM o reubicacion de direccion
+    #[inline(never)]
+    pub fn load_authenticated_from_ram(
+        &self,
+        phys_addr: u64,
+        line: &TmeAuthenticatedLine,
+    ) -> Result<[u8; 32], &'static str> {
+        let expected = self.compute_line_mac(phys_addr, &line.ciphertext);
+        if expected != line.integrity_mac {
+            return Err("ERR_TME_RAM_INTEGRITY_BITFLIP_OR_REMAP_DETECTED");
+        }
+        Ok(self.load_decrypted_from_ram(phys_addr, &line.ciphertext))
+    }
+}

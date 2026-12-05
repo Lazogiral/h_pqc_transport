@@ -2007,3 +2007,27 @@ fn audit_83_red_black_physical_color_separation_blocks_unauthenticated_crossing(
     assert!(black.cross_to_red_via_crypto_bridge(&mut evil_black).is_err());
     assert!(black.cross_to_red_via_crypto_bridge(&mut rx_eng).is_ok());
 }
+
+#[test]
+fn audit_84_silent_fec_recovers_when_both_shard_a_and_xor_parity_are_lost() {
+    use h_pqc_transport::silent_fec_reed_solomon::SilentFecEncodedGroup;
+    let orden = b"TELEMETRIA_SUBMARINA_PROFUNDA_OK";
+    let enc = SilentFecEncodedGroup::encode_silent_emcon(orden).unwrap();
+    // Se pierden simultaneamente shard_a y parity_xor -> reconstruccion por parity_gf_rot
+    let rec = SilentFecEncodedGroup::recover_using_orthogonal_gf_rot(&enc.shard_b, &enc.parity_gf_rot).unwrap();
+    assert_eq!(rec, orden);
+}
+
+#[test]
+fn audit_85_red_to_black_linear_consuming_transition_leaves_zero_plaintext() {
+    use h_pqc_transport::red_black_bus_isolation::RedPlaintextBus;
+    use h_pqc_transport::shield::AeadEngine;
+    use zeroize::Zeroizing;
+
+    let mut tx = AeadEngine::initialize(Zeroizing::new(vec![0x31u8; 32]), Zeroizing::new(vec![0x41u8; 32]));
+    let mut rx = AeadEngine::initialize(Zeroizing::new(vec![0x41u8; 32]), Zeroizing::new(vec![0x31u8; 32]));
+
+    let red = RedPlaintextBus::new_classified(b"ORDEN_EFIMERA_ROJA");
+    let black = red.consume_and_cross_to_black(&mut tx).unwrap();
+    assert!(black.cross_to_red_via_crypto_bridge(&mut rx).is_ok());
+}

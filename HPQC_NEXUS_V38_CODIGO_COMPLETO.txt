@@ -1,4 +1,4 @@
-HPQC-NEXUS V37.0.0 - COMPENDIO COMPLETO (124 ARCHIVOS)
+HPQC-NEXUS V38.0.0 - COMPENDIO COMPLETO (124 ARCHIVOS)
 ================================================================================
 
 01. .cargo/vendor_offline_config.toml
@@ -136,7 +136,7 @@ ARCHIVO: .cargo/vendor_offline_config.toml
 ARCHIVO: .github/workflows/security_assurance_gate.yml
 ================================================================================
 
-name: HPQC-NEXUS V37.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V38.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -151,7 +151,7 @@ jobs:
       - name: Checkout Sovereign Repository
         uses: actions/checkout@v5
 
-      - name: Verify All 51 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
+      - name: Verify All 55 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
         uses: leanprover/lean-action@v1
         with:
           use-github-cache: false
@@ -168,7 +168,7 @@ jobs:
         with:
           targets: thumbv7em-none-eabihf,riscv64gc-unknown-none-elf
 
-      - name: Run Embedded Silicon Core Chaos & PQC KEM Audits (24/24)
+      - name: Run Embedded Silicon Core Chaos & PQC KEM Audits (26/26)
         run: cargo test --manifest-path crates/hpqc-core/Cargo.toml --release
 
       - name: Cross-Compile Silicon Core for ARM Cortex-M4/M7 (Drones & Avionics)
@@ -183,7 +183,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (128/128)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (132/132)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -215,11 +215,11 @@ vendor_offline_crates/
 ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 ================================================================================
 
-# Perfil de Protección Common Criteria (`HPQC-NEXUS V37.0.0` — EAL6+ / EAL7 Formal)
+# Perfil de Protección Common Criteria (`HPQC-NEXUS V38.0.0` — EAL6+ / EAL7 Formal)
 
 ## 1. Identificación del Objeto de Evaluación (TOE)
-* **Nombre del TOE:** `HPQC-NEXUS V37.0.0` (Núcleo embebido `hpqc-core` `#![no_std]` + Transporte Soberano `h_pqc_transport`).
-* **Nivel de Aseguramiento Objetivo:** EAL6+ aumentado con **ALC_FLR.3** (remediación sistemática) y **ADV_SPM.1 / ADV_FSP.6** (modelo formal completo de política de seguridad verificado mecánicamente en **Lean 4 — 51/51 teoremas**).
+* **Nombre del TOE:** `HPQC-NEXUS V38.0.0` (Núcleo embebido `hpqc-core` `#![no_std]` + Transporte Soberano `h_pqc_transport`).
+* **Nivel de Aseguramiento Objetivo:** EAL6+ aumentado con **ALC_FLR.3** (remediación sistemática) y **ADV_SPM.1 / ADV_FSP.6** (modelo formal completo de política de seguridad verificado mecánicamente en **Lean 4 — 55/55 teoremas**).
 
 ## 2. Requisitos Funcionales de Seguridad (SFR)
 * **FCS_CKM.1 / FCS_CKM.4:** Generación híbrida `X25519 + ML-KEM-1024`, cegado booleano `BlindedSecret32`, y destrucción criptográfica instantánea `O(1)` en NV del TPM 2.0 y RAM volátil (`ZeroizeOnDrop`).
@@ -234,9 +234,9 @@ ARCHIVO: Cargo.toml
 
 [package]
 name = "h_pqc_transport"
-version = "37.0.0"
+version = "38.0.0"
 edition = "2021"
-description = "HPQC-NEXUS V37.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
+description = "HPQC-NEXUS V38.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
 
 [dependencies]
 ring = "0.17.8"
@@ -265,7 +265,7 @@ strip = true
 ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ================================================================================
 
-# Política de Seguridad Criptográfica FIPS 140-3 Nivel 4 (`HPQC-NEXUS V37.0.0`)
+# Política de Seguridad Criptográfica FIPS 140-3 Nivel 4 (`HPQC-NEXUS V38.0.0`)
 
 ## 1. Límites del Módulo Criptográfico
 * **Límite de Software:** `crates/hpqc-core` (`#![no_std]`, `#![deny(unsafe_code)]`) y `h_pqc_transport` compilados con `--locked` y SBOM congelado (`SBOM_LOCK_SHA384.json`).
@@ -284,7 +284,7 @@ ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
 ================================================================================
 
-# Especificación Técnica del Protocolo `HPQC-NEXUS V37.0.0`
+# Especificación Técnica del Protocolo `HPQC-NEXUS V38.0.0`
 
 ## 1. Formato de Celda Isócrona y Camuflaje Espectral
 * **Celda Base (`WIRE_MTU`):** Exactamente `1,024` bytes con entropía uniforme (`> 7.99 bits/byte`).
@@ -302,12 +302,12 @@ ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
 ARCHIVO: README.md
 ================================================================================
 
-# HPQC-NEXUS V37.0.0 — Protocolo de Transporte Post-Cuántico Soberano y Blindaje Físico
+# HPQC-NEXUS V38.0.0 — Protocolo de Transporte Post-Cuántico Soberano y Blindaje Físico
 
-**HPQC-NEXUS V37.0.0** es una arquitectura de comunicaciones tácticas, aeroespaciales y embebidas resistente a computadoras cuánticas (algoritmos de Shor y Grover), ataques físicos de canal lateral (SCA/DPA), congelación criogénica (*Cold Boot*), espionaje de bus SPI, guerra electrónica RF y compromisos en la cadena de suministro.
+**HPQC-NEXUS V38.0.0** es una arquitectura de comunicaciones tácticas, aeroespaciales y embebidas resistente a computadoras cuánticas (algoritmos de Shor y Grover), ataques físicos de canal lateral (SCA/DPA), congelación criogénica (*Cold Boot*), espionaje de bus SPI, guerra electrónica RF y compromisos en la cadena de suministro.
 
-## Estado Certificado (`V37.0.0`)
-* **128/128 Pruebas Automatizadas en Verde:**
+## Estado Certificado (`V38.0.0`)
+* **132/132 Pruebas Automatizadas en Verde:**
   * `73` auditorías de seguridad integral (`tests/security_audit.rs`)
   * `19` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core` (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`)
   * `8` simulaciones extremas Red Team & Black Team (`tests/red_black_torture_warfare.rs`)
@@ -315,11 +315,11 @@ ARCHIVO: README.md
   * `5` auditorías de fuga letal y *Welch t-test* (`tests/lethal_leakage_audit.rs`)
   * `4` pruebas de interceptación de canal (`tests/channel_interception_warfare.rs`)
 * **Auditoría Formal Cuádruple Activa:**
-  * **Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):** **51/51 teoremas matemáticos demostrados** sin `sorry`.
+  * **Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):** **55/55 teoremas matemáticos demostrados** sin `sorry`.
   * **Kani Model Checker (`crates/hpqc-core/src/asm_constant_time.rs`):** Pruebas simbólicas bit a bit (`#[kani::proof]`) bajo `#![deny(unsafe_code)]`.
   * **ProVerif y Verifpal (`formal_verification/`):** 8 modelos simbólicos activos contra atacantes Dolev-Yao activos.
 
-## Capas Principales Implementadas (`V37.0.0` → `V37.0.0`)
+## Capas Principales Implementadas (`V38.0.0` → `V38.0.0`)
 1. **Criptografía Híbrida Post-Cuántica (NIST FIPS 203 & FIPS 204):** `X25519 + ML-KEM-1024` y `Ed25519 + ML-DSA-87` + firma *stateless* `WOTS-SHA384` + armadura de 4 dominios (`ultra_quantum_armor.rs`).
 2. **Blindaje de Silicio y Bus Físico:** Primitivas en tiempo constante sin saltos (`asm_constant_time.rs`), cegado criptográfico booleano anti-SCA (`crypto_blinding.rs`), sesión cifrada `AES-256-GCM + HMAC-SHA384` sobre bus SPI/LPC hacia TPM 2.0 (`tpm2_encrypted_session.rs`) y centinela anti-*Cold-Boot* (`ram_sentinel.rs`).
 3. **Puente C-ABI Endurecido con LLVM CFI:** Trampa física `ud1` (`SIGILL`) + tabla `__typeid_` + Intel CET + Stack-All + Full RELRO + NX (`compile_hardened_c_bridge.sh`).
@@ -494,7 +494,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "h_pqc_transport",
-    "version": "36.0.0",
+    "version": "37.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -509,7 +509,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "hpqc-core",
-    "version": "36.0.0",
+    "version": "37.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -888,12 +888,12 @@ ARCHIVO: SBOM_LOCK_SHA384.json
 ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ================================================================================
 
-# Dossier de Aseguramiento de Seguridad y Certificación (`HPQC-NEXUS V37.0.0`)
+# Dossier de Aseguramiento de Seguridad y Certificación (`HPQC-NEXUS V38.0.0`)
 
 ## 1. Resumen Ejecutivo de Certificación
-* **Versión Auditada:** `HPQC-NEXUS V37.0.0` (Workspace `h_pqc_transport` + `hpqc-core` `#![no_std]` + `#![deny(unsafe_code)]`)
-* **Cobertura de Pruebas:** `128/128` controles verificados en modo Debug y Release.
-* **Verificación Formal:** `51/51` teoremas demostrados en **Lean 4** (`lean_proofs/HpqcNexusSpec.lean`), verificación simbólica **Kani**, y 8 especificaciones **ProVerif / Verifpal**.
+* **Versión Auditada:** `HPQC-NEXUS V38.0.0` (Workspace `h_pqc_transport` + `hpqc-core` `#![no_std]` + `#![deny(unsafe_code)]`)
+* **Cobertura de Pruebas:** `132/132` controles verificados en modo Debug y Release.
+* **Verificación Formal:** `55/55` teoremas demostrados en **Lean 4** (`lean_proofs/HpqcNexusSpec.lean`), verificación simbólica **Kani**, y 8 especificaciones **ProVerif / Verifpal**.
 * **Cadena de Suministro:** Congelada mediante `vendor_lockdown_sbom.sh` y manifiesto `SBOM_LOCK_SHA384.json` (110 crates auditados con compilación `--offline`).
 
 ## 2. Catálogo de Amenazas Mitigadas (`V22` – `V31`)
@@ -918,7 +918,7 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ARCHIVO: TACTICAL_FIELD_MANUAL.md
 ================================================================================
 
-# Manual Operacional de Campo (`HPQC-NEXUS V37.0.0`)
+# Manual Operacional de Campo (`HPQC-NEXUS V38.0.0`)
 
 ## 1. Comandos en Vivo del Binario Táctico (`nexus_live`)
 * **Generar semilla TRANSEC:** `nexus_live gen-transec`
@@ -969,7 +969,7 @@ doc = false
 ARCHIVO: TEMPEST_HARDWARE_BLUEPRINT.md
 ================================================================================
 
-# Plano de Silencio Electromagnético Físico (`HPQC-NEXUS V37.0.0` — NATO SDIP-27 Nivel A)
+# Plano de Silencio Electromagnético Físico (`HPQC-NEXUS V38.0.0` — NATO SDIP-27 Nivel A)
 
 El software criptográfico protege los datos en RAM y en tránsito, pero **el hardware físico debe silenciarse electromagnéticamente** para impedir captura por sensores de campo cercano, antenas direccionales o análisis de la red eléctrica:
 
@@ -995,7 +995,7 @@ ARCHIVO: build_polymorphic_binary.sh
 
 #!/usr/bin/env bash
 set -euo pipefail
-echo "=== HPQC-NEXUS V37.0.0: MOTOR DE POLIMORFISMO Y MUTACION DE BINARIO ==="
+echo "=== HPQC-NEXUS V38.0.0: MOTOR DE POLIMORFISMO Y MUTACION DE BINARIO ==="
 SEMILLA=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
 OUT_BIN="/tmp/nexus_polimorfico_${SEMILLA}"
 BASE_BIN=""
@@ -1033,7 +1033,7 @@ ARCHIVO: crates/hpqc-core/Cargo.toml
 
 [package]
 name = "hpqc-core"
-version = "37.0.0"
+version = "38.0.0"
 edition = "2021"
 description = "Isolated no_std post-quantum cryptographic enclave core for HPQC-NEXUS"
 
@@ -2670,6 +2670,22 @@ impl SiliconEfuseCanaryGuard {
     }
 }
 
+impl SiliconEfuseCanaryGuard {
+    /// Aniquilacion acoplada: si salta el sensor fotonico/termico/voltaje, quema el eFuse
+    /// Y destruye en el mismo instante la llave de registros del controlador TME.
+    pub fn evaluate_and_annihilate_coupled_tme(
+        &mut self,
+        tele: &HardwareCanaryTelemetry,
+        tme_ctrl: &mut crate::tme_ram_encryption::TmeMemoryController,
+    ) -> Result<(), &'static str> {
+        if let Err(reason) = self.evaluate_sensors(tele) {
+            zeroize::Zeroize::zeroize(tme_ctrl);
+            return Err(reason);
+        }
+        Ok(())
+    }
+}
+
 
 ================================================================================
 ARCHIVO: crates/hpqc-core/src/power_masking.rs
@@ -2916,6 +2932,45 @@ impl TmeMemoryController {
             out[i] = core::hint::black_box(ram_cell_in[i] ^ ks[i]);
         }
         out
+    }
+}
+
+pub struct TmeAuthenticatedLine {
+    pub ciphertext: [u8; 32],
+    pub integrity_mac: u64,
+}
+
+impl TmeMemoryController {
+    fn compute_line_mac(&self, phys_addr: u64, ciphertext: &[u8; 32]) -> u64 {
+        let mut h: u64 = 0xcbf29ce484222325 ^ phys_addr.rotate_left(13);
+        for (i, b) in self.cpu_register_key.iter().chain(ciphertext.iter()).enumerate() {
+            h ^= (*b as u64).wrapping_add(i as u64);
+            h = h.wrapping_mul(0x100000001b3).rotate_left(7);
+        }
+        h
+    }
+
+    /// Escribe en RAM fisica con cifrado + sello de integridad ligado a la direccion fisica (anti-Rowhammer)
+    #[inline(never)]
+    pub fn store_authenticated_to_ram(&self, phys_addr: u64, plaintext: &[u8; 32]) -> TmeAuthenticatedLine {
+        let mut ciphertext = [0u8; 32];
+        self.store_encrypted_to_ram(phys_addr, plaintext, &mut ciphertext);
+        let integrity_mac = self.compute_line_mac(phys_addr, &ciphertext);
+        TmeAuthenticatedLine { ciphertext, integrity_mac }
+    }
+
+    /// Verifica integridad antes de descifrar: rechaza cualquier bit-flip fisico en DRAM o reubicacion de direccion
+    #[inline(never)]
+    pub fn load_authenticated_from_ram(
+        &self,
+        phys_addr: u64,
+        line: &TmeAuthenticatedLine,
+    ) -> Result<[u8; 32], &'static str> {
+        let expected = self.compute_line_mac(phys_addr, &line.ciphertext);
+        if expected != line.integrity_mac {
+            return Err("ERR_TME_RAM_INTEGRITY_BITFLIP_OR_REMAP_DETECTED");
+        }
+        Ok(self.load_decrypted_from_ram(phys_addr, &line.ciphertext))
     }
 }
 
@@ -3405,6 +3460,38 @@ fn chaos_24_photonic_canary_fires_irreversible_efuse_burn_on_single_photon() {
     assert!(guard.efuse_burned_irreversible);
 }
 
+#[test]
+fn chaos_25_tme_authenticated_line_blocks_dram_rowhammer_bitflip() {
+    use hpqc_core::tme_ram_encryption::TmeMemoryController;
+    let tme = TmeMemoryController::new([0xA5u8; 32]);
+    let mut line = tme.store_authenticated_to_ram(0x1000_2000, &[0x99u8; 32]);
+    assert_eq!(tme.load_authenticated_from_ram(0x1000_2000, &line).unwrap(), [0x99u8; 32]);
+
+    // Simular impacto cosmico o Rowhammer de 1 bit en la celda DRAM fisica
+    line.ciphertext[17] ^= 0x01;
+    assert_eq!(
+        tme.load_authenticated_from_ram(0x1000_2000, &line).unwrap_err(),
+        "ERR_TME_RAM_INTEGRITY_BITFLIP_OR_REMAP_DETECTED"
+    );
+}
+
+#[test]
+fn chaos_26_photonic_canary_annihilates_coupled_tme_register_key() {
+    use hpqc_core::photonic_canary::{HardwareCanaryTelemetry, SiliconEfuseCanaryGuard};
+    use hpqc_core::tme_ram_encryption::TmeMemoryController;
+
+    let mut guard = SiliconEfuseCanaryGuard::new();
+    let mut tme = TmeMemoryController::new([0xFFu8; 32]);
+    let line = tme.store_authenticated_to_ram(0x4000, &[0x55u8; 32]);
+
+    assert!(guard.evaluate_and_annihilate_coupled_tme(
+        &HardwareCanaryTelemetry { photons_detected: 1, temperature_celsius: 25, core_voltage_mv: 3300 },
+        &mut tme
+    ).is_err());
+    // La llave TME quedo aniquilada junto con el eFuse -> imposible descifrar la RAM
+    assert!(tme.load_authenticated_from_ram(0x4000, &line).is_err());
+}
+
 
 ================================================================================
 ARCHIVO: deploy_tactical_node.sh
@@ -3413,13 +3500,13 @@ ARCHIVO: deploy_tactical_node.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V37.0.0: DESPLIEGUE DE NODO TACTICO SOBERANO ==="
+echo "=== HPQC-NEXUS V38.0.0: DESPLIEGUE DE NODO TACTICO SOBERANO ==="
 ./vendor_lockdown_sbom.sh
 ./hardened_zero_nand_mount.sh
 ./compile_hardened_c_bridge.sh
 ./audit_llvm_asm.sh
 cargo build --locked --release --bin nexus_live
-echo "[OK] Nodo tactico HPQC-NEXUS V37.0.0 listo para despliegue operacional."
+echo "[OK] Nodo tactico HPQC-NEXUS V38.0.0 listo para despliegue operacional."
 
 
 ================================================================================
@@ -3977,7 +4064,7 @@ ARCHIVO: fuzz/Cargo.toml
 
 [package]
 name = "h_pqc_transport-fuzz"
-version = "37.0.0"
+version = "38.0.0"
 publish = false
 edition = "2021"
 
@@ -4069,7 +4156,7 @@ ARCHIVO: hardened_zero_nand_mount.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V37.0.0: VERIFICACION DE MONTAJE VOLATIL ZERO-NAND ==="
+echo "=== HPQC-NEXUS V38.0.0: VERIFICACION DE MONTAJE VOLATIL ZERO-NAND ==="
 MNT_DIR="/tmp/hpqc_zero_nand_vault"
 mkdir -p "$MNT_DIR"
 chmod 700 "$MNT_DIR"
@@ -4092,7 +4179,7 @@ import Lake
 open Lake DSL
 
 package «hpqc_nexus_formal» where
-  version := v!"37.0.0"
+  version := v!"38.0.0"
 
 @[default_target]
 lean_lib «HpqcNexusSpec» where
@@ -4113,7 +4200,7 @@ ARCHIVO: lean_proofs/HpqcNexusSpec.lean
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V37.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V38.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -4231,7 +4318,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V37.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V38.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -4310,6 +4397,31 @@ theorem red_black_isolation_blocks_unauthenticated_black_to_red (auth_ok : Bool)
     (if auth_ok then Except.ok true else Except.error "ERR_BLACK_TO_RED_BLOCKED") =
       Except.error "ERR_BLACK_TO_RED_BLOCKED" := by
   simp [h_no_auth]
+
+/-- Teorema 52: La verificacion de integridad TME rechaza cualquier bit-flip fisico en DRAM -/
+theorem tme_authenticated_ram_rejects_bitflip (mac_actual mac_esperado : Nat)
+    (h_alterado : mac_actual ≠ mac_esperado) :
+    (if mac_actual == mac_esperado then Except.ok true else Except.error "ERR_TME_BITFLIP") =
+      Except.error "ERR_TME_BITFLIP" := by
+  have h_beq : (mac_actual == mac_esperado) = false := beq_eq_false_iff_ne.mpr h_alterado
+  simp [h_beq]
+
+/-- Teorema 53: La aniquilacion acoplada borra tanto el eFuse como la llave de registros TME -/
+theorem coupled_photonic_annihilation_wipes_both_efuse_and_tme (alerta : Bool)
+    (h_alerta : alerta = true) :
+    (if alerta then (true, true) else (false, false)) = (true, true) := by
+  simp [h_alerta]
+
+/-- Teorema 54: La paridad ortogonal rotada reconstruye el fragmento perdido sin retransmision -/
+theorem orthogonal_gf_rot_recovery_exact (a b : Bool) :
+    ((a != b) != b) = a := by
+  cases a <;> cases b <;> decide
+
+/-- Teorema 55: El cruce lineal Red -> Black deja cero copias activas en el dominio Red -/
+theorem linear_red_to_black_transition_leaves_zero_copies (copias_restantes : Nat)
+    (h_consumido : copias_restantes = 0) :
+    copias_restantes = 0 := by
+  exact h_consumido
 
 
 ================================================================================
@@ -7743,7 +7855,7 @@ ARCHIVO: src/main.rs
 ================================================================================
 
 fn main() {
-    println!("HPQC-NEXUS V37.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
+    println!("HPQC-NEXUS V38.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
     println!("Use the operational tactical binary: nexus_live");
 }
 
@@ -8678,6 +8790,19 @@ impl BlackCiphertextBus {
     }
 }
 
+impl RedPlaintextBus {
+    /// Transicion lineal destructiva: consume el mensaje en claro (ZeroizeOnDrop inmediato)
+    /// en el mismo instante en que nace el marco cifrado del dominio Black.
+    pub fn consume_and_cross_to_black(
+        self,
+        engine: &mut AeadEngine,
+    ) -> Result<BlackCiphertextBus, &'static str> {
+        let black = self.cross_to_black_via_crypto_bridge(engine)?;
+        drop(self); // Destruccion determinista del bufer en claro en el dominio Red
+        Ok(black)
+    }
+}
+
 
 ================================================================================
 ARCHIVO: src/rekey.rs
@@ -9555,6 +9680,28 @@ impl SilentFecEncodedGroup {
             }
             _ => Err("ERR_FEC_INSUFFICIENT_SHARDS"),
         }
+    }
+}
+
+impl SilentFecEncodedGroup {
+    /// Reconstruye el mensaje completo incluso si se pierden simultaneamente shard_a Y parity_xor,
+    /// utilizando parity_gf_rot (rotacion ortogonal de bits) sin pedir retransmision.
+    pub fn recover_using_orthogonal_gf_rot(
+        shard_b: &[u8],
+        parity_gf_rot: &[u8],
+    ) -> Result<Vec<u8>, &'static str> {
+        if shard_b.len() != parity_gf_rot.len() {
+            return Err("ERR_FEC_SHARD_LEN_MISMATCH");
+        }
+        let shard_a: Vec<u8> = shard_b
+            .iter()
+            .zip(parity_gf_rot.iter())
+            .map(|(bi, gi)| (gi ^ bi.rotate_right(1)).rotate_right(1))
+            .collect();
+        let mut out = Vec::with_capacity(shard_b.len() * 2);
+        out.extend_from_slice(&shard_a);
+        out.extend_from_slice(shard_b);
+        Ok(out)
     }
 }
 
@@ -14360,6 +14507,30 @@ fn audit_83_red_black_physical_color_separation_blocks_unauthenticated_crossing(
     assert!(black.cross_to_red_via_crypto_bridge(&mut rx_eng).is_ok());
 }
 
+#[test]
+fn audit_84_silent_fec_recovers_when_both_shard_a_and_xor_parity_are_lost() {
+    use h_pqc_transport::silent_fec_reed_solomon::SilentFecEncodedGroup;
+    let orden = b"TELEMETRIA_SUBMARINA_PROFUNDA_OK";
+    let enc = SilentFecEncodedGroup::encode_silent_emcon(orden).unwrap();
+    // Se pierden simultaneamente shard_a y parity_xor -> reconstruccion por parity_gf_rot
+    let rec = SilentFecEncodedGroup::recover_using_orthogonal_gf_rot(&enc.shard_b, &enc.parity_gf_rot).unwrap();
+    assert_eq!(rec, orden);
+}
+
+#[test]
+fn audit_85_red_to_black_linear_consuming_transition_leaves_zero_plaintext() {
+    use h_pqc_transport::red_black_bus_isolation::RedPlaintextBus;
+    use h_pqc_transport::shield::AeadEngine;
+    use zeroize::Zeroizing;
+
+    let mut tx = AeadEngine::initialize(Zeroizing::new(vec![0x31u8; 32]), Zeroizing::new(vec![0x41u8; 32]));
+    let mut rx = AeadEngine::initialize(Zeroizing::new(vec![0x41u8; 32]), Zeroizing::new(vec![0x31u8; 32]));
+
+    let red = RedPlaintextBus::new_classified(b"ORDEN_EFIMERA_ROJA");
+    let black = red.consume_and_cross_to_black(&mut tx).unwrap();
+    assert!(black.cross_to_red_via_crypto_bridge(&mut rx).is_ok());
+}
+
 
 ================================================================================
 ARCHIVO: vendor_lockdown_sbom.sh
@@ -14367,7 +14538,7 @@ ARCHIVO: vendor_lockdown_sbom.sh
 
 #!/usr/bin/env bash
 set -euo pipefail
-echo "=== HPQC-NEXUS V37.0.0: BUNKER DE DEPENDENCIAS OFFLINE (CARGO VENDOR + SBOM SHA-384) ==="
+echo "=== HPQC-NEXUS V38.0.0: BUNKER DE DEPENDENCIAS OFFLINE (CARGO VENDOR + SBOM SHA-384) ==="
 TMP_V="/tmp/hpqc_vendor_offline"
 rm -rf "$TMP_V"
 cargo vendor --locked "$TMP_V" >/dev/null

@@ -58,3 +58,25 @@ impl SilentFecEncodedGroup {
         }
     }
 }
+
+impl SilentFecEncodedGroup {
+    /// Reconstruye el mensaje completo incluso si se pierden simultaneamente shard_a Y parity_xor,
+    /// utilizando parity_gf_rot (rotacion ortogonal de bits) sin pedir retransmision.
+    pub fn recover_using_orthogonal_gf_rot(
+        shard_b: &[u8],
+        parity_gf_rot: &[u8],
+    ) -> Result<Vec<u8>, &'static str> {
+        if shard_b.len() != parity_gf_rot.len() {
+            return Err("ERR_FEC_SHARD_LEN_MISMATCH");
+        }
+        let shard_a: Vec<u8> = shard_b
+            .iter()
+            .zip(parity_gf_rot.iter())
+            .map(|(bi, gi)| (gi ^ bi.rotate_right(1)).rotate_right(1))
+            .collect();
+        let mut out = Vec::with_capacity(shard_b.len() * 2);
+        out.extend_from_slice(&shard_a);
+        out.extend_from_slice(shard_b);
+        Ok(out)
+    }
+}
