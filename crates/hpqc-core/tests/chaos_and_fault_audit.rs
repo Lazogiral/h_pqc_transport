@@ -510,3 +510,17 @@ fn chaos_26_photonic_canary_annihilates_coupled_tme_register_key() {
     // La llave TME quedo aniquilada junto con el eFuse -> imposible descifrar la RAM
     assert!(tme.load_authenticated_from_ram(0x4000, &line).is_err());
 }
+
+#[test]
+fn chaos_27_dual_rail_constant_hamming_weight_anti_dpa() {
+    use hpqc_core::dual_rail_sca_mask::DualRailConstantHamming32;
+    let ceros = DualRailConstantHamming32::encode(&[0x00u8; 32]);
+    let unos = DualRailConstantHamming32::encode(&[0xFFu8; 32]);
+    let mix = DualRailConstantHamming32::encode(&[0xA5u8; 32]);
+
+    // Peso de Hamming identico (256 bits) sin importar si la clave son ceros o unos
+    assert_eq!(ceros.constant_hamming_weight(), 256);
+    assert_eq!(unos.constant_hamming_weight(), 256);
+    assert_eq!(mix.constant_hamming_weight(), 256);
+    assert_eq!(mix.decode_verified().unwrap(), [0xA5u8; 32]);
+}

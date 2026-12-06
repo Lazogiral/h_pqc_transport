@@ -2031,3 +2031,62 @@ fn audit_85_red_to_black_linear_consuming_transition_leaves_zero_plaintext() {
     let black = red.consume_and_cross_to_black(&mut tx).unwrap();
     assert!(black.cross_to_red_via_crypto_bridge(&mut rx).is_ok());
 }
+
+#[test]
+fn audit_86_heterogeneous_multi_vendor_hsm_quorum_blocks_single_fab_monoculture() {
+    use h_pqc_transport::heterogeneous_hsm_quorum::{
+        reconstruct_from_heterogeneous_vendors, HardwareSiliconVendor, HeterogeneousHsmShare,
+    };
+
+    // Rechaza monocultivo de un solo fabricante
+    let monocultivo = [
+        HeterogeneousHsmShare { vendor: HardwareSiliconVendor::RiscVOpenFabA, share_bytes: [0x11u8; 32] },
+        HeterogeneousHsmShare { vendor: HardwareSiliconVendor::RiscVOpenFabA, share_bytes: [0x22u8; 32] },
+        HeterogeneousHsmShare { vendor: HardwareSiliconVendor::ArmTrustZoneFabB, share_bytes: [0x33u8; 32] },
+    ];
+    assert!(reconstruct_from_heterogeneous_vendors(&monocultivo).is_err());
+
+    // Aprueba quorum de 3 fabricantes y paises distintos
+    let heterogeneo = [
+        HeterogeneousHsmShare { vendor: HardwareSiliconVendor::RiscVOpenFabA, share_bytes: [0x11u8; 32] },
+        HeterogeneousHsmShare { vendor: HardwareSiliconVendor::ArmTrustZoneFabB, share_bytes: [0x22u8; 32] },
+        HeterogeneousHsmShare { vendor: HardwareSiliconVendor::FpgaSovereignFabC, share_bytes: [0x44u8; 32] },
+    ];
+    assert_eq!(*reconstruct_from_heterogeneous_vendors(&heterogeneo).unwrap(), [0x77u8; 32]);
+}
+
+#[test]
+fn audit_87_cryptographic_geofence_purges_ram_when_captured_node_leaves_zone() {
+    use h_pqc_transport::crypto_geofence_seal::{derive_geofenced_mission_key, OperationalGeoFence};
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use ring::hmac;
+
+    let fence = OperationalGeoFence {
+        min_lat_microdeg: -33_500_000,
+        max_lat_microdeg: -33_400_000,
+        min_lon_microdeg: -70_700_000,
+        max_lon_microdeg: -70_600_000,
+        zone_id: 7,
+    };
+    let beacon_key = [0x88u8; 32];
+    let sign_coords = |lat: i64, lon: i64| -> Vec<u8> {
+        let k = hmac::Key::new(hmac::HMAC_SHA384, &beacon_key);
+        let mut msg = 7u32.to_be_bytes().to_vec();
+        msg.extend_from_slice(&lat.to_be_bytes());
+        msg.extend_from_slice(&lon.to_be_bytes());
+        hmac::sign(&k, &msg).as_ref().to_vec()
+    };
+
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"CLAVE_DRON_EN_MISION").unwrap();
+    // Dentro de la zona operativa -> clave derivada correctamente
+    let mac_ok = sign_coords(-33_450_000, -70_650_000);
+    assert!(derive_geofenced_mission_key(&[0x12u8; 32], &beacon_key, -33_450_000, -70_650_000, &mac_ok, &fence, &mut centinela).is_ok());
+
+    // Dron capturado y trasladado fuera de la geo-cerca -> bloqueo y purga inmediata de RAM
+    let mac_fuera = sign_coords(-35_000_000, -71_000_000);
+    assert_eq!(
+        derive_geofenced_mission_key(&[0x12u8; 32], &beacon_key, -35_000_000, -71_000_000, &mac_fuera, &fence, &mut centinela).unwrap_err(),
+        "ERR_NODE_OUTSIDE_GEOFENCE_CAPTURED_RAM_PURGED"
+    );
+    assert_eq!(centinela.unseal_temporarily().unwrap_err(), "ERR_COLD_BOOT_SENTINEL_PURGED");
+}

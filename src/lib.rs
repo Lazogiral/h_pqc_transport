@@ -1,4 +1,6 @@
 #![allow(dead_code)]
+pub mod crypto_geofence_seal;
+pub mod heterogeneous_hsm_quorum;
 pub mod red_black_bus_isolation;
 pub mod silent_fec_reed_solomon;
 pub mod organic_ip_less_mesh;

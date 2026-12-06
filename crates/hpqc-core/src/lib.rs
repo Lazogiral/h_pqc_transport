@@ -326,3 +326,5 @@ pub mod data_diode;
 pub mod tme_ram_encryption;
 
 pub mod photonic_canary;
+
+pub mod dual_rail_sca_mask;

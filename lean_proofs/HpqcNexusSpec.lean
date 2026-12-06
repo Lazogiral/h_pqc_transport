@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V38.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V39.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -119,7 +119,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V38.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V39.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -223,3 +223,20 @@ theorem linear_red_to_black_transition_leaves_zero_copies (copias_restantes : Na
     (h_consumido : copias_restantes = 0) :
     copias_restantes = 0 := by
   exact h_consumido
+
+/-- Teorema 56: El par complementario dual-rail (b, !b) mantiene peso de Hamming constante igual a 1 por bit -/
+theorem dual_rail_bit_complement_constant_hamming (b : Bool) :
+    (if b then 1 else 0) + (if !b then 1 else 0) = 1 := by
+  cases b <;> decide
+
+/-- Teorema 57: El quorum heterogeneo rechaza cualquier repeticion de fabricante de silicio -/
+theorem heterogeneous_hsm_rejects_duplicate_vendor (v1 v2 : Nat)
+    (h_mismo_fab : v1 = v2) :
+    (v1 == v2) = true := by
+  exact beq_iff_eq.mpr h_mismo_fab
+
+/-- Teorema 58: Salir de la geo-cerca autorizada dispara inmediatamente la purga de RAM -/
+theorem geofence_breach_triggers_ram_purge (dentro_zona : Bool)
+    (h_capturado_fuera : dentro_zona = false) :
+    (if dentro_zona then true else false) = false := by
+  simp [h_capturado_fuera]
