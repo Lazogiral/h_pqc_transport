@@ -492,7 +492,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "h_pqc_transport",
-    "version": "39.0.0",
+    "version": "40.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -507,7 +507,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "hpqc-core",
-    "version": "39.0.0",
+    "version": "40.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -3549,7 +3549,7 @@ ARCHIVO: formal_verification/hpqc_nexus.pv
 ================================================================================
 
 (* ============================================================================ *)
-(* HPQC-NEXUS V38.0.0 — Formal Symbolic Model in ProVerif (INRIA)                *)
+(* HPQC-NEXUS V40.0.0 — Formal Symbolic Model in ProVerif (INRIA)                *)
 (* Unbounded Sessions, Dolev-Yao Active Attacker, Injective Mutual Auth & PFS   *)
 (* ============================================================================ *)
 
@@ -3665,7 +3665,7 @@ ARCHIVO: formal_verification/hpqc_nexus.vp
 attacker[active]
 
 // =========================================================================
-// HPQC-NEXUS V38.0.0 - MODELO FORMAL BLINDADO CONTRA CRUCE DE SESIONES
+// HPQC-NEXUS V40.0.0 - MODELO FORMAL BLINDADO CONTRA CRUCE DE SESIONES
 // Primitivas: X25519 + ML-KEM-1024 & Ed25519 + ML-DSA-87
 // =========================================================================
 
@@ -3944,7 +3944,7 @@ process
 ARCHIVO: formal_verification/hpqc_v22_interlock_and_quad_armor.pv
 ================================================================================
 
-(* Modelo Formal ProVerif V38.0.0: Enclavamiento Hardware Anti-ROP + Armadura 4 Dominios *)
+(* Modelo Formal ProVerif V40.0.0: Enclavamiento Hardware Anti-ROP + Armadura 4 Dominios *)
 free net: channel.
 type key.
 type secret.
@@ -3988,7 +3988,7 @@ process
 ARCHIVO: formal_verification/hpqc_v22_quad_hybrid.vp
 ================================================================================
 
-// Modelo Formal Verifpal V38.0.0: Acuerdo Cuádruple (X25519 + ML-KEM-1024 + Code-KEM + QKD)
+// Modelo Formal Verifpal V40.0.0: Acuerdo Cuádruple (X25519 + ML-KEM-1024 + Code-KEM + QKD)
 attacker[active]
 
 principal Initiator[
@@ -4033,7 +4033,7 @@ queries[
 ARCHIVO: formal_verification/hpqc_v28_swarm_tpm_tempest.pv
 ================================================================================
 
-(* Modelo Simbolico ProVerif V38.0.0: Enjambre MLS-PQC, Bus SPI TPM 2.0 y Anti-TEMPEST *)
+(* Modelo Simbolico ProVerif V40.0.0: Enjambre MLS-PQC, Bus SPI TPM 2.0 y Anti-TEMPEST *)
 free c_spi : channel.
 free c_rf  : channel.
 
@@ -4064,7 +4064,7 @@ process
 ARCHIVO: formal_verification/hpqc_v28_swarm_tpm_tempest.vp
 ================================================================================
 
-// Modelo Simbolico Verifpal V38.0.0: Bus SPI TPM 2.0 + Enjambre MLS-PQC + Anti-TEMPEST
+// Modelo Simbolico Verifpal V40.0.0: Bus SPI TPM 2.0 + Enjambre MLS-PQC + Anti-TEMPEST
 attacker[active]
 
 principal TpmChip[
@@ -4509,7 +4509,7 @@ theorem hardware_latency_snitch_purges_on_bus_mitm (latencia max_ns : Nat)
 ARCHIVO: rtl_silicon/hpqc_data_diode.v
 ================================================================================
 
-// HPQC-NEXUS V36.0.0 - Diodo de Datos Unidireccional RTL con Cerrojo Irreversible (Sticky Latch)
+// HPQC-NEXUS V40.0.0 - Diodo de Datos Unidireccional RTL con Cerrojo Irreversible (Sticky Latch)
 module hpqc_data_diode (
     input  wire        clk,
     input  wire        rst_n,
@@ -4557,7 +4557,7 @@ endmodule
 ARCHIVO: rtl_silicon/hpqc_photonic_canary_efuse.v
 ================================================================================
 
-// HPQC-NEXUS V37.0.0 - Canario Fotonico/Termico/Electrico con Quema Destructiva de eFuses
+// HPQC-NEXUS V40.0.0 - Canario Fotonico/Termico/Electrico con Quema Destructiva de eFuses
 module hpqc_photonic_canary_efuse (
     input  wire        clk,
     input  wire        rst_n,
@@ -5033,7 +5033,7 @@ async fn main() {
             router.add_route(dest_nid, next_hop);
 
             let sock = UdpSocket::bind(bind_str).await.expect("No se pudo abrir socket mesh-relay");
-            println!("[MESH-RELAY V38.0.0] Dron/Repetidor ciego activo en {} -> reenviando hacia {}", bind_str, next_hop);
+            println!("[MESH-RELAY V40.0.0] Dron/Repetidor ciego activo en {} -> reenviando hacia {}", bind_str, next_hop);
             let mut buf = [0u8; WIRE_MTU];
             loop {
                 let Ok((n, src)) = sock.recv_from(&mut buf).await else { continue };

@@ -1,4 +1,4 @@
-// Modelo Simbolico Verifpal V38.0.0: Bus SPI TPM 2.0 + Enjambre MLS-PQC + Anti-TEMPEST
+// Modelo Simbolico Verifpal V40.0.0: Bus SPI TPM 2.0 + Enjambre MLS-PQC + Anti-TEMPEST
 attacker[active]
 
 principal TpmChip[
