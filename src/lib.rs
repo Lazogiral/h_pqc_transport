@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod silicon_traitor_shield;
 pub mod crypto_geofence_seal;
 pub mod heterogeneous_hsm_quorum;
 pub mod red_black_bus_isolation;

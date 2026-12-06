@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V39.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V40.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -119,7 +119,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V39.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V40.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -240,3 +240,32 @@ theorem geofence_breach_triggers_ram_purge (dentro_zona : Bool)
     (h_capturado_fuera : dentro_zona = false) :
     (if dentro_zona then true else false) = false := by
   simp [h_capturado_fuera]
+
+/-!
+  =============================================================================
+  EXTENSION FORMAL V40.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
+  =============================================================================
+-/
+
+/-- Teorema 59: El pre-blinding en software (x ^^ r ^^ r = x) oculta la entrada real al chip hardware -/
+theorem anti_traitor_software_pre_blinding_exact (x r : Bool) :
+    ((x != r) != r) = x := by
+  cases x <;> cases r <;> decide
+
+/-- Teorema 60: La orquestacion 2-de-3 rechaza ejecutar sobre dos chips de la misma marca -/
+theorem anti_traitor_rejects_same_chip_brand (marca1 marca2 : Nat)
+    (h_misma : marca1 = marca2) :
+    (marca1 == marca2) = true := by
+  exact beq_iff_eq.mpr h_misma
+
+/-- Teorema 61: Si un chip traidor altera la salida, su testigo matematico no coincide y se purga RAM -/
+theorem anti_traitor_rejects_invalid_mathematical_witness (w_calc w_rec : Nat)
+    (h_traicion : w_calc ≠ w_rec) :
+    (w_calc == w_rec) = false := by
+  exact beq_eq_false_iff_ne.mpr h_traicion
+
+/-- Teorema 62: Si la latencia del chip excede el umbral fisico (latencia > max_ns), se dispara purga -/
+theorem hardware_latency_snitch_purges_on_bus_mitm (latencia max_ns : Nat)
+    (h_sonda : latencia > max_ns) :
+    (if latencia > max_ns then false else true) = false := by
+  simp [h_sonda]

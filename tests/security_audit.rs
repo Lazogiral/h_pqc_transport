@@ -2090,3 +2090,78 @@ fn audit_87_cryptographic_geofence_purges_ram_when_captured_node_leaves_zone() {
     );
     assert_eq!(centinela.unseal_temporarily().unwrap_err(), "ERR_COLD_BOOT_SENTINEL_PURGED");
 }
+
+#[test]
+fn audit_88_anti_traitor_shamir_2_of_3_cross_brand_witness_and_pre_blinding() {
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use h_pqc_transport::silicon_traitor_shield::{
+        execute_anti_traitor_pipeline, split_master_secret_2_of_3, ChipBrand, IsolatedHardwareChip,
+    };
+    use std::time::Duration;
+
+    let master_k = [0x5Cu8; 32];
+    let entrada = [0xA3u8; 32];
+    let shares = split_master_secret_2_of_3(&master_k).unwrap();
+    let (wk1, wk2, wk3) = ([0x11u8; 32], [0x22u8; 32], [0x33u8; 32]);
+
+    let chip_thales = IsolatedHardwareChip::provision(ChipBrand::ThalesHsmFab, 1, shares[0], wk1);
+    let chip_nitro = IsolatedHardwareChip::provision(ChipBrand::NitrokeyOpenFab, 2, shares[1], wk2);
+    let mut chip_riscv = IsolatedHardwareChip::provision(ChipBrand::RiscVSovereignFab, 3, shares[2], wk3);
+
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"RAM_ACTIVA").unwrap();
+    let res = execute_anti_traitor_pipeline(
+        &entrada,
+        [&chip_thales, &chip_nitro],
+        [&wk1, &wk2],
+        Duration::from_millis(50),
+        &mut centinela,
+    ).unwrap();
+
+    let mut esperado = [0u8; 32];
+    for i in 0..32 { esperado[i] = entrada[i] ^ master_k[i]; }
+    assert_eq!(*res, esperado);
+
+    // Si el chip RISC-V se vuelve traidor y altera 1 byte -> testigo matematico invalido y purga RAM
+    chip_riscv.traitor_corrupt_output = true;
+    assert_eq!(
+        execute_anti_traitor_pipeline(
+            &entrada,
+            [&chip_thales, &chip_riscv],
+            [&wk1, &wk3],
+            Duration::from_millis(50),
+            &mut centinela,
+        ).unwrap_err(),
+        "ERR_TRAITOR_CHIP_INVALID_MATHEMATICAL_WITNESS_RAM_PURGED"
+    );
+    assert!(centinela.unseal_temporarily().is_err());
+}
+
+#[test]
+fn audit_89_hardware_latency_snitch_detects_physical_bus_mitm_and_purges_ram() {
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use h_pqc_transport::silicon_traitor_shield::{
+        execute_anti_traitor_pipeline, split_master_secret_2_of_3, ChipBrand, IsolatedHardwareChip,
+    };
+    use std::time::Duration;
+
+    let shares = split_master_secret_2_of_3(&[0x77u8; 32]).unwrap();
+    let (wk1, wk2) = ([0x44u8; 32], [0x55u8; 32]);
+    let chip_a = IsolatedHardwareChip::provision(ChipBrand::ThalesHsmFab, 1, shares[0], wk1);
+    let mut chip_b = IsolatedHardwareChip::provision(ChipBrand::NitrokeyOpenFab, 2, shares[1], wk2);
+
+    // Simular sonda fisica en el bus que introduce 2 ms de latencia (> 100 us permitidos)
+    chip_b.simulated_mitm_delay = Duration::from_millis(2);
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"SECRETO_BUS").unwrap();
+
+    assert_eq!(
+        execute_anti_traitor_pipeline(
+            &[0x19u8; 32],
+            [&chip_a, &chip_b],
+            [&wk1, &wk2],
+            Duration::from_micros(100),
+            &mut centinela,
+        ).unwrap_err(),
+        "ERR_HARDWARE_LATENCY_SNITCH_MITM_DETECTED_RAM_PURGED"
+    );
+    assert!(centinela.unseal_temporarily().is_err());
+}

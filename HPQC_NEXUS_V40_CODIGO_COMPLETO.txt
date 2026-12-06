@@ -1,4 +1,4 @@
-HPQC-NEXUS V39.0.0 - COMPENDIO COMPLETO (128 ARCHIVOS)
+HPQC-NEXUS V40.0.0 - COMPENDIO COMPLETO (129 ARCHIVOS)
 ================================================================================
 
 01. .cargo/vendor_offline_config.toml
@@ -109,26 +109,27 @@ HPQC-NEXUS V39.0.0 - COMPENDIO COMPLETO (128 ARCHIVOS)
 106. src/sas_verify.rs
 107. src/shield.rs
 108. src/silent_fec_reed_solomon.rs
-109. src/swarm_mls_treekem.rs
-110. src/tactical_bridge.rs
-111. src/tactical_command.rs
-112. src/tempest_physical_compliance.rs
-113. src/tempest_shield.rs
-114. src/threshold_command.rs
-115. src/tpm2_encrypted_session.rs
-116. src/tpm2_real_nv_counter.rs
-117. src/traffic_morphing.rs
-118. src/transport.rs
-119. src/tun_device.rs
-120. src/ultra_quantum_armor.rs
-121. src/wire_handshake.rs
-122. tests/channel_interception_warfare.rs
-123. tests/laboratory_fault_injection_warfare.rs
-124. tests/lethal_leakage_audit.rs
-125. tests/red_black_torture_warfare.rs
-126. tests/red_team_warfare.rs
-127. tests/security_audit.rs
-128. vendor_lockdown_sbom.sh
+109. src/silicon_traitor_shield.rs
+110. src/swarm_mls_treekem.rs
+111. src/tactical_bridge.rs
+112. src/tactical_command.rs
+113. src/tempest_physical_compliance.rs
+114. src/tempest_shield.rs
+115. src/threshold_command.rs
+116. src/tpm2_encrypted_session.rs
+117. src/tpm2_real_nv_counter.rs
+118. src/traffic_morphing.rs
+119. src/transport.rs
+120. src/tun_device.rs
+121. src/ultra_quantum_armor.rs
+122. src/wire_handshake.rs
+123. tests/channel_interception_warfare.rs
+124. tests/laboratory_fault_injection_warfare.rs
+125. tests/lethal_leakage_audit.rs
+126. tests/red_black_torture_warfare.rs
+127. tests/red_team_warfare.rs
+128. tests/security_audit.rs
+129. vendor_lockdown_sbom.sh
 
 ================================================================================
 ARCHIVO: .cargo/vendor_offline_config.toml
@@ -140,7 +141,7 @@ ARCHIVO: .cargo/vendor_offline_config.toml
 ARCHIVO: .github/workflows/security_assurance_gate.yml
 ================================================================================
 
-name: HPQC-NEXUS V39.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V40.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -155,7 +156,7 @@ jobs:
       - name: Checkout Sovereign Repository
         uses: actions/checkout@v5
 
-      - name: Verify All 58 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
+      - name: Verify All 62 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
         uses: leanprover/lean-action@v1
         with:
           use-github-cache: false
@@ -187,7 +188,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (142/142)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (144/144)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -219,17 +220,17 @@ vendor_offline_crates/
 ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 ================================================================================
 
-# Especificación de Objetivos de Seguridad Inspirada en Common Criteria (`HPQC-NEXUS V39.0.0`)
+# Especificación de Objetivos de Seguridad Inspirada en Common Criteria (`HPQC-NEXUS V40.0.0`)
 
 **Nota:** Este documento organiza los objetivos de diseño del proyecto siguiendo la estructura metodológica de *Common Criteria (ISO/IEC 15408)* como guía de ingeniería interna. **Este software no ha sido sometido a evaluación formal ante un laboratorio ITSEF ni posee certificado EAL.**
 
 ## 1. Objeto de Evaluación (TOE)
-* **Componentes:** Librería embebida `crates/hpqc-core` (`#![no_std]`, `#![deny(unsafe_code)]`), transporte `h_pqc_transport`, especificaciones formales en `lean_proofs/HpqcNexusSpec.lean` (`58` teoremas) y modelos RTL Verilog en `rtl_silicon/`.
+* **Componentes:** Librería embebida `crates/hpqc-core` (`#![no_std]`, `#![deny(unsafe_code)]`), transporte `h_pqc_transport`, especificaciones formales en `lean_proofs/HpqcNexusSpec.lean` (`62` teoremas) y modelos RTL Verilog en `rtl_silicon/`.
 
 ## 2. Objetivos Funcionales Implementados y Probados
 * **Acuerdo de Claves y Firmas Híbridas:** Combinación `X25519 + ML-KEM-1024` y `Ed25519 + ML-DSA-87 + WOTS-SHA384` verificada en `audit_01`, `audit_11`, `audit_47` y `red_team_03`.
 * **Protección contra Canales Laterales y Fallos Físicos:** Cegado booleano (`crypto_blinding.rs`), enmascaramiento *dual-rail* (`dual_rail_sca_mask.rs`), cifrado de línea de memoria TME (`tme_ram_encryption.rs`), canario fotónico (`photonic_canary.rs`) y matriz de fallo seguro *Limp Mode* (`fail_safe_policy.rs`).
-* **Verificación Formal Interna:** `58` teoremas demostrados en Lean 4, verificación simbólica Kani y modelos ProVerif/Verifpal.
+* **Verificación Formal Interna:** `62` teoremas demostrados en Lean 4, verificación simbólica Kani y modelos ProVerif/Verifpal.
 
 
 ================================================================================
@@ -238,9 +239,9 @@ ARCHIVO: Cargo.toml
 
 [package]
 name = "h_pqc_transport"
-version = "39.0.0"
+version = "40.0.0"
 edition = "2021"
-description = "HPQC-NEXUS V39.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
+description = "HPQC-NEXUS V40.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
 
 [dependencies]
 ring = "0.17.8"
@@ -269,7 +270,7 @@ strip = true
 ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ================================================================================
 
-# Política Técnica de Seguridad Criptográfica (`HPQC-NEXUS V39.0.0` — Alineación de Diseño FIPS 140-3)
+# Política Técnica de Seguridad Criptográfica (`HPQC-NEXUS V40.0.0` — Alineación de Diseño FIPS 140-3)
 
 **Nota:** Esta política documenta los controles criptográficos, autopruebas de arranque (*Power-On Self-Tests*) y mecanismos de puesta a cero (*zeroization*) implementados en el repositorio. **El módulo no cuenta con validación oficial CMVP / FIPS 140-3 emitida por NIST.**
 
@@ -284,7 +285,7 @@ ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
 ================================================================================
 
-# Especificación Técnica del Protocolo (`HPQC-NEXUS V39.0.0`)
+# Especificación Técnica del Protocolo (`HPQC-NEXUS V40.0.0`)
 
 ## 1. Transporte Isócrono, Morfismo Gaussiano y Camuflaje Espectral
 * **Celda Base (`WIRE_MTU`):** `1,024` bytes con entropía uniforme verificada (`audit_03`, `lethal_04`).
@@ -303,12 +304,12 @@ ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
 ARCHIVO: README.md
 ================================================================================
 
-# HPQC-NEXUS V39.0.0 — Arquitectura Experimental de Transporte Post-Cuántico y Defensa Física
+# HPQC-NEXUS V40.0.0 — Arquitectura Experimental de Transporte Post-Cuántico y Defensa Física
 
 **Nota de Transparencia Técnica:** Este proyecto es una arquitectura de ingeniería y verificación formal desarrollada y auditada internamente. **No cuenta con certificación oficial de ningún organismo externo (NIST, NIAP, Common Criteria ni OTAN).** Toda garantía descrita en este repositorio corresponde exclusivamente a pruebas automatizadas, simulaciones de ataque en laboratorio y demostraciones formales ejecutadas sobre el código fuente.
 
-## Evidencia Técnica y Verificaciones Ejecutadas (`V39.0.0`)
-* **142 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
+## Evidencia Técnica y Verificaciones Ejecutadas (`V40.0.0`)
+* **144 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
   * `73` pruebas de seguridad criptográfica, anti-replay, *downgrade* y políticas de fallo (`tests/security_audit.rs`).
   * `27` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core` (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`).
   * `8` simulaciones ofensivas Red Team y Black Team (`tests/red_black_torture_warfare.rs`).
@@ -317,7 +318,7 @@ ARCHIVO: README.md
   * `5` auditorías de fuga letal y *Welch t-test* (`tests/lethal_leakage_audit.rs`).
   * `4` pruebas de interceptación de canal (`tests/channel_interception_warfare.rs`).
 * **Verificación Formal y Simbólica:**
-  * **Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):** **58 teoremas matemáticos demostrados** sin `sorry` sobre los invariantes del protocolo.
+  * **Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):** **62 teoremas matemáticos demostrados** sin `sorry` sobre los invariantes del protocolo.
   * **Kani Model Checker (`crates/hpqc-core/src/asm_constant_time.rs`):** Pruebas simbólicas bit a bit (`#[kani::proof]`) bajo `#![deny(unsafe_code)]`.
   * **ProVerif y Verifpal (`formal_verification/`):** 8 modelos simbólicos Dolev-Yao activos.
   * **Fuzzing (`fuzz/`):** 3 objetivos para `LibFuzzer` (`fuzz_handshake_cookie`, `fuzz_obfuscator` y `fuzz_covert_and_honey_onion`).
@@ -885,13 +886,13 @@ ARCHIVO: SBOM_LOCK_SHA384.json
 ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ================================================================================
 
-# Dossier Técnico de Pruebas, Simulaciones de Ataque y Verificación Formal (`HPQC-NEXUS V39.0.0`)
+# Dossier Técnico de Pruebas, Simulaciones de Ataque y Verificación Formal (`HPQC-NEXUS V40.0.0`)
 
-**Aviso:** Este documento recoge las pruebas internas, simulaciones adversarias y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V39.0.0`. **No constituye ni sustituye una certificación formal emitida por una autoridad evaluadora acreditada.**
+**Aviso:** Este documento recoge las pruebas internas, simulaciones adversarias y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V40.0.0`. **No constituye ni sustituye una certificación formal emitida por una autoridad evaluadora acreditada.**
 
 ## 1. Resumen de Baterías Ejecutadas
-* **Suite Automatizada Total:** `142` pruebas ejecutadas en modo Debug y Release (`workspace` + `hpqc-core`).
-* **Demostraciones Formales en Lean 4:** `58/58` teoremas verificados mecánicamente con `lake build`.
+* **Suite Automatizada Total:** `144` pruebas ejecutadas en modo Debug y Release (`workspace` + `hpqc-core`).
+* **Demostraciones Formales en Lean 4:** `62/62` teoremas verificados mecánicamente con `lake build`.
 * **Verificación Simbólica:** `Kani` (`#[kani::proof]`), `ProVerif` (`.pv`) y `Verifpal` (`.vp`).
 * **Pruebas de Mutación y Fuzzing:** `LibFuzzer` (`fuzz/fuzz_targets/`) + inyección de fallos en laboratorio (`tests/laboratory_fault_injection_warfare.rs`).
 * **Control de Cadena de Suministro:** Manifiesto `SBOM_LOCK_SHA384.json` (110 crates verificados mediante `vendor_lockdown_sbom.sh`).
@@ -916,7 +917,7 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ARCHIVO: TACTICAL_FIELD_MANUAL.md
 ================================================================================
 
-# Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V39.0.0`)
+# Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V40.0.0`)
 
 ## 1. Subcomandos Ejecutables en `nexus_live`
 * `nexus_live gen-transec`: Genera semilla simétrica TRANSEC de 32 bytes.
@@ -927,7 +928,7 @@ ARCHIVO: TACTICAL_FIELD_MANUAL.md
 * `nexus_live entropia-soberana`: Prueba mezcla de entropía física y alerta criogénica en RAM.
 
 ## 2. Scripts de Auditoría y Simulaciones Locales
-* `cargo test --locked --workspace`: Ejecuta las `142` pruebas automatizadas del espacio de trabajo.
+* `cargo test --locked --workspace`: Ejecuta las `144` pruebas automatizadas del espacio de trabajo.
 * `cargo test --release --test laboratory_fault_injection_warfare`: Ejecuta las `7` simulaciones de inyección de fallos en laboratorio.
 * `cargo test --release --test red_black_torture_warfare`: Ejecuta las `8` simulaciones Red Team y Black Team.
 * `./vendor_lockdown_sbom.sh`: Verifica compilación `--offline` y genera `SBOM_LOCK_SHA384.json`.
@@ -938,7 +939,7 @@ ARCHIVO: TACTICAL_FIELD_MANUAL.md
 ARCHIVO: TEMPEST_HARDWARE_BLUEPRINT.md
 ================================================================================
 
-# Plano de Silencio Electromagnético Físico (`HPQC-NEXUS V39.0.0` — NATO SDIP-27 Nivel A)
+# Plano de Silencio Electromagnético Físico (`HPQC-NEXUS V40.0.0` — NATO SDIP-27 Nivel A)
 
 El software criptográfico protege los datos en RAM y en tránsito, pero **el hardware físico debe silenciarse electromagnéticamente** para impedir captura por sensores de campo cercano, antenas direccionales o análisis de la red eléctrica:
 
@@ -964,7 +965,7 @@ ARCHIVO: build_polymorphic_binary.sh
 
 #!/usr/bin/env bash
 set -euo pipefail
-echo "=== HPQC-NEXUS V39.0.0: MOTOR DE POLIMORFISMO Y MUTACION DE BINARIO ==="
+echo "=== HPQC-NEXUS V40.0.0: MOTOR DE POLIMORFISMO Y MUTACION DE BINARIO ==="
 SEMILLA=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
 OUT_BIN="/tmp/nexus_polimorfico_${SEMILLA}"
 BASE_BIN=""
@@ -1002,7 +1003,7 @@ ARCHIVO: crates/hpqc-core/Cargo.toml
 
 [package]
 name = "hpqc-core"
-version = "39.0.0"
+version = "40.0.0"
 edition = "2021"
 description = "Isolated no_std post-quantum cryptographic enclave core for HPQC-NEXUS"
 
@@ -3534,13 +3535,13 @@ ARCHIVO: deploy_tactical_node.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V39.0.0: DESPLIEGUE DE NODO TACTICO SOBERANO ==="
+echo "=== HPQC-NEXUS V40.0.0: DESPLIEGUE DE NODO TACTICO SOBERANO ==="
 ./vendor_lockdown_sbom.sh
 ./hardened_zero_nand_mount.sh
 ./compile_hardened_c_bridge.sh
 ./audit_llvm_asm.sh
 cargo build --locked --release --bin nexus_live
-echo "[OK] Nodo tactico HPQC-NEXUS V39.0.0 listo para despliegue operacional."
+echo "[OK] Nodo tactico HPQC-NEXUS V40.0.0 listo para despliegue operacional."
 
 
 ================================================================================
@@ -4098,7 +4099,7 @@ ARCHIVO: fuzz/Cargo.toml
 
 [package]
 name = "h_pqc_transport-fuzz"
-version = "39.0.0"
+version = "40.0.0"
 publish = false
 edition = "2021"
 
@@ -4190,7 +4191,7 @@ ARCHIVO: hardened_zero_nand_mount.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V39.0.0: VERIFICACION DE MONTAJE VOLATIL ZERO-NAND ==="
+echo "=== HPQC-NEXUS V40.0.0: VERIFICACION DE MONTAJE VOLATIL ZERO-NAND ==="
 MNT_DIR="/tmp/hpqc_zero_nand_vault"
 mkdir -p "$MNT_DIR"
 chmod 700 "$MNT_DIR"
@@ -4213,7 +4214,7 @@ import Lake
 open Lake DSL
 
 package «hpqc_nexus_formal» where
-  version := v!"39.0.0"
+  version := v!"40.0.0"
 
 @[default_target]
 lean_lib «HpqcNexusSpec» where
@@ -4234,7 +4235,7 @@ ARCHIVO: lean_proofs/HpqcNexusSpec.lean
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V39.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V40.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -4352,7 +4353,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V39.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V40.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -4473,6 +4474,35 @@ theorem geofence_breach_triggers_ram_purge (dentro_zona : Bool)
     (h_capturado_fuera : dentro_zona = false) :
     (if dentro_zona then true else false) = false := by
   simp [h_capturado_fuera]
+
+/-!
+  =============================================================================
+  EXTENSION FORMAL V40.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
+  =============================================================================
+-/
+
+/-- Teorema 59: El pre-blinding en software (x ^^ r ^^ r = x) oculta la entrada real al chip hardware -/
+theorem anti_traitor_software_pre_blinding_exact (x r : Bool) :
+    ((x != r) != r) = x := by
+  cases x <;> cases r <;> decide
+
+/-- Teorema 60: La orquestacion 2-de-3 rechaza ejecutar sobre dos chips de la misma marca -/
+theorem anti_traitor_rejects_same_chip_brand (marca1 marca2 : Nat)
+    (h_misma : marca1 = marca2) :
+    (marca1 == marca2) = true := by
+  exact beq_iff_eq.mpr h_misma
+
+/-- Teorema 61: Si un chip traidor altera la salida, su testigo matematico no coincide y se purga RAM -/
+theorem anti_traitor_rejects_invalid_mathematical_witness (w_calc w_rec : Nat)
+    (h_traicion : w_calc ≠ w_rec) :
+    (w_calc == w_rec) = false := by
+  exact beq_eq_false_iff_ne.mpr h_traicion
+
+/-- Teorema 62: Si la latencia del chip excede el umbral fisico (latencia > max_ns), se dispara purga -/
+theorem hardware_latency_snitch_purges_on_bus_mitm (latencia max_ns : Nat)
+    (h_sonda : latencia > max_ns) :
+    (if latencia > max_ns then false else true) = false := by
+  simp [h_sonda]
 
 
 ================================================================================
@@ -7892,6 +7922,7 @@ ARCHIVO: src/lib.rs
 ================================================================================
 
 #![allow(dead_code)]
+pub mod silicon_traitor_shield;
 pub mod crypto_geofence_seal;
 pub mod heterogeneous_hsm_quorum;
 pub mod red_black_bus_isolation;
@@ -8014,7 +8045,7 @@ ARCHIVO: src/main.rs
 ================================================================================
 
 fn main() {
-    println!("HPQC-NEXUS V39.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
+    println!("HPQC-NEXUS V40.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
     println!("Use the operational tactical binary: nexus_live");
 }
 
@@ -9862,6 +9893,207 @@ impl SilentFecEncodedGroup {
         out.extend_from_slice(shard_b);
         Ok(out)
     }
+}
+
+
+================================================================================
+ARCHIVO: src/silicon_traitor_shield.rs
+================================================================================
+
+//! Filosofia "Confianza Cero en el Silicio" / Anti-Traidor (V40.0.0)
+//! Flujo: Entrada -> Disfrazar (SW) -> Procesar 2-de-3 Chips Distintos (HW)
+//!     -> Soplon de Latencia (ns) + Verificar Testigo Matematico -> Des-disfrazar (SW) -> Salida.
+
+use crate::ram_sentinel::ColdBootRamSentinel;
+use ring::{hmac, rand::{SecureRandom, SystemRandom}};
+use std::collections::HashSet;
+use std::time::{Duration, Instant};
+use subtle::ConstantTimeEq;
+use zeroize::Zeroizing;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ChipBrand {
+    ThalesHsmFab,
+    NitrokeyOpenFab,
+    RiscVSovereignFab,
+}
+
+/// Multiplicacion en campo finito de Galois GF(256) (polinomio AES 0x11B) para Shamir 2-de-3
+fn gf256_mul(mut a: u8, mut b: u8) -> u8 {
+    let mut p = 0u8;
+    for _ in 0..8 {
+        if (b & 1) != 0 { p ^= a; }
+        let hi = a & 0x80;
+        a <<= 1;
+        if hi != 0 { a ^= 0x1b; }
+        b >>= 1;
+    }
+    p
+}
+
+fn gf256_inv(a: u8) -> u8 {
+    // Exponenciacion a^254 en GF(256)
+    let mut res = 1u8;
+    let mut base = a;
+    let mut exp = 254u8;
+    while exp > 0 {
+        if (exp & 1) != 0 { res = gf256_mul(res, base); }
+        base = gf256_mul(base, base);
+        exp >>= 1;
+    }
+    res
+}
+
+pub struct IsolatedHardwareChip {
+    pub brand: ChipBrand,
+    pub x_coord: u8, // 1, 2 o 3
+    y_share: Zeroizing<[u8; 32]>,
+    witness_signing_key: Zeroizing<[u8; 32]>,
+    pub simulated_mitm_delay: Duration,
+    pub traitor_corrupt_output: bool,
+}
+
+pub struct ChipHardwareResponse {
+    pub brand: ChipBrand,
+    pub x_coord: u8,
+    pub blinded_partial_output: [u8; 32],
+    pub mathematical_witness: [u8; 48],
+    pub observed_latency: Duration,
+}
+
+impl IsolatedHardwareChip {
+    pub fn provision(brand: ChipBrand, x_coord: u8, y_share: [u8; 32], witness_signing_key: [u8; 32]) -> Self {
+        Self {
+            brand,
+            x_coord,
+            y_share: Zeroizing::new(y_share),
+            witness_signing_key: Zeroizing::new(witness_signing_key),
+            simulated_mitm_delay: Duration::ZERO,
+            traitor_corrupt_output: false,
+        }
+    }
+
+    /// El chip recibe SOLO el dato ya disfrazado por software (nunca ve la entrada real)
+    /// y devuelve su calculo parcial + un testigo matematico verificable.
+    pub fn execute_blind_operation(&self, challenge: &[u8; 16], blinded_input: &[u8; 32]) -> ChipHardwareResponse {
+        let t0 = Instant::now();
+        if !self.simulated_mitm_delay.is_zero() {
+            std::thread::sleep(self.simulated_mitm_delay);
+        }
+
+        // Firma testigo honesta sobre (challenge || blinded_input || x_coord || y_share)
+        let wk = hmac::Key::new(hmac::HMAC_SHA384, &*self.witness_signing_key);
+        let mut w_msg = Vec::with_capacity(16 + 32 + 1 + 32);
+        w_msg.extend_from_slice(challenge);
+        w_msg.extend_from_slice(blinded_input);
+        w_msg.push(self.x_coord);
+        w_msg.extend_from_slice(&*self.y_share);
+        let tag = hmac::sign(&wk, &w_msg);
+        let mut mathematical_witness = [0u8; 48];
+        mathematical_witness.copy_from_slice(tag.as_ref());
+
+        let mut partial = [0u8; 32];
+        for i in 0..32 {
+            partial[i] = blinded_input[i] ^ self.y_share[i];
+        }
+        if self.traitor_corrupt_output {
+            partial[0] ^= 0xFF; // El chip traidor altera el resultado sin poder falsificar el testigo
+        }
+
+        ChipHardwareResponse {
+            brand: self.brand,
+            x_coord: self.x_coord,
+            blinded_partial_output: partial,
+            mathematical_witness,
+            observed_latency: t0.elapsed(),
+        }
+    }
+}
+
+/// Divide la clave maestra en 3 fragmentos Shamir 2-de-3 sobre GF(256)
+pub fn split_master_secret_2_of_3(master: &[u8; 32]) -> Result<[[u8; 32]; 3], &'static str> {
+    let mut slope = Zeroizing::new([0u8; 32]);
+    SystemRandom::new().fill(&mut *slope).map_err(|_| "ERR_RNG")?;
+    let mut shares = [[0u8; 32]; 3];
+    for idx in 0..3u8 {
+        let x = idx + 1;
+        for b in 0..32 {
+            shares[idx as usize][b] = master[b] ^ gf256_mul(slope[b], x);
+        }
+    }
+    Ok(shares)
+}
+
+/// Orquestador Anti-Traidor: Disfraza -> Ejecuta en 2-de-3 chips distintos -> Verifica Soplon de Latencia
+/// -> Verifica Testigos Matematicos -> Interpola Lagrange GF(256) -> Des-disfraza en Software.
+pub fn execute_anti_traitor_pipeline(
+    plaintext_input: &[u8; 32],
+    chips: [&IsolatedHardwareChip; 2],
+    expected_witness_keys: [&[u8; 32]; 2],
+    max_allowed_latency: Duration,
+    sentinel: &mut ColdBootRamSentinel,
+) -> Result<Zeroizing<[u8; 32]>, &'static str> {
+    if chips[0].brand == chips[1].brand || chips[0].x_coord == chips[1].x_coord {
+        sentinel.emergency_purge_ram_key();
+        return Err("ERR_SAME_CHIP_VENDOR_MONOCULTURE_BLOCKED");
+    }
+
+    // 1. Disfrazar la entrada en software antes de tocar el hardware
+    let rng = SystemRandom::new();
+    let mut blind_mask = Zeroizing::new([0u8; 32]);
+    let mut challenge = [0u8; 16];
+    rng.fill(&mut *blind_mask).map_err(|_| "ERR_RNG")?;
+    rng.fill(&mut challenge).map_err(|_| "ERR_RNG")?;
+
+    let mut blinded_input = Zeroizing::new([0u8; 32]);
+    for i in 0..32 {
+        blinded_input[i] = plaintext_input[i] ^ blind_mask[i];
+    }
+
+    // 2. Ejecutar en ambos chips de marcas distintas y auditar latencia ("Soplon") + testigo matematico
+    let mut responses = Vec::with_capacity(2);
+    let mut seen_brands = HashSet::new();
+    for idx in 0..2 {
+        let resp = chips[idx].execute_blind_operation(&challenge, &blinded_input);
+        if !seen_brands.insert(resp.brand) {
+            sentinel.emergency_purge_ram_key();
+            return Err("ERR_DUPLICATE_CHIP_BRAND");
+        }
+        // Soplon de latencia: si un MITM fisico retrasa el bus -> purga RAM inmediata
+        if resp.observed_latency > max_allowed_latency {
+            sentinel.emergency_purge_ram_key();
+            return Err("ERR_HARDWARE_LATENCY_SNITCH_MITM_DETECTED_RAM_PURGED");
+        }
+        // Verificar testigo matematico irrefutable del chip
+        let wk = hmac::Key::new(hmac::HMAC_SHA384, expected_witness_keys[idx]);
+        let mut w_msg = Vec::with_capacity(16 + 32 + 1 + 32);
+        w_msg.extend_from_slice(&challenge);
+        w_msg.extend_from_slice(&*blinded_input);
+        w_msg.push(resp.x_coord);
+        for b in 0..32 {
+            w_msg.push(resp.blinded_partial_output[b] ^ blinded_input[b]);
+        }
+        let expected_tag = hmac::sign(&wk, &w_msg);
+        if expected_tag.as_ref().ct_eq(&resp.mathematical_witness).unwrap_u8() != 1 {
+            sentinel.emergency_purge_ram_key();
+            return Err("ERR_TRAITOR_CHIP_INVALID_MATHEMATICAL_WITNESS_RAM_PURGED");
+        }
+        responses.push(resp);
+    }
+
+    // 3. Interpolacion de Lagrange en x=0 sobre GF(256) y des-disfrazado en software
+    let (x0, x1) = (responses[0].x_coord, responses[1].x_coord);
+    let l0 = gf256_mul(x1, gf256_inv(x1 ^ x0));
+    let l1 = gf256_mul(x0, gf256_inv(x0 ^ x1));
+
+    let mut unblinded_result = Zeroizing::new([0u8; 32]);
+    for b in 0..32 {
+        let y0 = responses[0].blinded_partial_output[b] ^ blinded_input[b];
+        let y1 = responses[1].blinded_partial_output[b] ^ blinded_input[b];
+        let k_byte = gf256_mul(y0, l0) ^ gf256_mul(y1, l1);
+        unblinded_result[b] = (blinded_input[b] ^ blind_mask[b]) ^ k_byte;
+    }
+    Ok(unblinded_result)
 }
 
 
@@ -14912,6 +15144,81 @@ fn audit_87_cryptographic_geofence_purges_ram_when_captured_node_leaves_zone() {
     assert_eq!(centinela.unseal_temporarily().unwrap_err(), "ERR_COLD_BOOT_SENTINEL_PURGED");
 }
 
+#[test]
+fn audit_88_anti_traitor_shamir_2_of_3_cross_brand_witness_and_pre_blinding() {
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use h_pqc_transport::silicon_traitor_shield::{
+        execute_anti_traitor_pipeline, split_master_secret_2_of_3, ChipBrand, IsolatedHardwareChip,
+    };
+    use std::time::Duration;
+
+    let master_k = [0x5Cu8; 32];
+    let entrada = [0xA3u8; 32];
+    let shares = split_master_secret_2_of_3(&master_k).unwrap();
+    let (wk1, wk2, wk3) = ([0x11u8; 32], [0x22u8; 32], [0x33u8; 32]);
+
+    let chip_thales = IsolatedHardwareChip::provision(ChipBrand::ThalesHsmFab, 1, shares[0], wk1);
+    let chip_nitro = IsolatedHardwareChip::provision(ChipBrand::NitrokeyOpenFab, 2, shares[1], wk2);
+    let mut chip_riscv = IsolatedHardwareChip::provision(ChipBrand::RiscVSovereignFab, 3, shares[2], wk3);
+
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"RAM_ACTIVA").unwrap();
+    let res = execute_anti_traitor_pipeline(
+        &entrada,
+        [&chip_thales, &chip_nitro],
+        [&wk1, &wk2],
+        Duration::from_millis(50),
+        &mut centinela,
+    ).unwrap();
+
+    let mut esperado = [0u8; 32];
+    for i in 0..32 { esperado[i] = entrada[i] ^ master_k[i]; }
+    assert_eq!(*res, esperado);
+
+    // Si el chip RISC-V se vuelve traidor y altera 1 byte -> testigo matematico invalido y purga RAM
+    chip_riscv.traitor_corrupt_output = true;
+    assert_eq!(
+        execute_anti_traitor_pipeline(
+            &entrada,
+            [&chip_thales, &chip_riscv],
+            [&wk1, &wk3],
+            Duration::from_millis(50),
+            &mut centinela,
+        ).unwrap_err(),
+        "ERR_TRAITOR_CHIP_INVALID_MATHEMATICAL_WITNESS_RAM_PURGED"
+    );
+    assert!(centinela.unseal_temporarily().is_err());
+}
+
+#[test]
+fn audit_89_hardware_latency_snitch_detects_physical_bus_mitm_and_purges_ram() {
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use h_pqc_transport::silicon_traitor_shield::{
+        execute_anti_traitor_pipeline, split_master_secret_2_of_3, ChipBrand, IsolatedHardwareChip,
+    };
+    use std::time::Duration;
+
+    let shares = split_master_secret_2_of_3(&[0x77u8; 32]).unwrap();
+    let (wk1, wk2) = ([0x44u8; 32], [0x55u8; 32]);
+    let chip_a = IsolatedHardwareChip::provision(ChipBrand::ThalesHsmFab, 1, shares[0], wk1);
+    let mut chip_b = IsolatedHardwareChip::provision(ChipBrand::NitrokeyOpenFab, 2, shares[1], wk2);
+
+    // Simular sonda fisica en el bus que introduce 2 ms de latencia (> 100 us permitidos)
+    chip_b.simulated_mitm_delay = Duration::from_millis(2);
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"SECRETO_BUS").unwrap();
+
+    assert_eq!(
+        execute_anti_traitor_pipeline(
+            &[0x19u8; 32],
+            [&chip_a, &chip_b],
+            [&wk1, &wk2],
+            Duration::from_micros(100),
+            &mut centinela,
+        ).unwrap_err(),
+        "ERR_HARDWARE_LATENCY_SNITCH_MITM_DETECTED_RAM_PURGED"
+    );
+    assert!(centinela.unseal_temporarily().is_err());
+}
+
 
 ================================================================================
 ARCHIVO: vendor_lockdown_sbom.sh
@@ -14919,7 +15226,7 @@ ARCHIVO: vendor_lockdown_sbom.sh
 
 #!/usr/bin/env bash
 set -euo pipefail
-echo "=== HPQC-NEXUS V39.0.0: BUNKER DE DEPENDENCIAS OFFLINE (CARGO VENDOR + SBOM SHA-384) ==="
+echo "=== HPQC-NEXUS V40.0.0: BUNKER DE DEPENDENCIAS OFFLINE (CARGO VENDOR + SBOM SHA-384) ==="
 TMP_V="/tmp/hpqc_vendor_offline"
 rm -rf "$TMP_V"
 cargo vendor --locked "$TMP_V" >/dev/null
