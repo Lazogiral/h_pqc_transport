@@ -1,11 +1,11 @@
-# Perfil de Protección Common Criteria (`HPQC-NEXUS V39.0.0` — EAL6+ / EAL7 Formal)
+# Especificación de Objetivos de Seguridad Inspirada en Common Criteria (`HPQC-NEXUS V39.0.0`)
 
-## 1. Identificación del Objeto de Evaluación (TOE)
-* **Nombre del TOE:** `HPQC-NEXUS V39.0.0` (Núcleo embebido `hpqc-core` `#![no_std]` + Transporte Soberano `h_pqc_transport`).
-* **Nivel de Aseguramiento Objetivo:** EAL6+ aumentado con **ALC_FLR.3** (remediación sistemática) y **ADV_SPM.1 / ADV_FSP.6** (modelo formal completo de política de seguridad verificado mecánicamente en **Lean 4 — 58/58 teoremas**).
+**Nota:** Este documento organiza los objetivos de diseño del proyecto siguiendo la estructura metodológica de *Common Criteria (ISO/IEC 15408)* como guía de ingeniería interna. **Este software no ha sido sometido a evaluación formal ante un laboratorio ITSEF ni posee certificado EAL.**
 
-## 2. Requisitos Funcionales de Seguridad (SFR)
-* **FCS_CKM.1 / FCS_CKM.4:** Generación híbrida `X25519 + ML-KEM-1024`, cegado booleano `BlindedSecret32`, y destrucción criptográfica instantánea `O(1)` en NV del TPM 2.0 y RAM volátil (`ZeroizeOnDrop`).
-* **FCS_COP.1:** Cifrado autenticado `AES-256-GCM` / `ChaCha20-Poly1305` con rotación destructiva por paquete y firmas híbridas `Ed25519 + ML-DSA-87 + WOTS-SHA384`.
-* **FPT_PHP.3 / FPT_FLS.1:** Resistencia activa contra manipulación física (bus SPI cifrado, detección criogénica `< 5 °C`, *Active Power Masking* multi-hilo) y matriz determinística de fallo seguro *Limp Mode* (Tier 1, Tier 2, Tier 3).
-* **FPT_TST.1:** Autopruebas obligatorias en el arranque (`FIPS 140-3 POST`) y atestación remota de registros `PCR 0/2/7/11`.
+## 1. Objeto de Evaluación (TOE)
+* **Componentes:** Librería embebida `crates/hpqc-core` (`#![no_std]`, `#![deny(unsafe_code)]`), transporte `h_pqc_transport`, especificaciones formales en `lean_proofs/HpqcNexusSpec.lean` (`58` teoremas) y modelos RTL Verilog en `rtl_silicon/`.
+
+## 2. Objetivos Funcionales Implementados y Probados
+* **Acuerdo de Claves y Firmas Híbridas:** Combinación `X25519 + ML-KEM-1024` y `Ed25519 + ML-DSA-87 + WOTS-SHA384` verificada en `audit_01`, `audit_11`, `audit_47` y `red_team_03`.
+* **Protección contra Canales Laterales y Fallos Físicos:** Cegado booleano (`crypto_blinding.rs`), enmascaramiento *dual-rail* (`dual_rail_sca_mask.rs`), cifrado de línea de memoria TME (`tme_ram_encryption.rs`), canario fotónico (`photonic_canary.rs`) y matriz de fallo seguro *Limp Mode* (`fail_safe_policy.rs`).
+* **Verificación Formal Interna:** `58` teoremas demostrados en Lean 4, verificación simbólica Kani y modelos ProVerif/Verifpal.

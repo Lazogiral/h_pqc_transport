@@ -88,7 +88,6 @@ impl StatelessCookieManager {
         data.extend_from_slice(peer.to_string().as_bytes());
         data.extend_from_slice(client_nonce);
         data.extend_from_slice(server_nonce);
-        data.extend_from_slice(server_nonce);
         let tag = hmac::sign(&guard.current_key, &data);
         let mut cookie = Vec::with_capacity(8 + tag.as_ref().len());
         cookie.extend_from_slice(&mono_secs.to_be_bytes());
@@ -105,7 +104,6 @@ impl StatelessCookieManager {
         data.extend_from_slice(&ts.to_be_bytes());
         data.extend_from_slice(peer.to_string().as_bytes());
         data.extend_from_slice(client_nonce);
-        data.extend_from_slice(server_nonce);
         data.extend_from_slice(server_nonce);
         if hmac::verify(&guard.current_key, &data, &cookie[8..]).is_ok() { return true; }
         if let Some(ref prev_key) = guard.previous_key {

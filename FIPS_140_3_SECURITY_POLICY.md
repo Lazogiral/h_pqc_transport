@@ -1,13 +1,9 @@
-# Política de Seguridad Criptográfica FIPS 140-3 Nivel 4 (`HPQC-NEXUS V39.0.0`)
+# Política Técnica de Seguridad Criptográfica (`HPQC-NEXUS V39.0.0` — Alineación de Diseño FIPS 140-3)
 
-## 1. Límites del Módulo Criptográfico
-* **Límite de Software:** `crates/hpqc-core` (`#![no_std]`, `#![deny(unsafe_code)]`) y `h_pqc_transport` compilados con `--locked` y SBOM congelado (`SBOM_LOCK_SHA384.json`).
-* **Límite de Hardware:** Enclave TPM 2.0 (`Tpm2EncryptedBusSession` sobre bus SPI cifrado), jaula de Faraday aterrizada y filtros EMI de línea (`TEMPEST_HARDWARE_BLUEPRINT.md`).
+**Nota:** Esta política documenta los controles criptográficos, autopruebas de arranque (*Power-On Self-Tests*) y mecanismos de puesta a cero (*zeroization*) implementados en el repositorio. **El módulo no cuenta con validación oficial CMVP / FIPS 140-3 emitida por NIST.**
 
-## 2. Algoritmos Aprobados y Híbridos Post-Cuánticos
-* **Establecimiento de Claves:** `ML-KEM-1024` (NIST FIPS 203) combinado con `X25519` mediante `HKDF-SHA384`.
-* **Firmas Digitales:** `ML-DSA-87` (NIST FIPS 204) + `Ed25519` + `WOTS-SHA384`.
+## 1. Primitivas y Controles Implementados
+* **Intercambio de Claves:** `X25519` + `ML-KEM-1024` mezclados mediante `HKDF-SHA384`.
+* **Autenticación:** `Ed25519` + `ML-DSA-87` + firma basada en *hash* `WOTS-SHA384`.
 * **Cifrado Simétrico y MAC:** `AES-256-GCM`, `ChaCha20-Poly1305` y `HMAC-SHA384`.
-
-## 3. Mitigación de Canales Laterales y Autopruebas
-* Cegado booleano `BlindedSecret32`, operaciones sin saltos condicionales (`asm_constant_time.rs`), *Active Power Masking* multi-hilo y autopruebas `run_power_on_self_tests()` obligatorias antes de procesar tráfico.
+* **Autopruebas y Borrado:** Ejecución obligatoria de `run_power_on_self_tests()` (`audit_18`), borrado volátil `ZeroizeOnDrop` y sobrescritura forense de 7 pasadas (`forensic_7pass_ram_shred` en `lab_03`).

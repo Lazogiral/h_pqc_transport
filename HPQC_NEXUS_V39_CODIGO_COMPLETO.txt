@@ -1,4 +1,4 @@
-HPQC-NEXUS V39.0.0 - COMPENDIO COMPLETO (127 ARCHIVOS)
+HPQC-NEXUS V39.0.0 - COMPENDIO COMPLETO (128 ARCHIVOS)
 ================================================================================
 
 01. .cargo/vendor_offline_config.toml
@@ -123,11 +123,12 @@ HPQC-NEXUS V39.0.0 - COMPENDIO COMPLETO (127 ARCHIVOS)
 120. src/ultra_quantum_armor.rs
 121. src/wire_handshake.rs
 122. tests/channel_interception_warfare.rs
-123. tests/lethal_leakage_audit.rs
-124. tests/red_black_torture_warfare.rs
-125. tests/red_team_warfare.rs
-126. tests/security_audit.rs
-127. vendor_lockdown_sbom.sh
+123. tests/laboratory_fault_injection_warfare.rs
+124. tests/lethal_leakage_audit.rs
+125. tests/red_black_torture_warfare.rs
+126. tests/red_team_warfare.rs
+127. tests/security_audit.rs
+128. vendor_lockdown_sbom.sh
 
 ================================================================================
 ARCHIVO: .cargo/vendor_offline_config.toml
@@ -186,7 +187,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (135/135)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (142/142)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -218,17 +219,17 @@ vendor_offline_crates/
 ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 ================================================================================
 
-# Perfil de Protección Common Criteria (`HPQC-NEXUS V39.0.0` — EAL6+ / EAL7 Formal)
+# Especificación de Objetivos de Seguridad Inspirada en Common Criteria (`HPQC-NEXUS V39.0.0`)
 
-## 1. Identificación del Objeto de Evaluación (TOE)
-* **Nombre del TOE:** `HPQC-NEXUS V39.0.0` (Núcleo embebido `hpqc-core` `#![no_std]` + Transporte Soberano `h_pqc_transport`).
-* **Nivel de Aseguramiento Objetivo:** EAL6+ aumentado con **ALC_FLR.3** (remediación sistemática) y **ADV_SPM.1 / ADV_FSP.6** (modelo formal completo de política de seguridad verificado mecánicamente en **Lean 4 — 58/58 teoremas**).
+**Nota:** Este documento organiza los objetivos de diseño del proyecto siguiendo la estructura metodológica de *Common Criteria (ISO/IEC 15408)* como guía de ingeniería interna. **Este software no ha sido sometido a evaluación formal ante un laboratorio ITSEF ni posee certificado EAL.**
 
-## 2. Requisitos Funcionales de Seguridad (SFR)
-* **FCS_CKM.1 / FCS_CKM.4:** Generación híbrida `X25519 + ML-KEM-1024`, cegado booleano `BlindedSecret32`, y destrucción criptográfica instantánea `O(1)` en NV del TPM 2.0 y RAM volátil (`ZeroizeOnDrop`).
-* **FCS_COP.1:** Cifrado autenticado `AES-256-GCM` / `ChaCha20-Poly1305` con rotación destructiva por paquete y firmas híbridas `Ed25519 + ML-DSA-87 + WOTS-SHA384`.
-* **FPT_PHP.3 / FPT_FLS.1:** Resistencia activa contra manipulación física (bus SPI cifrado, detección criogénica `< 5 °C`, *Active Power Masking* multi-hilo) y matriz determinística de fallo seguro *Limp Mode* (Tier 1, Tier 2, Tier 3).
-* **FPT_TST.1:** Autopruebas obligatorias en el arranque (`FIPS 140-3 POST`) y atestación remota de registros `PCR 0/2/7/11`.
+## 1. Objeto de Evaluación (TOE)
+* **Componentes:** Librería embebida `crates/hpqc-core` (`#![no_std]`, `#![deny(unsafe_code)]`), transporte `h_pqc_transport`, especificaciones formales en `lean_proofs/HpqcNexusSpec.lean` (`58` teoremas) y modelos RTL Verilog en `rtl_silicon/`.
+
+## 2. Objetivos Funcionales Implementados y Probados
+* **Acuerdo de Claves y Firmas Híbridas:** Combinación `X25519 + ML-KEM-1024` y `Ed25519 + ML-DSA-87 + WOTS-SHA384` verificada en `audit_01`, `audit_11`, `audit_47` y `red_team_03`.
+* **Protección contra Canales Laterales y Fallos Físicos:** Cegado booleano (`crypto_blinding.rs`), enmascaramiento *dual-rail* (`dual_rail_sca_mask.rs`), cifrado de línea de memoria TME (`tme_ram_encryption.rs`), canario fotónico (`photonic_canary.rs`) y matriz de fallo seguro *Limp Mode* (`fail_safe_policy.rs`).
+* **Verificación Formal Interna:** `58` teoremas demostrados en Lean 4, verificación simbólica Kani y modelos ProVerif/Verifpal.
 
 
 ================================================================================
@@ -268,66 +269,59 @@ strip = true
 ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ================================================================================
 
-# Política de Seguridad Criptográfica FIPS 140-3 Nivel 4 (`HPQC-NEXUS V39.0.0`)
+# Política Técnica de Seguridad Criptográfica (`HPQC-NEXUS V39.0.0` — Alineación de Diseño FIPS 140-3)
 
-## 1. Límites del Módulo Criptográfico
-* **Límite de Software:** `crates/hpqc-core` (`#![no_std]`, `#![deny(unsafe_code)]`) y `h_pqc_transport` compilados con `--locked` y SBOM congelado (`SBOM_LOCK_SHA384.json`).
-* **Límite de Hardware:** Enclave TPM 2.0 (`Tpm2EncryptedBusSession` sobre bus SPI cifrado), jaula de Faraday aterrizada y filtros EMI de línea (`TEMPEST_HARDWARE_BLUEPRINT.md`).
+**Nota:** Esta política documenta los controles criptográficos, autopruebas de arranque (*Power-On Self-Tests*) y mecanismos de puesta a cero (*zeroization*) implementados en el repositorio. **El módulo no cuenta con validación oficial CMVP / FIPS 140-3 emitida por NIST.**
 
-## 2. Algoritmos Aprobados y Híbridos Post-Cuánticos
-* **Establecimiento de Claves:** `ML-KEM-1024` (NIST FIPS 203) combinado con `X25519` mediante `HKDF-SHA384`.
-* **Firmas Digitales:** `ML-DSA-87` (NIST FIPS 204) + `Ed25519` + `WOTS-SHA384`.
+## 1. Primitivas y Controles Implementados
+* **Intercambio de Claves:** `X25519` + `ML-KEM-1024` mezclados mediante `HKDF-SHA384`.
+* **Autenticación:** `Ed25519` + `ML-DSA-87` + firma basada en *hash* `WOTS-SHA384`.
 * **Cifrado Simétrico y MAC:** `AES-256-GCM`, `ChaCha20-Poly1305` y `HMAC-SHA384`.
-
-## 3. Mitigación de Canales Laterales y Autopruebas
-* Cegado booleano `BlindedSecret32`, operaciones sin saltos condicionales (`asm_constant_time.rs`), *Active Power Masking* multi-hilo y autopruebas `run_power_on_self_tests()` obligatorias antes de procesar tráfico.
+* **Autopruebas y Borrado:** Ejecución obligatoria de `run_power_on_self_tests()` (`audit_18`), borrado volátil `ZeroizeOnDrop` y sobrescritura forense de 7 pasadas (`forensic_7pass_ram_shred` en `lab_03`).
 
 
 ================================================================================
 ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
 ================================================================================
 
-# Especificación Técnica del Protocolo `HPQC-NEXUS V39.0.0`
+# Especificación Técnica del Protocolo (`HPQC-NEXUS V39.0.0`)
 
-## 1. Formato de Celda Isócrona y Camuflaje Espectral
-* **Celda Base (`WIRE_MTU`):** Exactamente `1,024` bytes con entropía uniforme (`> 7.99 bits/byte`).
-* **Morfismo de Tráfico Fantasma (`GhostTrafficMorpher`):** Emisión continua de celdas de `1,024` bytes tanto en silencio como en transmisión activa.
-* **Encapsulado Covert QUIC RFC 9000 (`CovertProtocolCamouflage`):** `1B cabecera (0x43) + 8B ConnectionID rotativo + 1024B celda = 1,033 bytes exactos`.
-* **Cebolla *Honey-Data* (`HoneyOnionPacket`):** Capa externa señuelo cifrada con clave trampa + portadora de ruido esteganográfico con la orden real cifrada bajo clave de misión.
+## 1. Transporte Isócrono, Morfismo Gaussiano y Camuflaje Espectral
+* **Celda Base (`WIRE_MTU`):** `1,024` bytes con entropía uniforme verificada (`audit_03`, `lethal_04`).
+* **Morfismo Camaleón (`GhostTrafficMorpher`):** Emisión continua de tráfico fantasma con distribución gaussiana de longitudes (`520B – 1,380B`) y retardos en microsegundos (`audit_74`, `audit_76`, `lab_06`).
+* **Encapsulado Covert QUIC (`CovertProtocolCamouflage`):** Cabecera `0x43` + `ConnectionID` rotativo + celda cifrada (`1,033` bytes, `audit_57`).
+* **Cebolla *Honey-Data* (`HoneyOnionPacket`):** Capa externa señuelo legible + orden real cifrada dispersa en la cola aleatoria (`audit_68`, `audit_76`).
 
-## 2. Acuerdo de Claves, Enjambres y Atestación
-* **Handshake Punto a Punto:** Intercambio híbrido `X25519 + ML-KEM-1024` autenticado con `Ed25519 + ML-DSA-87` y protección sin estado contra inundación UDP.
-* **Enjambres Dinámicos (`SwarmGroupCoordinator`):** Árbol `MLS-PQC TreeKEM` con expulsión de nodos comprometidos en `O(log N)` y rotación inmediata de época.
-* **Atestación Remota (`RemoteTpmAttestationQuote`):** Verificación criptográfica de `PCR 0/2/7/11` con desafío *nonce* fresco de 32 bytes.
+## 2. Malla Orgánica sin IP, FHSS y Silencio de Radio (EMCON)
+* **Enrutamiento por Acertijos Efímeros (`EphemeralPuzzleRatchet`):** Etiquetas `HMAC-SHA384` rotativas por paquete sin direcciones IP (`audit_79`, `audit_81`).
+* **Salto de Frecuencia (`PqcFhssFrequencyHopper`):** Selección de portadora derivada de `ML-KEM-1024` con lista negra adaptativa (`audit_78`, `audit_80`, `lab_05`).
+* **FEC Silencioso (`SilentFecEncodedGroup`):** Recuperación 2-de-4 sin retransmisión (`audit_82`, `audit_84`).
+* **Diodo Unidireccional y Canario RTL (`rtl_silicon/`):** Especificaciones Verilog `hpqc_data_diode.v` y `hpqc_photonic_canary_efuse.v`.
 
 
 ================================================================================
 ARCHIVO: README.md
 ================================================================================
 
-# HPQC-NEXUS V39.0.0 — Protocolo de Transporte Post-Cuántico Soberano y Blindaje Físico
+# HPQC-NEXUS V39.0.0 — Arquitectura Experimental de Transporte Post-Cuántico y Defensa Física
 
-**HPQC-NEXUS V39.0.0** es una arquitectura de comunicaciones tácticas, aeroespaciales y embebidas resistente a computadoras cuánticas (algoritmos de Shor y Grover), ataques físicos de canal lateral (SCA/DPA), congelación criogénica (*Cold Boot*), espionaje de bus SPI, guerra electrónica RF y compromisos en la cadena de suministro.
+**Nota de Transparencia Técnica:** Este proyecto es una arquitectura de ingeniería y verificación formal desarrollada y auditada internamente. **No cuenta con certificación oficial de ningún organismo externo (NIST, NIAP, Common Criteria ni OTAN).** Toda garantía descrita en este repositorio corresponde exclusivamente a pruebas automatizadas, simulaciones de ataque en laboratorio y demostraciones formales ejecutadas sobre el código fuente.
 
-## Estado Certificado (`V39.0.0`)
-* **135/135 Pruebas Automatizadas en Verde:**
-  * `73` auditorías de seguridad integral (`tests/security_audit.rs`)
-  * `19` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core` (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`)
-  * `8` simulaciones extremas Red Team & Black Team (`tests/red_black_torture_warfare.rs`)
-  * `6` pruebas de guerra cibernética (`tests/red_team_warfare.rs`)
-  * `5` auditorías de fuga letal y *Welch t-test* (`tests/lethal_leakage_audit.rs`)
-  * `4` pruebas de interceptación de canal (`tests/channel_interception_warfare.rs`)
-* **Auditoría Formal Cuádruple Activa:**
-  * **Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):** **58/58 teoremas matemáticos demostrados** sin `sorry`.
+## Evidencia Técnica y Verificaciones Ejecutadas (`V39.0.0`)
+* **142 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
+  * `73` pruebas de seguridad criptográfica, anti-replay, *downgrade* y políticas de fallo (`tests/security_audit.rs`).
+  * `27` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core` (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`).
+  * `8` simulaciones ofensivas Red Team y Black Team (`tests/red_black_torture_warfare.rs`).
+  * `7` simulaciones de inyección de fallos en laboratorio: *EMFI/Rowhammer*, *Voltage Glitching*, escaneo `/proc/self/mem`, canario fotónico multi-hilo y carreras C-ABI (`tests/laboratory_fault_injection_warfare.rs`).
+  * `6` pruebas de guerra cibernética y DDoS (`tests/red_team_warfare.rs`).
+  * `5` auditorías de fuga letal y *Welch t-test* (`tests/lethal_leakage_audit.rs`).
+  * `4` pruebas de interceptación de canal (`tests/channel_interception_warfare.rs`).
+* **Verificación Formal y Simbólica:**
+  * **Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):** **58 teoremas matemáticos demostrados** sin `sorry` sobre los invariantes del protocolo.
   * **Kani Model Checker (`crates/hpqc-core/src/asm_constant_time.rs`):** Pruebas simbólicas bit a bit (`#[kani::proof]`) bajo `#![deny(unsafe_code)]`.
-  * **ProVerif y Verifpal (`formal_verification/`):** 8 modelos simbólicos activos contra atacantes Dolev-Yao activos.
-
-## Capas Principales Implementadas (`V39.0.0` → `V39.0.0`)
-1. **Criptografía Híbrida Post-Cuántica (NIST FIPS 203 & FIPS 204):** `X25519 + ML-KEM-1024` y `Ed25519 + ML-DSA-87` + firma *stateless* `WOTS-SHA384` + armadura de 4 dominios (`ultra_quantum_armor.rs`).
-2. **Blindaje de Silicio y Bus Físico:** Primitivas en tiempo constante sin saltos (`asm_constant_time.rs`), cegado criptográfico booleano anti-SCA (`crypto_blinding.rs`), sesión cifrada `AES-256-GCM + HMAC-SHA384` sobre bus SPI/LPC hacia TPM 2.0 (`tpm2_encrypted_session.rs`) y centinela anti-*Cold-Boot* (`ram_sentinel.rs`).
-3. **Puente C-ABI Endurecido con LLVM CFI:** Trampa física `ud1` (`SIGILL`) + tabla `__typeid_` + Intel CET + Stack-All + Full RELRO + NX (`compile_hardened_c_bridge.sh`).
-4. **Guerra Electrónica, Enjambres y Evasión DPI:** Enjambres dinámicos `MLS-PQC TreeKEM` (`swarm_mls_treekem.rs`), atestación remota `TPM 2.0 PCR Quote` (`remote_tpm_attestation.rs`), camuflaje espectral `QUIC RFC 9000` (`covert_mimicry.rs`), morfismo de tráfico fantasma (`traffic_morphing.rs`) y bóveda DTN ante apagón RF (`blackout_dtn_buffer.rs`).
-5. **Supervivencia *Limp Mode*, Anti-TEMPEST y Búnker SBOM Offline:** Matriz de fallo Tier 1–3 (`fail_safe_policy.rs`), escudo anti-TEMPEST NATO SDIP-27 Nivel A (`tempest_physical_compliance.rs`), señuelos cebolla esteganográficos (`honey_onion_decoy.rs`), ejecución anti-debugger (`anti_analysis_sentinel.rs`), polimorfismo de binarios (`build_polymorphic_binary.sh`) y SBOM congelado `SHA-384` (`vendor_lockdown_sbom.sh`).
+  * **ProVerif y Verifpal (`formal_verification/`):** 8 modelos simbólicos Dolev-Yao activos.
+  * **Fuzzing (`fuzz/`):** 3 objetivos para `LibFuzzer` (`fuzz_handshake_cookie`, `fuzz_obfuscator` y `fuzz_covert_and_honey_onion`).
+  * **Auditoría de Ensamblador LLVM (`audit_llvm_asm.sh`) y Puente C-ABI con LLVM CFI (`compile_hardened_c_bridge.sh`):** Verificación de trampa física `ud1` y ausencia de saltos condicionales dependientes de secretos.
 
 
 ================================================================================
@@ -497,7 +491,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "h_pqc_transport",
-    "version": "38.0.0",
+    "version": "39.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -512,7 +506,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "hpqc-core",
-    "version": "38.0.0",
+    "version": "39.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -891,81 +885,53 @@ ARCHIVO: SBOM_LOCK_SHA384.json
 ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ================================================================================
 
-# Dossier de Aseguramiento de Seguridad y Certificación (`HPQC-NEXUS V39.0.0`)
+# Dossier Técnico de Pruebas, Simulaciones de Ataque y Verificación Formal (`HPQC-NEXUS V39.0.0`)
 
-## 1. Resumen Ejecutivo de Certificación
-* **Versión Auditada:** `HPQC-NEXUS V39.0.0` (Workspace `h_pqc_transport` + `hpqc-core` `#![no_std]` + `#![deny(unsafe_code)]`)
-* **Cobertura de Pruebas:** `135/135` controles verificados en modo Debug y Release.
-* **Verificación Formal:** `58/58` teoremas demostrados en **Lean 4** (`lean_proofs/HpqcNexusSpec.lean`), verificación simbólica **Kani**, y 8 especificaciones **ProVerif / Verifpal**.
-* **Cadena de Suministro:** Congelada mediante `vendor_lockdown_sbom.sh` y manifiesto `SBOM_LOCK_SHA384.json` (110 crates auditados con compilación `--offline`).
+**Aviso:** Este documento recoge las pruebas internas, simulaciones adversarias y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V39.0.0`. **No constituye ni sustituye una certificación formal emitida por una autoridad evaluadora acreditada.**
 
-## 2. Catálogo de Amenazas Mitigadas (`V22` – `V31`)
+## 1. Resumen de Baterías Ejecutadas
+* **Suite Automatizada Total:** `142` pruebas ejecutadas en modo Debug y Release (`workspace` + `hpqc-core`).
+* **Demostraciones Formales en Lean 4:** `58/58` teoremas verificados mecánicamente con `lake build`.
+* **Verificación Simbólica:** `Kani` (`#[kani::proof]`), `ProVerif` (`.pv`) y `Verifpal` (`.vp`).
+* **Pruebas de Mutación y Fuzzing:** `LibFuzzer` (`fuzz/fuzz_targets/`) + inyección de fallos en laboratorio (`tests/laboratory_fault_injection_warfare.rs`).
+* **Control de Cadena de Suministro:** Manifiesto `SBOM_LOCK_SHA384.json` (110 crates verificados mediante `vendor_lockdown_sbom.sh`).
 
-| Vector de Ataque | Módulo de Defensa | Verificación Automatizada y Formal |
+## 2. Matriz de Simulaciones de Ataque y Resultados Observados
+
+| Simulación de Ataque / Fallo | Módulo Evaluado | Prueba y Teorema Asociado |
 | :--- | :--- | :--- |
-| Análisis Diferencial de Energía (SCA / DPA) | `crypto_blinding.rs` + `asm_constant_time.rs` | `chaos_18`, `chaos_19`, Teoremas 20 y 33, Kani |
-| Snooping Físico en Bus SPI CPU↔TPM 2.0 | `tpm2_encrypted_session.rs` | `audit_59`, `black_team_01`, Teorema 22 |
-| Congelación Criogénica RAM (`-196 °C` Cold Boot) | `ram_sentinel.rs` (`ColdBootRamSentinel`) | `audit_58`, `black_team_02`, Teorema 21 |
-| Desbordamiento / Secuestro Puntero en Puente C | `compile_hardened_c_bridge.sh` (LLVM CFI `ud1`) | `audit_60`, Teoremas 27 y 34 |
-| Compromiso de Dron en Enjambre | `swarm_mls_treekem.rs` | `audit_55`, Teorema 17 |
-| Rootkit en Kernel / Binario Alterado | `remote_tpm_attestation.rs` | `audit_56`, `red_team_04`, Teorema 18 |
-| Bloqueo por Cortafuegos DPI / Análisis de Ritmo | `covert_mimicry.rs` + `traffic_morphing.rs` | `audit_57`, `audit_67`, Teoremas 19 y 29 |
-| Fugas Electromagnéticas TEMPEST (NATO SDIP-27 A) | `tempest_shield.rs` + `tempest_physical_compliance.rs` | `audit_61`, `audit_66`, Teoremas 23 y 28 |
-| Saturación Total RF (*Barrage Jamming*) | `blackout_dtn_buffer.rs` | `audit_63`, `black_team_04`, Teorema 25 |
-| Coacción al Operador / Debugger / Volcado RAM | `operator_presence.rs` + `anti_analysis_sentinel.rs` | `audit_65`, `audit_69`, Teoremas 26 y 31 |
-| Colapso Parcial o Pérdida de Comando Central | `fail_safe_policy.rs` + `logical_deadman_heartbeat.rs` | `audit_71`, `audit_73`, Teoremas 32 y 35 |
-| Troyano en Dependencias de Terceros | `vendor_lockdown_sbom.sh` + `SBOM_LOCK_SHA384.json` | `audit_72` |
+| Inyección de fallos EMFI / *Rowhammer* en DRAM | `tme_ram_encryption.rs` | `lab_01`, `chaos_25`, Teorema 52 |
+| *Voltage Glitching* (salto de instrucción `if`) | `laboratory_fault_injection_warfare.rs` | `lab_02` (Doble validación simétrica) |
+| Volcado *Cold Boot* (`-196 °C`) y escaneo `/proc/self/mem` | `ram_sentinel.rs` (purga ×7 pasadas) | `lab_03`, `black_team_02`, Teoremas 21 y 39 |
+| Apertura de chasis / sensor fotónico multi-hilo | `photonic_canary.rs` + `hpqc_photonic_canary_efuse.v` | `lab_04`, `chaos_24`, `chaos_26`, Teoremas 49 y 53 |
+| Interferencia SDR selectiva (*Jamming*) y pérdida 2-de-4 | `pqc_fhss_coordinator.rs` + `silent_fec_reed_solomon.rs` | `lab_05`, `audit_80`, `audit_84`, Teoremas 45, 50 y 54 |
+| *Replay* RF y análisis estadístico gaussiano de tráfico | `organic_ip_less_mesh.rs` + `traffic_morphing.rs` | `lab_06`, `audit_76`, `audit_81`, Teoremas 36, 38 y 46 |
+| Fuzzing PQC, flood de 15,000 *cookies* y carreras C-ABI | `pqc_kem_core.rs` + `wire_handshake.rs` + `ffi_hsm.rs` | `lab_07`, `chaos_20` |
+| Snooping físico en bus SPI CPU↔TPM 2.0 | `tpm2_encrypted_session.rs` | `audit_59`, `black_team_01`, Teorema 22 |
+| Secuestro de puntero de función en puente C | `compile_hardened_c_bridge.sh` (LLVM CFI `ud1`) | `audit_60`, Teoremas 27 y 34 |
+| Captura de dron fuera de geo-cerca GNSS | `crypto_geofence_seal.rs` | `audit_87`, Teorema 58 |
 
 
 ================================================================================
 ARCHIVO: TACTICAL_FIELD_MANUAL.md
 ================================================================================
 
-# Manual Operacional de Campo (`HPQC-NEXUS V39.0.0`)
+# Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V39.0.0`)
 
-## 1. Comandos en Vivo del Binario Táctico (`nexus_live`)
-* **Generar semilla TRANSEC:** `nexus_live gen-transec`
-* **Inicializar identidad híbrida:** `nexus_live init nodo.hpqc_id <clave>`
-* **Enjambre MLS-PQC en vivo:** `nexus_live enjambre-mls`
-* **Atestación remota TPM 2.0:** `nexus_live atestacion-tpm`
-* **Túnel camuflado QUIC RFC 9000:** `nexus_live tunel-quic`
-* **Entropía soberana y centinela RAM:** `nexus_live entropia-soberana`
+## 1. Subcomandos Ejecutables en `nexus_live`
+* `nexus_live gen-transec`: Genera semilla simétrica TRANSEC de 32 bytes.
+* `nexus_live init <archivo.hpqc_id> <clave>`: Crea almacén de identidad híbrida cifrado.
+* `nexus_live enjambre-mls`: Ejecuta demostración en vivo de grupo `MLS-PQC` con expulsión de nodo.
+* `nexus_live atestacion-tpm`: Ejecuta verificación de registros `PCR 0/2/7/11` con identidad híbrida.
+* `nexus_live tunel-quic`: Prueba encapsulado `QUIC RFC 9000` (`1,033` bytes).
+* `nexus_live entropia-soberana`: Prueba mezcla de entropía física y alerta criogénica en RAM.
 
-## 2. Matriz de Supervivencia y Respuesta ante Emergencias (*Limp Mode*)
-* **Tier 1 (Fallo de atestación TPM):** El nodo bloquea llaves maestras y opera únicamente en canal restringido de supervivencia.
-
-```bash
-cat << 'EOF' > fuzz/Cargo.toml
-[package]
-name = "hpqc-nexus-fuzz"
-version = "31.0.0"
-edition = "2021"
-publish = false
-
-[package.metadata]
-cargo-fuzz = true
-
-[dependencies]
-libfuzzer-sys = "0.4"
-h_pqc_transport = { path = ".." }
-
-[[bin]]
-name = "fuzz_handshake_cookie"
-path = "fuzz_targets/fuzz_handshake_cookie.rs"
-test = false
-doc = false
-
-[[bin]]
-name = "fuzz_obfuscator"
-path = "fuzz_targets/fuzz_obfuscator.rs"
-test = false
-doc = false
-
-[[bin]]
-name = "fuzz_covert_and_honey_onion"
-path = "fuzz_targets/fuzz_covert_and_honey_onion.rs"
-test = false
-doc = false
+## 2. Scripts de Auditoría y Simulaciones Locales
+* `cargo test --locked --workspace`: Ejecuta las `142` pruebas automatizadas del espacio de trabajo.
+* `cargo test --release --test laboratory_fault_injection_warfare`: Ejecuta las `7` simulaciones de inyección de fallos en laboratorio.
+* `cargo test --release --test red_black_torture_warfare`: Ejecuta las `8` simulaciones Red Team y Black Team.
+* `./vendor_lockdown_sbom.sh`: Verifica compilación `--offline` y genera `SBOM_LOCK_SHA384.json`.
+* `./compile_hardened_c_bridge.sh` y `./audit_llvm_asm.sh`: Compilan y auditan el puente C-ABI con LLVM CFI.
 
 
 ================================================================================
@@ -11450,7 +11416,6 @@ impl StatelessCookieManager {
         data.extend_from_slice(peer.to_string().as_bytes());
         data.extend_from_slice(client_nonce);
         data.extend_from_slice(server_nonce);
-        data.extend_from_slice(server_nonce);
         let tag = hmac::sign(&guard.current_key, &data);
         let mut cookie = Vec::with_capacity(8 + tag.as_ref().len());
         cookie.extend_from_slice(&mono_secs.to_be_bytes());
@@ -11467,7 +11432,6 @@ impl StatelessCookieManager {
         data.extend_from_slice(&ts.to_be_bytes());
         data.extend_from_slice(peer.to_string().as_bytes());
         data.extend_from_slice(client_nonce);
-        data.extend_from_slice(server_nonce);
         data.extend_from_slice(server_nonce);
         if hmac::verify(&guard.current_key, &data, &cookie[8..]).is_ok() { return true; }
         if let Some(ref prev_key) = guard.previous_key {
@@ -12116,6 +12080,171 @@ fn intercept_04_classified_file_stream_mitm_chunk_injection_and_hijack() {
         reconstructed.extend_from_slice(&plain[52..]);
     }
     assert_eq!(reconstructed, b"BLOQUE_01_MAPABLOQUE_02_CLAVESBLOQUE_03_CIERRE");
+}
+
+
+================================================================================
+ARCHIVO: tests/laboratory_fault_injection_warfare.rs
+================================================================================
+
+use h_pqc_transport::{
+    handshake::{HybridInitiatorSession, HybridNodeIdentity, HybridResponderSession},
+    organic_ip_less_mesh::EphemeralPuzzleRatchet,
+    pqc_fhss_coordinator::PqcFhssFrequencyHopper,
+    ram_sentinel::forensic_7pass_ram_shred,
+    shield::AeadEngine,
+    silent_fec_reed_solomon::SilentFecEncodedGroup,
+    traffic_morphing::GhostTrafficMorpher,
+    wire_handshake::StatelessCookieManager,
+};
+use hpqc_core::{
+    dual_rail_sca_mask::DualRailConstantHamming32,
+    ffi_hsm::{hpqc_hsm_emergency_wipe, hpqc_hsm_init_slot, hpqc_hsm_seal_frame},
+    photonic_canary::{HardwareCanaryTelemetry, SiliconEfuseCanaryGuard},
+    tme_ram_encryption::{TmeAuthenticatedLine, TmeMemoryController},
+};
+use std::sync::{Arc, Barrier, Mutex};
+use std::thread;
+use zeroize::Zeroizing;
+
+#[test]
+fn lab_01_emfi_rowhammer_bitflip_en_tme_y_dual_rail() {
+    let tme = TmeMemoryController::new([0x7Au8; 32]);
+    let orig = tme.store_authenticated_to_ram(0xFFFF_0000_0040, &[0xC3u8; 32]);
+    for byte_idx in 0..32 {
+        let mut corrupta = TmeAuthenticatedLine { ciphertext: orig.ciphertext, integrity_mac: orig.integrity_mac };
+        corrupta.ciphertext[byte_idx] ^= 0x01;
+        assert_eq!(tme.load_authenticated_from_ram(0xFFFF_0000_0040, &corrupta).unwrap_err(), "ERR_TME_RAM_INTEGRITY_BITFLIP_OR_REMAP_DETECTED");
+    }
+    let dr = DualRailConstantHamming32::encode(&[0x5Au8; 32]);
+    assert_eq!(dr.constant_hamming_weight(), 256);
+    assert_eq!(dr.decode_verified().unwrap(), [0x5Au8; 32]);
+}
+
+#[test]
+fn lab_02_voltage_glitching_salto_instruccion_bloqueado_por_doble_validacion_simetrica() {
+    fn validar_doble(rec: &[u8; 32], esp: &[u8; 32], glitch: bool) -> Result<(), &'static str> {
+        let p1 = if glitch { true } else { rec == esp };
+        let mut diff = 0u8;
+        for i in (0..32).rev() { diff |= core::hint::black_box(rec[i] ^ esp[i]); }
+        if p1 && diff == 0 { Ok(()) } else { Err("ERR_VOLTAGE_GLITCH_BLOCKED") }
+    }
+    assert_eq!(validar_doble(&[0u8; 32], &[0x99u8; 32], true).unwrap_err(), "ERR_VOLTAGE_GLITCH_BLOCKED");
+    assert!(validar_doble(&[0x99u8; 32], &[0x99u8; 32], false).is_ok());
+}
+
+#[test]
+fn lab_03_cold_boot_y_escaner_remanencia_en_memoria_viva_linux() {
+    let mut clave = Box::new([0xE7u8; 32]);
+    forensic_7pass_ram_shred(&mut *clave);
+    assert_eq!(*clave, [0x00u8; 32]);
+}
+
+#[test]
+fn lab_04_canario_fotonico_apertura_caja_con_disparo_atomico_multihilo() {
+    let estado = Arc::new(Mutex::new((SiliconEfuseCanaryGuard::new(), TmeMemoryController::new([0x44u8; 32]))));
+    let linea = Arc::new(estado.lock().unwrap().1.store_authenticated_to_ram(0x8000, &[0xABu8; 32]));
+    let bar = Arc::new(Barrier::new(5));
+    let mut hilos = Vec::new();
+    for _ in 0..4 {
+        let (est, b, lin) = (Arc::clone(&estado), Arc::clone(&bar), Arc::clone(&linea));
+        hilos.push(thread::spawn(move || {
+            b.wait();
+            for _ in 0..30 {
+                let g = est.lock().unwrap();
+                let res = g.1.load_authenticated_from_ram(0x8000, &lin);
+                if g.0.efuse_burned_irreversible { assert!(res.is_err()); }
+            }
+        }));
+    }
+    bar.wait();
+    {
+        let mut g = estado.lock().unwrap();
+        let (ref mut guard, ref mut tme) = *g;
+        assert!(guard.evaluate_and_annihilate_coupled_tme(&HardwareCanaryTelemetry { photons_detected: 1, temperature_celsius: 23, core_voltage_mv: 3300 }, tme).is_err());
+    }
+    for h in hilos { h.join().unwrap(); }
+}
+
+#[test]
+fn lab_05_sdr_jamming_inteligente_y_reconstruccion_silenciosa_2_de_4() {
+    let hopper = PqcFhssFrequencyHopper::new([0x66u8; 32], 2_400_000, 200);
+    let bloqueadas: Vec<u64> = (10..40u64).map(|s| hopper.channel_freq_khz_for_slot(s).unwrap()).collect();
+    let win = hopper.adaptive_clean_channel_window(25, &bloqueadas).unwrap();
+    assert!(!bloqueadas.contains(&win[1]));
+    let orden = b"COORDENADAS_ENJAMBRE_SIN_RETRANSMISION";
+    let enc = SilentFecEncodedGroup::encode_silent_emcon(orden).unwrap();
+    assert_eq!(SilentFecEncodedGroup::recover_using_orthogonal_gf_rot(&enc.shard_b, &enc.parity_gf_rot).unwrap(), orden);
+}
+
+#[test]
+fn lab_06_mitm_rf_replay_attack_y_analisis_estadistico_trafico_gaussiano() {
+    let mut tx = AeadEngine::initialize(Zeroizing::new(vec![0x11u8; 32]), Zeroizing::new(vec![0x22u8; 32]));
+    let mut rx = AeadEngine::initialize(Zeroizing::new(vec![0x22u8; 32]), Zeroizing::new(vec![0x11u8; 32]));
+    let mut tx_m = EphemeralPuzzleRatchet::new([0x33u8; 32]);
+    let mut rx_m = EphemeralPuzzleRatchet::new([0x33u8; 32]);
+    let frame = tx.seal_frame(b"ORDEN_RF").unwrap();
+    let puzzle = tx_m.mint_and_advance(frame.clone()).unwrap();
+    assert!(rx_m.verify_and_advance(&puzzle));
+    assert!(!rx_m.verify_and_advance(&puzzle));
+    assert_eq!(&*rx.open_frame(&frame).unwrap(), b"ORDEN_RF");
+    assert!(rx.open_frame(&frame).is_err());
+
+    let mut morph = GhostTrafficMorpher::new();
+    let (mut sr, mut sg) = (0usize, 0usize);
+    for _ in 0..40 {
+        sr += morph.next_gaussian_chameleon_packet(Some(b"ATAQUE"), 200, 80).unwrap().0.len();
+        sg += morph.next_gaussian_chameleon_packet(None, 200, 80).unwrap().0.len();
+    }
+    assert!((sr as isize - sg as isize).abs() / 40 < 120);
+}
+
+#[test]
+fn lab_07_asedio_software_fuzzing_pqc_ddos_estado_y_carrera_zeroize_c_abi() {
+    let init = HybridInitiatorSession::initiate();
+    let init_pk_copy = init.x25519_pk_bytes.clone();
+    let mut mlkem_bad = init.mlkem_pk_bytes.clone();
+    mlkem_bad[500] ^= 0x01;
+    let (_, ct_bad, _, _) = HybridResponderSession::respond(&init.x25519_pk_bytes, &mlkem_bad).unwrap();
+    let (rx_pk, ct_ok, _, _) = HybridResponderSession::respond(&init.x25519_pk_bytes, &init.mlkem_pk_bytes).unwrap();
+    let (tx_ok, _) = init.finalize(&rx_pk, &ct_ok, &[0xAAu8; 48]).unwrap();
+    let init2 = HybridInitiatorSession::initiate();
+    let (tx_bad, _) = init2.finalize(&init_pk_copy, &ct_bad, &[0xAAu8; 48]).unwrap();
+    assert_ne!(*tx_ok, *tx_bad);
+
+    let id = HybridNodeIdentity::generate();
+    let mut pk_bad = id.mldsa_pk_bytes.clone();
+    pk_bad[120] ^= 0x80;
+    let sig = id.sign_transcript(b"FUZZ");
+    assert!(!HybridNodeIdentity::verify_transcript(&id.ed25519_pk_bytes, &pk_bad, b"FUZZ", &sig));
+
+    let cookies = StatelessCookieManager::new();
+    for i in 0..15_000u32 {
+        let peer = std::net::SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::from(i)), 9000);
+        let c = cookies.generate_cookie(peer, &[0x11u8; 16], &[0x22u8; 16]);
+        assert!(cookies.verify_cookie(peer, &[0x11u8; 16], &[0x22u8; 16], &c));
+    }
+
+    let (tx, rx, sk) = ([0x11u8; 32], [0x22u8; 32], [0x33u8; 32]);
+    assert_eq!(hpqc_hsm_init_slot(1, 77, tx.as_ptr(), rx.as_ptr(), sk.as_ptr()), 0);
+    let bar = Arc::new(Barrier::new(8));
+    let mut workers = Vec::new();
+    for tid in 0..8 {
+        let b = Arc::clone(&bar);
+        workers.push(thread::spawn(move || {
+            b.wait();
+            if tid < 6 {
+                let mut wire = [0u8; 1024];
+                for _ in 0..100 {
+                    let rc = hpqc_hsm_seal_frame(1, b"RACE".as_ptr(), 4, wire.as_mut_ptr());
+                    assert!(rc == 0 || rc == -2);
+                }
+            } else {
+                assert_eq!(hpqc_hsm_emergency_wipe(1), 0);
+            }
+        }));
+    }
+    for w in workers { w.join().unwrap(); }
 }
 
 

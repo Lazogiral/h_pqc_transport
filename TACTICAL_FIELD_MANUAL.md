@@ -1,45 +1,16 @@
-# Manual Operacional de Campo (`HPQC-NEXUS V39.0.0`)
+# Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V39.0.0`)
 
-## 1. Comandos en Vivo del Binario Táctico (`nexus_live`)
-* **Generar semilla TRANSEC:** `nexus_live gen-transec`
-* **Inicializar identidad híbrida:** `nexus_live init nodo.hpqc_id <clave>`
-* **Enjambre MLS-PQC en vivo:** `nexus_live enjambre-mls`
-* **Atestación remota TPM 2.0:** `nexus_live atestacion-tpm`
-* **Túnel camuflado QUIC RFC 9000:** `nexus_live tunel-quic`
-* **Entropía soberana y centinela RAM:** `nexus_live entropia-soberana`
+## 1. Subcomandos Ejecutables en `nexus_live`
+* `nexus_live gen-transec`: Genera semilla simétrica TRANSEC de 32 bytes.
+* `nexus_live init <archivo.hpqc_id> <clave>`: Crea almacén de identidad híbrida cifrado.
+* `nexus_live enjambre-mls`: Ejecuta demostración en vivo de grupo `MLS-PQC` con expulsión de nodo.
+* `nexus_live atestacion-tpm`: Ejecuta verificación de registros `PCR 0/2/7/11` con identidad híbrida.
+* `nexus_live tunel-quic`: Prueba encapsulado `QUIC RFC 9000` (`1,033` bytes).
+* `nexus_live entropia-soberana`: Prueba mezcla de entropía física y alerta criogénica en RAM.
 
-## 2. Matriz de Supervivencia y Respuesta ante Emergencias (*Limp Mode*)
-* **Tier 1 (Fallo de atestación TPM):** El nodo bloquea llaves maestras y opera únicamente en canal restringido de supervivencia.
-
-```bash
-cat << 'EOF' > fuzz/Cargo.toml
-[package]
-name = "hpqc-nexus-fuzz"
-version = "31.0.0"
-edition = "2021"
-publish = false
-
-[package.metadata]
-cargo-fuzz = true
-
-[dependencies]
-libfuzzer-sys = "0.4"
-h_pqc_transport = { path = ".." }
-
-[[bin]]
-name = "fuzz_handshake_cookie"
-path = "fuzz_targets/fuzz_handshake_cookie.rs"
-test = false
-doc = false
-
-[[bin]]
-name = "fuzz_obfuscator"
-path = "fuzz_targets/fuzz_obfuscator.rs"
-test = false
-doc = false
-
-[[bin]]
-name = "fuzz_covert_and_honey_onion"
-path = "fuzz_targets/fuzz_covert_and_honey_onion.rs"
-test = false
-doc = false
+## 2. Scripts de Auditoría y Simulaciones Locales
+* `cargo test --locked --workspace`: Ejecuta las `142` pruebas automatizadas del espacio de trabajo.
+* `cargo test --release --test laboratory_fault_injection_warfare`: Ejecuta las `7` simulaciones de inyección de fallos en laboratorio.
+* `cargo test --release --test red_black_torture_warfare`: Ejecuta las `8` simulaciones Red Team y Black Team.
+* `./vendor_lockdown_sbom.sh`: Verifica compilación `--offline` y genera `SBOM_LOCK_SHA384.json`.
+* `./compile_hardened_c_bridge.sh` y `./audit_llvm_asm.sh`: Compilan y auditan el puente C-ABI con LLVM CFI.
