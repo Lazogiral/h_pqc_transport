@@ -2283,3 +2283,53 @@ fn audit_93_quorum_loss_2_of_3_chips_triggers_global_purge_and_shadow_state_dete
     );
     assert!(centinela.unseal_temporarily().is_err());
 }
+
+#[test]
+fn audit_94_tss_2_of_3_threshold_signature_without_reconstructing_master_key() {
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use h_pqc_transport::threshold_signature_tss::{aggregate_and_verify_tss_2_of_3, scalar_add_mod_l, TssSignerChipNode};
+
+    let (chips, group_pk) = TssSignerChipNode::generate_distributed_2_of_3_cluster();
+    let msg = b"ORDEN_TACTICA_FIRMADA_SIN_RECONSTRUIR_CLAVE_MAESTRA";
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"SESION_TSS_ACTIVA").unwrap();
+
+    // Subconjunto {RISC-V (1), ARM (2)} firma sin que exista la clave maestra en ningun chip
+    let (k1, r1) = chips[0].commit_ephemeral_nonce();
+    let (k2, r2) = chips[1].commit_ephemeral_nonce();
+    let group_r = scalar_add_mod_l(&r1, &r2);
+
+    let p1 = chips[0].sign_partial_share(k1, r1, &group_r, chips[1].signer_id, msg);
+    let p2 = chips[1].sign_partial_share(k2, r2, &group_r, chips[0].signer_id, msg);
+    let sig_12 = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, msg, &mut centinela).unwrap();
+    assert_eq!(sig_12.len(), 64);
+
+    // Subconjunto alternativo {ARM (2), FPGA (3)} tambien produce firma valida contra la misma PK
+    let (k2b, r2b) = chips[1].commit_ephemeral_nonce();
+    let (k3, r3) = chips[2].commit_ephemeral_nonce();
+    let group_r_23 = scalar_add_mod_l(&r2b, &r3);
+    let p2b = chips[1].sign_partial_share(k2b, r2b, &group_r_23, chips[2].signer_id, msg);
+    let p3 = chips[2].sign_partial_share(k3, r3, &group_r_23, chips[1].signer_id, msg);
+    assert!(aggregate_and_verify_tss_2_of_3([&p2b, &p3], &group_pk, msg, &mut centinela).is_ok());
+}
+
+#[test]
+fn audit_95_tss_rejects_traitor_chip_partial_signature_and_purges_ram() {
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use h_pqc_transport::threshold_signature_tss::{aggregate_and_verify_tss_2_of_3, scalar_add_mod_l, TssSignerChipNode};
+
+    let (mut chips, group_pk) = TssSignerChipNode::generate_distributed_2_of_3_cluster();
+    chips[2].traitor_corrupt_partial_sig = true; // El chip FPGA intenta falsificar su firma parcial
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"RAM_TSS_PROTEGIDA").unwrap();
+
+    let (k1, r1) = chips[0].commit_ephemeral_nonce();
+    let (k3, r3) = chips[2].commit_ephemeral_nonce();
+    let group_r = scalar_add_mod_l(&r1, &r3);
+    let p1 = chips[0].sign_partial_share(k1, r1, &group_r, chips[2].signer_id, b"COMANDO");
+    let p3 = chips[2].sign_partial_share(k3, r3, &group_r, chips[0].signer_id, b"COMANDO");
+
+    assert_eq!(
+        aggregate_and_verify_tss_2_of_3([&p1, &p3], &group_pk, b"COMANDO", &mut centinela).unwrap_err(),
+        "ERR_TSS_INVALID_PARTIAL_SIGNATURE_TRAITOR_CHIP_RAM_PURGED"
+    );
+    assert!(centinela.unseal_temporarily().is_err());
+}

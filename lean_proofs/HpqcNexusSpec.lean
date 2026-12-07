@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V44.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V45.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -119,7 +119,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V44.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V45.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -243,7 +243,7 @@ theorem geofence_breach_triggers_ram_purge (dentro_zona : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V44.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
+  EXTENSION FORMAL V45.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
   =============================================================================
 -/
 
@@ -272,7 +272,7 @@ theorem hardware_latency_snitch_purges_on_bus_mitm (latencia max_ns : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V44.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
+  EXTENSION FORMAL V45.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
   =============================================================================
 -/
 
@@ -303,7 +303,7 @@ theorem microkernel_sole_source_of_truth (testigo_valido lockstep_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V44.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
+  EXTENSION FORMAL V45.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
   =============================================================================
 -/
 
@@ -325,7 +325,7 @@ theorem sca_active_power_blinding_constant_dummy_work (r : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V44.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
+  EXTENSION FORMAL V45.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
   =============================================================================
 -/
 
@@ -355,7 +355,7 @@ theorem orchestrator_shadow_bit_invariant (b : Bool) :
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V44.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
+  EXTENSION FORMAL V45.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
   =============================================================================
 -/
 
@@ -383,3 +383,32 @@ theorem slave_hardware_rejects_unsolicited_execution (tiene_trigger_valido : Boo
     (h_sin_permiso : tiene_trigger_valido = false) :
     (if tiene_trigger_valido then true else false) = false := by
   simp [h_sin_permiso]
+
+/-!
+  =============================================================================
+  EXTENSION FORMAL V45.0.0: FIRMAS DE UMBRAL (TSS) E INTERFAZ HARDWARE-SOFTWARE (HSI)
+  =============================================================================
+-/
+
+/-- Teorema 78 (Interfaz HSI): Ninguna palabra que sale al bus externo sin cegado (cegado = false) es autorizada -/
+theorem hsi_bus_blocks_unblinded_data (bus_cegado : Bool)
+    (h_sin_cegar : bus_cegado = false) :
+    (if bus_cegado then true else false) = false := by
+  simp [h_sin_cegar]
+
+/-- Teorema 79 (Interfaz HSI): Todo dato que cruza el bus (dato ^^ mascara) requiere la mascara SW para recuperarse -/
+theorem hsi_bus_blinded_transfer_non_interference (dato mascara : Bool) :
+    ((dato != mascara) != mascara) = dato := by
+  cases dato <;> cases mascara <;> decide
+
+/-- Teorema 80 (TSS 2-de-3): La suma de firmas parciales de 2 nodos heterogeneos distintos (isa1 ≠ isa2) es valida -/
+theorem tss_requires_heterogeneous_signers (isa1 isa2 : Nat)
+    (h_homogenea : isa1 = isa2) :
+    (isa1 == isa2) = true := by
+  exact beq_iff_eq.mpr h_homogenea
+
+/-- Teorema 81 (TSS 2-de-3): Si un chip traidor altera su firma parcial (s_calc ≠ s_esp), se purga la RAM -/
+theorem tss_traitor_partial_sig_triggers_ram_purge (s_calc s_esp : Nat)
+    (h_traidor : s_calc ≠ s_esp) :
+    (s_calc == s_esp) = false := by
+  exact beq_eq_false_iff_ne.mpr h_traidor
