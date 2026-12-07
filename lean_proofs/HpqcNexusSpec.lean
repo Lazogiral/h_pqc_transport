@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V41.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V42.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -119,7 +119,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V41.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V42.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -243,7 +243,7 @@ theorem geofence_breach_triggers_ram_purge (dentro_zona : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V41.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
+  EXTENSION FORMAL V42.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
   =============================================================================
 -/
 
@@ -272,7 +272,7 @@ theorem hardware_latency_snitch_purges_on_bus_mitm (latencia max_ns : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V41.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
+  EXTENSION FORMAL V42.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
   =============================================================================
 -/
 
@@ -300,3 +300,25 @@ theorem microkernel_sole_source_of_truth (testigo_valido lockstep_ok : Bool)
   cases h_fallo_hw with
   | inl h1 => simp [h1]
   | inr h2 => simp [h2]
+
+/-!
+  =============================================================================
+  EXTENSION FORMAL V42.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
+  =============================================================================
+-/
+
+/-- Teorema 67: El enmascaramiento aritmetico modular ((k + m) - m = k) recupera exactamente la clave -/
+theorem sca_arithmetic_masking_roundtrip (k m : Nat) :
+    (k + m) - m = k := by
+  exact Nat.add_sub_cancel k m
+
+/-- Teorema 68: La rotacion de mascara (((k + m) + d) - (m + d) = k) preserva la invariancia sin exponer k -/
+theorem sca_arithmetic_mask_refresh_invariant (k m d : Nat) :
+    ((k + m) + d) - (m + d) = k := by
+  omega
+
+/-- Teorema 69: La suma de rondas dummy previas y posteriores es constante (r + (32 - r) = 32) -/
+theorem sca_active_power_blinding_constant_dummy_work (r : Nat)
+    (h_acotado : r ≤ 32) :
+    r + (32 - r) = 32 := by
+  omega

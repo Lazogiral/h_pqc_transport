@@ -1,4 +1,4 @@
-// HPQC-NEXUS V40.0.0 - Canario Fotonico/Termico/Electrico con Quema Destructiva de eFuses
+// HPQC-NEXUS V42.0.0 - Canario Fotonico/Termico/Electrico con Quema Destructiva de eFuses
 module hpqc_photonic_canary_efuse (
     input  wire        clk,
     input  wire        rst_n,

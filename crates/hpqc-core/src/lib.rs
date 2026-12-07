@@ -328,3 +328,5 @@ pub mod tme_ram_encryption;
 pub mod photonic_canary;
 
 pub mod dual_rail_sca_mask;
+
+pub mod sca_black_stone;

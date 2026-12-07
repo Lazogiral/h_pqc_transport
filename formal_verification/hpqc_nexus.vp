@@ -1,7 +1,7 @@
 attacker[active]
 
 // =========================================================================
-// HPQC-NEXUS V40.0.0 - MODELO FORMAL BLINDADO CONTRA CRUCE DE SESIONES
+// HPQC-NEXUS V42.0.0 - MODELO FORMAL BLINDADO CONTRA CRUCE DE SESIONES
 // Primitivas: X25519 + ML-KEM-1024 & Ed25519 + ML-DSA-87
 // =========================================================================
 

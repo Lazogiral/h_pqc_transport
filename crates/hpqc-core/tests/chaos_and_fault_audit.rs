@@ -524,3 +524,23 @@ fn chaos_27_dual_rail_constant_hamming_weight_anti_dpa() {
     assert_eq!(mix.constant_hamming_weight(), 256);
     assert_eq!(mix.decode_verified().unwrap(), [0xA5u8; 32]);
 }
+
+#[test]
+fn chaos_28_sca_black_stone_arithmetic_masking_and_active_power_blinding() {
+    use hpqc_core::sca_black_stone::ArithmeticMaskedRegister32;
+
+    let llave = [0x3Du8; 32];
+    let mascara_1 = [0x91u8; 32];
+    let delta_2 = [0x47u8; 32];
+
+    let mut reg = ArithmeticMaskedRegister32::load_with_arithmetic_mask(&llave, &mascara_1);
+    assert_eq!(reg.unmask_constant_time(), llave);
+
+    let salida = reg.compute_with_active_power_blinding(0xCAFE_BABE_1234_5678, &delta_2, |k| {
+        let mut out = [0u8; 32];
+        for i in 0..32 { out[i] = k[i] ^ 0xFF; }
+        out
+    });
+    assert_eq!(salida, [0x3Du8 ^ 0xFF; 32]);
+    assert_eq!(reg.unmask_constant_time(), llave);
+}

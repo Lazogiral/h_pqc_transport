@@ -1,4 +1,4 @@
-// HPQC-NEXUS V40.0.0 - Diodo de Datos Unidireccional RTL con Cerrojo Irreversible (Sticky Latch)
+// HPQC-NEXUS V42.0.0 - Diodo de Datos Unidireccional RTL con Cerrojo Irreversible (Sticky Latch)
 module hpqc_data_diode (
     input  wire        clk,
     input  wire        rst_n,
