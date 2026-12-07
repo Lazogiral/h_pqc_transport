@@ -731,6 +731,17 @@ async fn main() {
                 }
             }
         }
+        "demo-v50" => {
+            use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+            use h_pqc_transport::supreme_hardware_authority::execute_supreme_sovereign_mission_cycle;
+            let mut centinela = ColdBootRamSentinel::seal_in_ram(b"AUTORIDAD_SUPREMA_V50").unwrap();
+            let rec = execute_supreme_sovereign_mission_cycle(&[0x50u8; 32], 0, &mut centinela).unwrap();
+            println!(
+                "[SUPREMO V50 OK] RuidoEM + Dual-ISA + TSS({:02x}{:02x}) + MeshPQC + Rotacion(Epoca={}) | Key={:02x}{:02x}",
+                rec.tss_signature_prefix[0], rec.tss_signature_prefix[1], rec.rotated_epoch,
+                rec.active_pqc_key_prefix[0], rec.active_pqc_key_prefix[1]
+            );
+        }
         "demo-v48" => {
             use h_pqc_transport::autonomous_pqc_rotator::AutonomousPqcKeyRotator;
             use h_pqc_transport::mpc_heterogeneous_isa::{execute_heterogeneous_dual_isa_lockstep, IsaArchitecture};
@@ -831,6 +842,6 @@ async fn main() {
             let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, orden, &mut centinela).unwrap();
             println!("[OK] TSS 2-de-3 (RISC-V + ARM) verificado sin reconstruir clave maestra | Firma: {:02x}{:02x}{:02x}{:02x}..", firma[0], firma[1], firma[2], firma[3]);
         }
-        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48"),
+        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48 | demo-v50"),
     }
 }

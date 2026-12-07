@@ -2451,3 +2451,23 @@ fn audit_103_multicore_em_white_noise_jammer_executes_critical_op_cleanly() {
     let out = execute_under_multicore_em_white_noise(3, || [0x5Au8; 32]);
     assert_eq!(out, [0x5Au8; 32]);
 }
+
+#[test]
+fn audit_104_supreme_hardware_authority_unifies_all_quantum_and_silicon_defenses() {
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use h_pqc_transport::supreme_hardware_authority::execute_supreme_sovereign_mission_cycle;
+
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"MISION_SUPREMA_V50").unwrap();
+    let rec = execute_supreme_sovereign_mission_cycle(&[0x7Cu8; 32], 0, &mut centinela).unwrap();
+    assert_eq!(rec.rotated_epoch, 2);
+    assert!(centinela.unseal_temporarily().is_ok());
+}
+
+#[test]
+fn audit_105_nexus_live_cli_executes_v50_supreme_authority_demo() {
+    let bin = env!("CARGO_BIN_EXE_nexus_live");
+    let out = std::process::Command::new(bin).arg("demo-v50").output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("[SUPREMO V50 OK] RuidoEM + Dual-ISA + TSS"));
+}

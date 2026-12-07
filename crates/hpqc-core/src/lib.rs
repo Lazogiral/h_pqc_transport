@@ -336,3 +336,5 @@ pub mod voltage_drop_cold_boot;
 pub mod silicon_subjugation;
 
 pub mod silicon_torture_v49;
+
+pub mod quantum_anti_oracle;

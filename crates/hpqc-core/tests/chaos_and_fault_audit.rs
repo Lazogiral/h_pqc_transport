@@ -646,3 +646,12 @@ fn chaos_31_silicon_torture_v49_fence_clock_glitch_and_rowhammer_mines() {
     );
     assert!(mines.detonated);
 }
+
+#[test]
+fn chaos_32_cacheless_quantum_arx_sponge_with_rowhammer_mines_and_seqcst() {
+    use hpqc_core::quantum_anti_oracle::cacheless_quantum_arx_sponge;
+    let out1 = cacheless_quantum_arx_sponge(&[0x19u8; 32], &[0x82u8; 32]).unwrap();
+    let out2 = cacheless_quantum_arx_sponge(&[0x19u8; 32], &[0x83u8; 32]).unwrap();
+    assert_ne!(out1, out2);
+    assert_ne!(out1, [0x00u8; 32]);
+}

@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod supreme_hardware_authority;
 pub mod silicon_torture_v49;
 pub mod autonomous_pqc_rotator;
 pub mod timed_pqc_mesh_tunnel;
