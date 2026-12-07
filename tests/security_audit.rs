@@ -2434,3 +2434,13 @@ fn audit_101_autonomous_pqc_key_rotator_rotates_immediately_on_time_or_anomaly_t
     assert_eq!(rotator.current_epoch, 3);
     assert_ne!(rotator.active_epoch_key(), key_e2.as_slice());
 }
+
+#[test]
+fn audit_102_nexus_live_cli_executes_v48_all_modules_in_unison() {
+    let bin = env!("CARGO_BIN_EXE_nexus_live");
+    let out = std::process::Command::new(bin).arg("demo-v48").output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("[UNISONO V48 OK] Dual-ISA + TSS"));
+    assert!(stdout.contains("RotacionAutonoma(Epoca=2)"));
+}

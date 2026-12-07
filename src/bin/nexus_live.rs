@@ -731,6 +731,55 @@ async fn main() {
                 }
             }
         }
+        "demo-v48" => {
+            use h_pqc_transport::autonomous_pqc_rotator::AutonomousPqcKeyRotator;
+            use h_pqc_transport::mpc_heterogeneous_isa::{execute_heterogeneous_dual_isa_lockstep, IsaArchitecture};
+            use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+            use h_pqc_transport::threshold_signature_tss::{
+                aggregate_and_verify_tss_2_of_3, scalar_add_mod_l, TssSignerChipNode,
+            };
+            use h_pqc_transport::timed_pqc_mesh_tunnel::{
+                establish_timed_pqc_mesh_hop, BusProbeNanosecondSentry,
+            };
+            use std::time::Duration;
+
+            println!("=== HPQC-NEXUS V48.0.0: EJECUCION INTEGRAL AL UNISONO ===");
+            let mut centinela = ColdBootRamSentinel::seal_in_ram(b"NUCLEO_UNISONO_V48").unwrap();
+
+            // 1. Subordinacion Silicio Dual-ISA (RISC-V vs ARM Lockstep)
+            let lockstep = execute_heterogeneous_dual_isa_lockstep(
+                IsaArchitecture::RiscV64Sovereign,
+                IsaArchitecture::Arm64TrustZone,
+                || [0xA5u8; 32],
+                || [0xA5u8; 32],
+                &mut centinela,
+            ).unwrap();
+
+            // 2. Firma Distribuida TSS 2-de-3 sin clave maestra en RAM
+            let (chips, group_pk) = TssSignerChipNode::generate_distributed_2_of_3_cluster();
+            let (k1, r1) = chips[0].commit_ephemeral_nonce();
+            let (k2, r2) = chips[1].commit_ephemeral_nonce();
+            let group_r = scalar_add_mod_l(&r1, &r2);
+            let p1 = chips[0].sign_partial_share(k1, r1, &group_r, chips[1].signer_id, &lockstep);
+            let p2 = chips[1].sign_partial_share(k2, r2, &group_r, chips[0].signer_id, &lockstep);
+            let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, &lockstep, &mut centinela).unwrap();
+
+            // 3. Tunel Mesh PQC cronometrado en nanosegundos
+            let mut sentry = BusProbeNanosecondSentry::calibrated(50_000_000, 10_000_000);
+            let (hop_key, _) = establish_timed_pqc_mesh_hop(4801, 0, &mut sentry, &mut centinela).unwrap();
+            let mut init_sec = [0u8; 32];
+            init_sec.copy_from_slice(&hop_key[..32]);
+
+            // 4. Rotacion Autonoma PQC (X25519 + ML-KEM-1024) con Forward Secrecy
+            let mut rotator = AutonomousPqcKeyRotator::initialize(init_sec, [0x48u8; 32], 2, Duration::from_secs(60));
+            assert!(!rotator.record_frame_and_autorotate(false, &mut centinela).unwrap());
+            assert!(rotator.record_frame_and_autorotate(false, &mut centinela).unwrap());
+
+            println!(
+                "[UNISONO V48 OK] Dual-ISA + TSS({:02x}{:02x}) + MeshPQC + RotacionAutonoma(Epoca={}) verificados.",
+                firma[0], firma[1], rotator.current_epoch
+            );
+        }
         "demo-v46" => {
             use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
             use h_pqc_transport::threshold_signature_tss::{
@@ -782,6 +831,6 @@ async fn main() {
             let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, orden, &mut centinela).unwrap();
             println!("[OK] TSS 2-de-3 (RISC-V + ARM) verificado sin reconstruir clave maestra | Firma: {:02x}{:02x}{:02x}{:02x}..", firma[0], firma[1], firma[2], firma[3]);
         }
-        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46"),
+        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48"),
     }
 }
