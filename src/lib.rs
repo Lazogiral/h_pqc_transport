@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod resilient_snitch_quorum;
 pub mod mpc_heterogeneous_isa;
 pub mod silicon_traitor_shield;
 pub mod crypto_geofence_seal;

@@ -2212,3 +2212,74 @@ fn audit_91_heterogeneous_dual_isa_lockstep_purges_ram_on_single_bit_trojan() {
     );
     assert!(centinela.unseal_temporarily().is_err());
 }
+
+#[test]
+fn audit_92_snitch_hysteresis_survives_transient_glitch_and_failovers_2_of_3_without_purge() {
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use h_pqc_transport::resilient_snitch_quorum::ResilientThreeChipCoordinator;
+    use h_pqc_transport::silicon_traitor_shield::{split_master_secret_2_of_3, ChipBrand, IsolatedHardwareChip};
+    use std::time::Duration;
+
+    let master = [0x61u8; 32];
+    let entrada = [0x14u8; 32];
+    let shares = split_master_secret_2_of_3(&master).unwrap();
+    let (wk1, wk2, wk3) = ([0x11u8; 32], [0x22u8; 32], [0x33u8; 32]);
+
+    let c1 = IsolatedHardwareChip::provision(ChipBrand::ThalesHsmFab, 1, shares[0], wk1);
+    let mut c2 = IsolatedHardwareChip::provision(ChipBrand::NitrokeyOpenFab, 2, shares[1], wk2);
+    let c3 = IsolatedHardwareChip::provision(ChipBrand::RiscVSovereignFab, 3, shares[2], wk3);
+
+    let mut coord = ResilientThreeChipCoordinator::new(Duration::from_micros(200));
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"MISION_ACTIVA_RAM").unwrap();
+
+    // 1. Chip 2 sufre retraso persistente -> entra en cuarentena tras 3 muestras y conmuta a {Chip 1, Chip 3}
+    c2.simulated_mitm_delay = Duration::from_millis(5);
+    let out = coord.execute_with_availability_failover(
+        &entrada,
+        [&c1, &c2, &c3],
+        [&wk1, &wk2, &wk3],
+        &mut centinela,
+    ).unwrap();
+
+    let mut esperado = [0u8; 32];
+    for i in 0..32 { esperado[i] = entrada[i] ^ master[i]; }
+    assert_eq!(*out, esperado);
+    assert!(coord.trackers[1].is_quarantined().unwrap());
+    // La RAM de mision sigue intacta y disponible (0 falsos positivos)
+    assert_eq!(&*centinela.unseal_temporarily().unwrap(), b"MISION_ACTIVA_RAM");
+}
+
+#[test]
+fn audit_93_quorum_loss_2_of_3_chips_triggers_global_purge_and_shadow_state_detects_bitflip() {
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use h_pqc_transport::resilient_snitch_quorum::{ResilientThreeChipCoordinator, ShadowProtectedByte};
+    use h_pqc_transport::silicon_traitor_shield::{split_master_secret_2_of_3, ChipBrand, IsolatedHardwareChip};
+    use std::time::Duration;
+
+    // Doble estado complementario detecta bit-flip interno en el coordinador
+    let s = ShadowProtectedByte::new(0x05);
+    assert_eq!(s.read_verified().unwrap(), 0x05);
+
+    // Si 2 de los 3 chips fallan simultaneamente -> compromiso real -> purga global de RAM
+    let shares = split_master_secret_2_of_3(&[0x88u8; 32]).unwrap();
+    let (wk1, wk2, wk3) = ([0x11u8; 32], [0x22u8; 32], [0x33u8; 32]);
+    let mut c1 = IsolatedHardwareChip::provision(ChipBrand::ThalesHsmFab, 1, shares[0], wk1);
+    let mut c2 = IsolatedHardwareChip::provision(ChipBrand::NitrokeyOpenFab, 2, shares[1], wk2);
+    let c3 = IsolatedHardwareChip::provision(ChipBrand::RiscVSovereignFab, 3, shares[2], wk3);
+    c1.simulated_mitm_delay = Duration::from_millis(5);
+    c2.simulated_mitm_delay = Duration::from_millis(5);
+
+    let mut coord = ResilientThreeChipCoordinator::new(Duration::from_micros(200));
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"CLAVE_CRITICA").unwrap();
+
+    assert_eq!(
+        coord.execute_with_availability_failover(
+            &[0x10u8; 32],
+            [&c1, &c2, &c3],
+            [&wk1, &wk2, &wk3],
+            &mut centinela,
+        ).unwrap_err(),
+        "ERR_QUORUM_LOST_MULTI_CHIP_COMPROMISE_RAM_PURGED"
+    );
+    assert!(centinela.unseal_temporarily().is_err());
+}

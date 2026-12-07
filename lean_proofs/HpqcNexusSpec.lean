@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V42.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V43.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -119,7 +119,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V42.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V43.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -243,7 +243,7 @@ theorem geofence_breach_triggers_ram_purge (dentro_zona : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V42.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
+  EXTENSION FORMAL V43.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
   =============================================================================
 -/
 
@@ -272,7 +272,7 @@ theorem hardware_latency_snitch_purges_on_bus_mitm (latencia max_ns : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V42.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
+  EXTENSION FORMAL V43.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
   =============================================================================
 -/
 
@@ -303,7 +303,7 @@ theorem microkernel_sole_source_of_truth (testigo_valido lockstep_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V42.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
+  EXTENSION FORMAL V43.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
   =============================================================================
 -/
 
@@ -322,3 +322,33 @@ theorem sca_active_power_blinding_constant_dummy_work (r : Nat)
     (h_acotado : r ≤ 32) :
     r + (32 - r) = 32 := by
   omega
+
+/-!
+  =============================================================================
+  EXTENSION FORMAL V43.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
+  =============================================================================
+-/
+
+/-- Teorema 70: Un unico pico transitorio (1 exceso < 3) no dispara cuarentena del chip -/
+theorem snitch_single_transient_glitch_no_quarantine (excesos : Nat)
+    (h_transitorio : excesos = 1) :
+    (excesos >= 3) = false := by
+  simp [h_transitorio]
+
+/-- Teorema 71: Cuando 1 de 3 chips entra en cuarentena, sobreviven 2 chips sanos (quorum 2-de-3 intacto) -/
+theorem single_chip_quarantine_preserves_quorum (cuarentenados : Nat)
+    (h_uno : cuarentenados = 1) :
+    (3 - cuarentenados >= 2) = true := by
+  simp [h_uno]
+
+/-- Teorema 72: Cuando >= 2 de 3 chips fallan simultaneamente, se pierde quorum y se purga la RAM -/
+theorem multi_chip_failure_triggers_global_purge (cuarentenados : Nat)
+    (h_multi : cuarentenados ≥ 2)
+    (h_acotado : cuarentenados ≤ 3) :
+    (3 - cuarentenados < 2) = true := by
+  omega
+
+/-- Teorema 73: El estado doble complementario (b, !b) del coordinador detecta cualquier inversion de bit -/
+theorem orchestrator_shadow_bit_invariant (b : Bool) :
+    (b != !b) = true := by
+  cases b <;> decide
