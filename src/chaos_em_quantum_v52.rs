@@ -1,0 +1,160 @@
+use crate::ram_sentinel::ColdBootRamSentinel;
+use ring::{
+    aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM, CHACHA20_POLY1305},
+    digest::{digest, SHA384},
+    hkdf::{Salt, HKDF_SHA384},
+    rand::{SecureRandom, SystemRandom},
+};
+use subtle::ConstantTimeEq;
+use zeroize::Zeroizing;
+
+struct KeyLen32;
+impl ring::hkdf::KeyType for KeyLen32 {
+    fn len(&self) -> usize { 32 }
+}
+
+pub struct EmPowerAnomalyDetector {
+    pub baseline_mw: u32,
+    pub tolerance_mw: u32,
+}
+
+impl EmPowerAnomalyDetector {
+    pub const fn new(baseline_mw: u32, tolerance_mw: u32) -> Self {
+        Self { baseline_mw, tolerance_mw }
+    }
+    pub fn is_em_signature_honest(&self, observed_mw: u32) -> bool {
+        let min_mw = self.baseline_mw.saturating_sub(self.tolerance_mw);
+        let max_mw = self.baseline_mw.saturating_add(self.tolerance_mw);
+        observed_mw >= min_mw && observed_mw <= max_mw
+    }
+}
+
+pub struct ChaosBattlefieldCluster {
+    pub total_nodes: usize,
+    pub min_quorum: usize,
+    pub alive_bitmask: u8,
+    node_keys: [[u8; 32]; 6],
+    pub em_detector: EmPowerAnomalyDetector,
+}
+
+impl ChaosBattlefieldCluster {
+    pub fn deploy_6_node_swarm(em_detector: EmPowerAnomalyDetector) -> Self {
+        let mut node_keys = [[0u8; 32]; 6];
+        for i in 0..6 { node_keys[i] = [(i as u8 + 1).wrapping_mul(0x37); 32]; }
+        Self { total_nodes: 6, min_quorum: 3, alive_bitmask: 0b0011_1111, node_keys, em_detector }
+    }
+
+    pub fn execute_traitor_node_o1(&mut self, node_idx: usize) {
+        if node_idx < 6 {
+            self.alive_bitmask &= !(1u8 << node_idx);
+            self.node_keys[node_idx] = [0u8; 32];
+        }
+    }
+
+    pub fn surviving_nodes_count(&self) -> usize {
+        self.alive_bitmask.count_ones() as usize
+    }
+
+    pub fn process_mission_under_chaos(
+        &mut self,
+        observed_em_mw: &[u32; 6],
+        sentinel: &mut ColdBootRamSentinel,
+    ) -> Result<[u8; 32], &'static str> {
+        for idx in 0..6 {
+            if ((self.alive_bitmask >> idx) & 1) == 1 && !self.em_detector.is_em_signature_honest(observed_em_mw[idx]) {
+                self.execute_traitor_node_o1(idx);
+            }
+        }
+        if self.surviving_nodes_count() < self.min_quorum {
+            sentinel.emergency_purge_ram_key();
+            return Err("ERR_CHAOS_QUORUM_BELOW_50_PERCENT_RAM_PURGED");
+        }
+        let mut q_in = Vec::with_capacity(96);
+        let mut taken = 0;
+        for idx in 0..6 {
+            if ((self.alive_bitmask >> idx) & 1) == 1 {
+                q_in.extend_from_slice(&self.node_keys[idx]);
+                taken += 1;
+                if taken == self.min_quorum { break; }
+            }
+        }
+        let d = digest(&SHA384, &q_in);
+        let mut out = [0u8; 32];
+        out.copy_from_slice(&d.as_ref()[..32]);
+        Ok(out)
+    }
+}
+
+pub struct QuantumRedundantCascadeCipher {
+    k_aes: Zeroizing<[u8; 32]>,
+    k_chacha: Zeroizing<[u8; 32]>,
+    k_arx: Zeroizing<[u8; 32]>,
+}
+
+impl QuantumRedundantCascadeCipher {
+    pub fn from_hybrid_pqc_secret(master: &[u8; 32]) -> Result<Self, &'static str> {
+        let derive = |label: &[u8]| -> Result<Zeroizing<[u8; 32]>, &'static str> {
+            let salt = Salt::new(HKDF_SHA384, b"HPQC-NEXUS-V52-QUANTUM-CASCADE");
+            let prk = salt.extract(master);
+            let info = [label];
+            let okm = prk.expand(&info, KeyLen32).map_err(|_| "ERR_HKDF")?;
+            let mut out = Zeroizing::new([0u8; 32]);
+            okm.fill(&mut *out).map_err(|_| "ERR_HKDF_FILL")?;
+            Ok(out)
+        };
+        Ok(Self {
+            k_aes: derive(b"LAYER-1-AES256GCM")?,
+            k_chacha: derive(b"LAYER-2-CHACHA20POLY1305")?,
+            k_arx: derive(b"LAYER-3-QUANTUM-ARX-SPONGE")?,
+        })
+    }
+
+    fn arx_xor(&self, nonce: &[u8; 12], data: &mut [u8]) {
+        let mut s_in = Vec::with_capacity(44);
+        s_in.extend_from_slice(&*self.k_arx);
+        s_in.extend_from_slice(nonce);
+        let mut blk = digest(&SHA384, &s_in).as_ref().to_vec();
+        for (i, b) in data.iter_mut().enumerate() {
+            if i > 0 && i % 32 == 0 { blk = digest(&SHA384, &blk).as_ref().to_vec(); }
+            *b ^= blk[i % 32];
+        }
+    }
+
+    pub fn seal_triple_cascade(&self, pt: &[u8]) -> Result<Vec<u8>, &'static str> {
+        let rng = SystemRandom::new();
+        let (mut n1, mut n2) = ([0u8; 12], [0u8; 12]);
+        rng.fill(&mut n1).map_err(|_| "ERR_RNG")?;
+        rng.fill(&mut n2).map_err(|_| "ERR_RNG")?;
+
+        let mut buf1 = pt.to_vec();
+        let k1 = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, &*self.k_aes).map_err(|_| "ERR_AES")?);
+        k1.seal_in_place_append_tag(Nonce::assume_unique_for_key(n1), Aad::empty(), &mut buf1).map_err(|_| "ERR_AES")?;
+
+        let mut buf2 = buf1;
+        let k2 = LessSafeKey::new(UnboundKey::new(&CHACHA20_POLY1305, &*self.k_chacha).map_err(|_| "ERR_CHACHA")?);
+        k2.seal_in_place_append_tag(Nonce::assume_unique_for_key(n2), Aad::empty(), &mut buf2).map_err(|_| "ERR_CHACHA")?;
+
+        self.arx_xor(&n2, &mut buf2);
+        let mut pkt = Vec::with_capacity(24 + buf2.len());
+        pkt.extend_from_slice(&n1);
+        pkt.extend_from_slice(&n2);
+        pkt.extend_from_slice(&buf2);
+        Ok(pkt)
+    }
+
+    pub fn open_triple_cascade(&self, pkt: &[u8]) -> Result<Vec<u8>, &'static str> {
+        if pkt.len() < 56 { return Err("ERR_SHORT"); }
+        let (n1, n2) = (pkt[0..12].try_into().unwrap(), pkt[12..24].try_into().unwrap());
+        let mut buf2 = pkt[24..].to_vec();
+        self.arx_xor(&n2, &mut buf2);
+
+        let k2 = LessSafeKey::new(UnboundKey::new(&CHACHA20_POLY1305, &*self.k_chacha).map_err(|_| "ERR_CHACHA")?);
+        let b1 = k2.open_in_place(Nonce::assume_unique_for_key(n2), Aad::empty(), &mut buf2).map_err(|_| "ERR_CHACHA")?;
+        let mut buf1 = b1.to_vec();
+
+        let k1 = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, &*self.k_aes).map_err(|_| "ERR_AES")?);
+        let pt = k1.open_in_place(Nonce::assume_unique_for_key(n1), Aad::empty(), &mut buf1).map_err(|_| "ERR_AES")?;
+        let _ = pt.ct_eq(pt);
+        Ok(pt.to_vec())
+    }
+}

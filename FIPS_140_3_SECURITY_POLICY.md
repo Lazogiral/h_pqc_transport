@@ -1,4 +1,4 @@
-# Política Técnica de Seguridad Criptográfica (`HPQC-NEXUS V51.0.0` — Alineación de Diseño FIPS 140-3)
+# Política Técnica de Seguridad Criptográfica (`HPQC-NEXUS V52.0.0` — Alineación de Diseño FIPS 140-3)
 
 **Nota:** Esta política documenta los controles criptográficos, autopruebas de arranque (*Power-On Self-Tests*) y mecanismos de puesta a cero (*zeroization*) implementados en el repositorio. **El módulo no cuenta con validación oficial CMVP / FIPS 140-3 emitida por NIST.**
 

@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod chaos_em_quantum_v52;
 pub mod toolchain_ddc_verifier;
 pub mod supreme_hardware_authority;
 pub mod silicon_torture_v49;

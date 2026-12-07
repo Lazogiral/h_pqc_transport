@@ -2486,3 +2486,42 @@ fn audit_106_diverse_double_compiling_detects_trusting_trust_toolchain_backdoor(
         "ERR_TRUSTING_TRUST_TOOLCHAIN_BACKDOOR_DETECTED_EXECUTION_HALTED"
     );
 }
+
+#[test]
+fn audit_107_chaos_engineering_survives_50_percent_physical_destruction_and_executes_em_traitors() {
+    use h_pqc_transport::chaos_em_quantum_v52::{ChaosBattlefieldCluster, EmPowerAnomalyDetector};
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+
+    let mut cluster = ChaosBattlefieldCluster::deploy_6_node_swarm(EmPowerAnomalyDetector::new(500, 40));
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"SWARM_CHAOS_V52").unwrap();
+
+    cluster.execute_traitor_node_o1(0);
+    cluster.execute_traitor_node_o1(1);
+    let telemetria_em = [0, 0, 850, 500, 500, 500];
+
+    let clave_quorum = cluster.process_mission_under_chaos(&telemetria_em, &mut centinela).unwrap();
+    assert_eq!(cluster.surviving_nodes_count(), 3);
+    assert_ne!(clave_quorum, [0u8; 32]);
+    assert!(centinela.unseal_temporarily().is_ok());
+
+    cluster.execute_traitor_node_o1(3);
+    assert_eq!(
+        cluster.process_mission_under_chaos(&[0, 0, 0, 0, 500, 500], &mut centinela).unwrap_err(),
+        "ERR_CHAOS_QUORUM_BELOW_50_PERCENT_RAM_PURGED"
+    );
+    assert!(centinela.unseal_temporarily().is_err());
+}
+
+#[test]
+fn audit_108_quantum_redundant_triple_cascade_cipher_roundtrip_and_tamper_rejection() {
+    use h_pqc_transport::chaos_em_quantum_v52::QuantumRedundantCascadeCipher;
+
+    let cipher = QuantumRedundantCascadeCipher::from_hybrid_pqc_secret(&[0x9Au8; 32]).unwrap();
+    let msg = b"COORDENADAS_SATELITALES_CIFRADO_CUANTICO_REDUNDANTE_V52";
+    let sealed = cipher.seal_triple_cascade(msg).unwrap();
+    assert_eq!(cipher.open_triple_cascade(&sealed).unwrap(), msg);
+
+    let mut tampered = sealed.clone();
+    tampered[35] ^= 0x01;
+    assert!(cipher.open_triple_cascade(&tampered).is_err());
+}
