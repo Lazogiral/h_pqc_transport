@@ -2444,3 +2444,10 @@ fn audit_102_nexus_live_cli_executes_v48_all_modules_in_unison() {
     assert!(stdout.contains("[UNISONO V48 OK] Dual-ISA + TSS"));
     assert!(stdout.contains("RotacionAutonoma(Epoca=2)"));
 }
+
+#[test]
+fn audit_103_multicore_em_white_noise_jammer_executes_critical_op_cleanly() {
+    use h_pqc_transport::silicon_torture_v49::execute_under_multicore_em_white_noise;
+    let out = execute_under_multicore_em_white_noise(3, || [0x5Au8; 32]);
+    assert_eq!(out, [0x5Au8; 32]);
+}

@@ -334,3 +334,5 @@ pub mod sca_black_stone;
 pub mod voltage_drop_cold_boot;
 
 pub mod silicon_subjugation;
+
+pub mod silicon_torture_v49;

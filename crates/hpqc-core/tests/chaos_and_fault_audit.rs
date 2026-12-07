@@ -613,3 +613,36 @@ fn chaos_30_silicon_subjugation_linear_heartbeat_and_airgap() {
         "ERR_AIRGAP_UNINSPECTED_BYTE_EXFILTRATION_BLOCKED"
     );
 }
+
+#[test]
+fn chaos_31_silicon_torture_v49_fence_clock_glitch_and_rowhammer_mines() {
+    use hpqc_core::silicon_torture_v49::{
+        execute_serialized_fence_step, ClockOscillatorWhiplashGuard, SacrificialRowhammerMinefield,
+    };
+
+    // 1. Ejecucion serializada con barreras SeqCst
+    let out = execute_serialized_fence_step(&[0x11u8; 32], 0x05);
+    assert_ne!(out, [0x11u8; 32]);
+
+    // 2. Clock Glitching preventivo borra SRAM ante fluctuacion de microsegundos
+    let mut clk = ClockOscillatorWhiplashGuard::new([0x22u8; 32], [0x99u8; 32], 90, 110);
+    let tick_ok = clk.sign_clock_tick(1, 100);
+    assert!(clk.validate_cycle_or_wipe_sram(1, 100, &tick_ok).is_ok());
+
+    let tick_glitch = clk.sign_clock_tick(2, 40); // Reloj acelerado por glitching (40 us < 90 us)
+    assert_eq!(
+        clk.validate_cycle_or_wipe_sram(2, 40, &tick_glitch).unwrap_err(),
+        "ERR_CLOCK_GLITCH_DETECTED_SELECTIVE_SRAM_WIPED"
+    );
+    assert_eq!(clk.sram_ephemeral_keys, [0x00u8; 32]);
+
+    // 3. Sondas de sacrificio detonan y purgan secreto ante 1 bit de Rowhammer
+    let mut mines = SacrificialRowhammerMinefield::arm([0x77u8; 32]);
+    assert_eq!(mines.read_guarded_secret().unwrap(), [0x77u8; 32]);
+    mines.inject_rowhammer_bitflip_on_mine(3, 17);
+    assert_eq!(
+        mines.read_guarded_secret().unwrap_err(),
+        "ERR_ROWHAMMER_SACRIFICIAL_MINE_DETONATED_NMI_PURGE"
+    );
+    assert!(mines.detonated);
+}

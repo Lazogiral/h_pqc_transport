@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod silicon_torture_v49;
 pub mod autonomous_pqc_rotator;
 pub mod timed_pqc_mesh_tunnel;
 pub mod threshold_signature_tss;
