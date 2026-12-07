@@ -6,4 +6,4 @@
 * **Intercambio de Claves:** `X25519` + `ML-KEM-1024` mezclados mediante `HKDF-SHA384`.
 * **Autenticación:** `Ed25519` + `ML-DSA-87` + firma basada en *hash* `WOTS-SHA384`.
 * **Cifrado Simétrico, MAC y MPC:** `AES-256-GCM`, `ChaCha20-Poly1305`, `HMAC-SHA384` y evaluación distribuida MPC aditiva de 3 partes (`MpcDistributedVault`, `audit_90`).
-* **Autopruebas y Borrado:** Ejecución obligatoria de `run_power_on_self_tests()` (`audit_18`), borrado volátil `ZeroizeOnDrop` y sobrescritura forense de 7 pasadas (`forensic_7pass_ram_shred` en `lab_03`).
+* **Autopruebas y Borrado por Caída de Voltaje:** Ejecución obligatoria de `run_power_on_self_tests()` (`audit_18`), borrado selectivo ante *brownout* (`2900–3134 mV`), quema total ante corte *Cold-Boot* (`< 2900 mV`, `chaos_29`) y sobrescritura forense de 7 pasadas (`lab_03`).

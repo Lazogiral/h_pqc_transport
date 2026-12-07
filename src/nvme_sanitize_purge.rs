@@ -1,7 +1,7 @@
-//! Motor de Purga Certificada NIST SP 800-88 Rev. 1 y Cero Huella en SSD NAND (V26.0.0)
+//! Motor de Purga verificada NIST SP 800-88 Rev. 1 y Cero Huella en SSD NAND (V26.0.0)
 //! 1. Audita /proc/swaps para garantizar que el kernel nunca vuelque RAM al SSD.
 //! 2. Ejecuta Crypto-Shredding O(1) de KEK + comando NVMe Crypto Erase (--sanact=4 / --ses=2).
-//! 3. Verifica lectura directa (O_DIRECT) post-purga y emite certificado auditado.
+//! 3. Verifica lectura directa (O_DIRECT) post-purga y emite verificado auditado.
 
 use crate::crypto_shred_storage::VolatileKekVault;
 use ring::digest::{digest, SHA384};
@@ -11,7 +11,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::process::Command;
 
 #[derive(Debug, Clone)]
-pub struct NistPurgeCertificate {
+pub struct NistPurgeReceipt {
     pub target_path: String,
     pub method_applied: &'static str,
     pub residual_canary_hits: usize,
@@ -53,12 +53,12 @@ pub fn trigger_nvme_hardware_crypto_erase(block_dev: &str) -> &'static str {
     "NVME_CLI_UNAVAILABLE_FALLBACK_KEK_DESTROYED"
 }
 
-/// Purga certificada completa + verificación forense directa saltando caché del SO (O_DIRECT)
-pub fn execute_certified_ssd_purge(
+/// Purga verificada completa + verificación forense directa saltando caché del SO (O_DIRECT)
+pub fn execute_verified_ssd_purge(
     vault: &mut VolatileKekVault,
     file_or_block_path: &str,
     canary_pattern: &[u8],
-) -> Result<NistPurgeCertificate, &'static str> {
+) -> Result<NistPurgeReceipt, &'static str> {
     // 1. Destrucción instantánea O(1) de la KEK en RAM bloqueada + BLKSECDISCARD
     vault.instant_crypto_shred(Some(file_or_block_path));
 
@@ -82,7 +82,7 @@ pub fn execute_certified_ssd_purge(
         }
     }
 
-    Ok(NistPurgeCertificate {
+    Ok(NistPurgeReceipt {
         target_path: file_or_block_path.to_string(),
         method_applied: method,
         residual_canary_hits: hits,

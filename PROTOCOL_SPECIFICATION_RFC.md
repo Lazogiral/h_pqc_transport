@@ -5,7 +5,7 @@
 * **Morfismo Camaleón (`GhostTrafficMorpher`):** Emisión continua de tráfico fantasma con distribución gaussiana de longitudes (`520B – 1,380B`) y retardos en microsegundos (`audit_74`, `audit_76`, `lab_06`).
 * **Encapsulado Covert QUIC (`CovertProtocolCamouflage`):** Cabecera `0x43` + `ConnectionID` rotativo + celda cifrada (`1,033` bytes, `audit_57`).
 
-## 2. Malla Orgánica sin IP, FHSS, MPC y Confianza Cero en el Silicio
+## 2. Malla Orgánica sin IP, FHSS, MPC y Control Plane Anti-Silicio
 * **Enrutamiento por Acertijos Efímeros (`EphemeralPuzzleRatchet`):** Etiquetas `HMAC-SHA384` rotativas por paquete sin direcciones IP (`audit_79`, `audit_81`).
 * **Salto de Frecuencia (`PqcFhssFrequencyHopper`) y FEC 2-de-4 (`SilentFecEncodedGroup`):** Evasión de *jamming* SDR y recuperación sin NACK (`audit_78`, `audit_80`, `audit_84`, `lab_05`).
-* **Confianza Cero en el Silicio (`silicon_traitor_shield.rs` + `mpc_heterogeneous_isa.rs`):** Pre-blinding SW, MPC 3-partes, testigo matemático, soplón de latencia en nanosegundos y lockstep heterogéneo RISC-V vs ARM (`audit_88`–`audit_91`).
+* **Control Plane Soberano (`voltage_drop_cold_boot.rs` + `resilient_snitch_quorum.rs` + `mpc_heterogeneous_isa.rs`):** Disparadores firmados, borrado selectivo por caída de voltaje, histéresis 3-de-5, MPC 3-partes y lockstep heterogéneo RISC-V vs ARM (`audit_88`–`audit_93`, `chaos_28`, `chaos_29`).

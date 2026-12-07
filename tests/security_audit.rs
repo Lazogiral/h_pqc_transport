@@ -1529,9 +1529,9 @@ fn audit_53_pure_hash_based_wots_sha384_signature_slh_dsa_tier() {
 }
 
 #[test]
-fn audit_54_nist_sp800_88_ssd_purge_certification_and_zero_residual_canary() {
+fn audit_54_nist_sp800_88_ssd_purge_verification_and_zero_residual_canary() {
     use h_pqc_transport::crypto_shred_storage::VolatileKekVault;
-    use h_pqc_transport::nvme_sanitize_purge::execute_certified_ssd_purge;
+    use h_pqc_transport::nvme_sanitize_purge::execute_verified_ssd_purge;
 
     let path = "/tmp/hpqc_nist_sp800_88_purge_test.bin";
     let canary = b"CANARIO_SECRETO_NUNCA_DEBE_QUEDAR_EN_NAND";
@@ -1539,7 +1539,7 @@ fn audit_54_nist_sp800_88_ssd_purge_certification_and_zero_residual_canary() {
     let sealed = vault.seal_record_for_ssd(canary).unwrap();
     std::fs::write(path, &sealed).unwrap();
 
-    let cert = execute_certified_ssd_purge(&mut vault, path, canary).unwrap();
+    let cert = execute_verified_ssd_purge(&mut vault, path, canary).unwrap();
     assert!(cert.nist_sp800_88_compliant);
     assert_eq!(cert.residual_canary_hits, 0);
 }
@@ -1777,13 +1777,13 @@ fn audit_66_tempest_nato_sdip27_enclosure_gate_and_active_power_masking() {
         "ERR_TEMPEST_JAULA_FARADAY_NO_ATERRIZADA"
     );
 
-    let certificado = TempestPhysicalEnclosureCert {
+    let verificado = TempestPhysicalEnclosureCert {
         faraday_cage_grounded_ohm_lt_1: true,
         ac_dc_line_emi_filter_installed: true,
         optical_isolated_keyboard_no_mcu: true,
         shielded_or_fiber_video_grounded: true,
     };
-    let salida = execute_with_active_power_masking(&certificado, 2, || 0xCAFE_BABEu64).unwrap();
+    let salida = execute_with_active_power_masking(&verificado, 2, || 0xCAFE_BABEu64).unwrap();
     assert_eq!(salida, 0xCAFE_BABE);
 }
 

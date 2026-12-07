@@ -1,7 +1,7 @@
 use crate::handshake::{HybridNodeIdentity, HybridSignature};
 use zeroize::Zeroizing;
 
-/// Interfaz estándar de abstracción para módulos criptográficos certificados (FIPS 140-3 / HSM / PKCS#11).
+/// Interfaz estándar de abstracción para módulos criptográficos verificados (FIPS 140-3 / HSM / PKCS#11).
 /// Permite que HPQC-NEXUS opere en modo software auditado o delegue claves privadas a hardware seguro
 /// sin que las llaves salgan jamás del perímetro criptográfico.
 pub trait CryptoHardwareProvider: Send + Sync {
@@ -14,7 +14,7 @@ pub trait CryptoHardwareProvider: Send + Sync {
     /// Firma el transcript vinculado dentro del enclave seguro / HSM
     fn sign_bound_transcript(&self, bound_transcript: &[u8]) -> Result<HybridSignature, &'static str>;
 
-    /// Genera entropía certificada TRNG / DRBG SP 800-90A
+    /// Genera entropía verificada TRNG / DRBG SP 800-90A
     fn fill_random(&self, dest: &mut [u8]) -> Result<(), &'static str>;
 
     /// Purga material efímero de sesión
