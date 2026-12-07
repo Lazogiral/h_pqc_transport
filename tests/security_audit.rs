@@ -2342,3 +2342,44 @@ fn audit_96_nexus_live_cli_executes_v45_tss_tactical_mode() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(stdout.contains("[OK] TSS 2-de-3 (RISC-V + ARM) verificado sin reconstruir clave maestra"));
 }
+
+#[test]
+fn audit_97_timed_pqc_mesh_hop_establishes_hybrid_kem_within_nanosecond_budget() {
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use h_pqc_transport::timed_pqc_mesh_tunnel::{establish_timed_pqc_mesh_hop, BusProbeNanosecondSentry};
+
+    let mut sentry = BusProbeNanosecondSentry::calibrated(50_000_000, 10_000_000);
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"LLAVE_ENLACE_MESH_PQC").unwrap();
+
+    let (k1, _) = establish_timed_pqc_mesh_hop(101, 0, &mut sentry, &mut centinela).unwrap();
+    let (k2, _) = establish_timed_pqc_mesh_hop(102, 0, &mut sentry, &mut centinela).unwrap();
+    assert_eq!(k1.len(), 32);
+    assert_ne!(*k1, *k2);
+    assert!(centinela.unseal_temporarily().is_ok());
+}
+
+#[test]
+fn audit_98_physical_bus_probe_latency_blocks_pqc_tunnel_and_purges_ram() {
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use h_pqc_transport::timed_pqc_mesh_tunnel::{establish_timed_pqc_mesh_hop, BusProbeNanosecondSentry};
+
+    let mut sentry = BusProbeNanosecondSentry::calibrated(5_000_000, 500_000);
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"LLAVE_CRITICA_BUS").unwrap();
+
+    // Primeras 2 muestras con retardo de sonda fisica (+2 ms) -> rechazo transitorio sin destruir aun
+    assert_eq!(
+        establish_timed_pqc_mesh_hop(201, 8_000_000, &mut sentry, &mut centinela).unwrap_err(),
+        "ERR_TRANSIENT_BUS_JITTER_SAMPLE_REJECTED"
+    );
+    assert_eq!(
+        establish_timed_pqc_mesh_hop(202, 8_000_000, &mut sentry, &mut centinela).unwrap_err(),
+        "ERR_TRANSIENT_BUS_JITTER_SAMPLE_REJECTED"
+    );
+
+    // Tercera violacion consecutiva -> sonda fisica confirmada -> bloqueo del tunel PQC y purga total de RAM
+    assert_eq!(
+        establish_timed_pqc_mesh_hop(203, 8_000_000, &mut sentry, &mut centinela).unwrap_err(),
+        "ERR_PHYSICAL_BUS_PROBE_LATENCY_EXCEEDED_RAM_PURGED"
+    );
+    assert!(centinela.unseal_temporarily().is_err());
+}

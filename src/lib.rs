@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod timed_pqc_mesh_tunnel;
 pub mod threshold_signature_tss;
 pub mod resilient_snitch_quorum;
 pub mod mpc_heterogeneous_isa;

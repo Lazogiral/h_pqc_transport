@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V45.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V46.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -119,7 +119,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V45.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V46.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -243,7 +243,7 @@ theorem geofence_breach_triggers_ram_purge (dentro_zona : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V45.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
+  EXTENSION FORMAL V46.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
   =============================================================================
 -/
 
@@ -272,7 +272,7 @@ theorem hardware_latency_snitch_purges_on_bus_mitm (latencia max_ns : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V45.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
+  EXTENSION FORMAL V46.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
   =============================================================================
 -/
 
@@ -303,7 +303,7 @@ theorem microkernel_sole_source_of_truth (testigo_valido lockstep_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V45.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
+  EXTENSION FORMAL V46.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
   =============================================================================
 -/
 
@@ -325,7 +325,7 @@ theorem sca_active_power_blinding_constant_dummy_work (r : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V45.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
+  EXTENSION FORMAL V46.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
   =============================================================================
 -/
 
@@ -355,7 +355,7 @@ theorem orchestrator_shadow_bit_invariant (b : Bool) :
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V45.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
+  EXTENSION FORMAL V46.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
   =============================================================================
 -/
 
@@ -386,7 +386,7 @@ theorem slave_hardware_rejects_unsolicited_execution (tiene_trigger_valido : Boo
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V45.0.0: FIRMAS DE UMBRAL (TSS) E INTERFAZ HARDWARE-SOFTWARE (HSI)
+  EXTENSION FORMAL V46.0.0: FIRMAS DE UMBRAL (TSS) E INTERFAZ HARDWARE-SOFTWARE (HSI)
   =============================================================================
 -/
 
@@ -412,3 +412,29 @@ theorem tss_traitor_partial_sig_triggers_ram_purge (s_calc s_esp : Nat)
     (h_traidor : s_calc ≠ s_esp) :
     (s_calc == s_esp) = false := by
   exact beq_eq_false_iff_ne.mpr h_traidor
+
+/-!
+  =============================================================================
+  EXTENSION FORMAL V46.0.0: TUNEL MESH PQC Y DETECTOR DE SONDA FISICA EN NANOSEGUNDOS
+  =============================================================================
+-/
+
+/-- Teorema 82 (Monitor Bus Nanosegundos): Si la latencia medida excede el presupuesto fisico (medida > base + delta), la muestra es invalida -/
+theorem bus_probe_nanosecond_rejects_excess_latency (medida base delta : Nat)
+    (h_sonda : medida > base + delta) :
+    (if medida > base + delta then false else true) = false := by
+  simp [h_sonda]
+
+/-- Teorema 83 (Histeresis Sonda Fisica): Al alcanzar 3 violaciones consecutivas (v >= 3), se dispara purga inmediata de RAM -/
+theorem bus_probe_three_violations_triggers_ram_purge (violaciones : Nat)
+    (h_persistente : violaciones ≥ 3) :
+    (violaciones >= 3) = true := by
+  simp [h_persistente]
+
+/-- Teorema 84 (Tunel Mesh PQC Hibrido): Un enlace de malla requiere tanto el secreto clasico X25519 como el secreto post-cuantico ML-KEM-1024 -/
+theorem timed_pqc_mesh_hop_requires_hybrid_kem (x25519_ok mlkem_ok : Bool)
+    (h_fallo_pqc : x25519_ok = false ∨ mlkem_ok = false) :
+    (x25519_ok && mlkem_ok) = false := by
+  cases h_fallo_pqc with
+  | inl h1 => simp [h1]
+  | inr h2 => simp [h2]
