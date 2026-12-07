@@ -7,3 +7,10 @@ fuzz/artifacts/
 *.bin
 recibidos/
 vendor_offline_crates/
+
+# Temporales locales
+*.tmp
+*.bak
+*.orig
+*~
+/64

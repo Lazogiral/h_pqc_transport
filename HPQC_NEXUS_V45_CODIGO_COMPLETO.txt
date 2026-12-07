@@ -1,143 +1,142 @@
-HPQC-NEXUS V45.0.0 - COMPENDIO COMPLETO (137 ARCHIVOS)
+HPQC-NEXUS V45.0.0 - COMPENDIO COMPLETO (136 ARCHIVOS)
 ================================================================================
 
 01. .cargo/vendor_offline_config.toml
 02. .github/workflows/security_assurance_gate.yml
 03. .gitignore
-04. 64
-05. COMMON_CRITERIA_SECURITY_TARGET.md
-06. Cargo.toml
-07. FIPS_140_3_SECURITY_POLICY.md
-08. PROTOCOL_SPECIFICATION_RFC.md
-09. README.md
-10. SBOM_LOCK_SHA384.json
-11. SECURITY_ASSURANCE_DOSSIER.md
-12. TACTICAL_FIELD_MANUAL.md
-13. TEMPEST_HARDWARE_BLUEPRINT.md
-14. audit_llvm_asm.sh
-15. build_polymorphic_binary.sh
-16. build_reproducible_signed.sh
-17. compile_hardened_c_bridge.sh
-18. crates/hpqc-core/Cargo.toml
-19. crates/hpqc-core/examples/embedded_avionics_demo.c
-20. crates/hpqc-core/examples/stm32_oscilloscope_tvla.c
-21. crates/hpqc-core/include/hpqc_hsm.h
-22. crates/hpqc-core/src/asm_constant_time.rs
-23. crates/hpqc-core/src/async_rekey_pool.rs
-24. crates/hpqc-core/src/crypto_blinding.rs
-25. crates/hpqc-core/src/cycle_pacer.rs
-26. crates/hpqc-core/src/data_diode.rs
-27. crates/hpqc-core/src/dma_mailbox.rs
-28. crates/hpqc-core/src/dual_enclave_voter.rs
-29. crates/hpqc-core/src/dual_rail_sca_mask.rs
-30. crates/hpqc-core/src/entropy_health.rs
-31. crates/hpqc-core/src/ffi_guard.rs
-32. crates/hpqc-core/src/ffi_hsm.rs
-33. crates/hpqc-core/src/hardware_interlock.rs
-34. crates/hpqc-core/src/hedged_entropy.rs
-35. crates/hpqc-core/src/hil_trigger.rs
-36. crates/hpqc-core/src/lib.rs
-37. crates/hpqc-core/src/photonic_canary.rs
-38. crates/hpqc-core/src/power_masking.rs
-39. crates/hpqc-core/src/pqc_kem_core.rs
-40. crates/hpqc-core/src/sca_black_stone.rs
-41. crates/hpqc-core/src/tme_ram_encryption.rs
-42. crates/hpqc-core/src/voltage_drop_cold_boot.rs
-43. crates/hpqc-core/tests/chaos_and_fault_audit.rs
-44. deploy_tactical_node.sh
-45. formal_verification/hpqc_nexus.pv
-46. formal_verification/hpqc_nexus.vp
-47. formal_verification/hpqc_nexus_eck.pv
-48. formal_verification/hpqc_nexus_pcs.pv
-49. formal_verification/hpqc_v22_interlock_and_quad_armor.pv
-50. formal_verification/hpqc_v22_quad_hybrid.vp
-51. formal_verification/hpqc_v28_swarm_tpm_tempest.pv
-52. formal_verification/hpqc_v28_swarm_tpm_tempest.vp
-53. fuzz/Cargo.toml
-54. fuzz/fuzz_targets/fuzz_covert_and_honey_onion.rs
-55. fuzz/fuzz_targets/fuzz_handshake_cookie.rs
-56. fuzz/fuzz_targets/fuzz_obfuscator.rs
-57. hardened_zero_nand_mount.sh
-58. lake-manifest.json
-59. lakefile.lean
-60. lean-toolchain
-61. lean_proofs/HpqcNexusSpec.lean
-62. rtl_silicon/hpqc_data_diode.v
-63. rtl_silicon/hpqc_photonic_canary_efuse.v
-64. rtl_silicon/hpqc_sca_power_equalizer.v
-65. rtl_silicon/hpqc_voltage_drop_ram_burner.v
-66. src/anti_analysis_sentinel.rs
-67. src/anti_rollback_store.rs
-68. src/attestation.rs
-69. src/bin/nexus_live.rs
-70. src/blackout_dtn_buffer.rs
-71. src/board_fingerprint_seal.rs
-72. src/covert_mimicry.rs
-73. src/crypto_geofence_seal.rs
-74. src/crypto_shred_storage.rs
-75. src/dead_man_switch.rs
-76. src/domain_signer.rs
-77. src/duress_vault.rs
-78. src/entropy_mixer.rs
-79. src/ephemeral_file.rs
-80. src/escrow_recovery.rs
-81. src/fail_safe_policy.rs
-82. src/file_vault.rs
-83. src/fips_post.rs
-84. src/fips_provider.rs
-85. src/fragment_guard.rs
-86. src/handshake.rs
-87. src/hardware_hsm_provider.rs
-88. src/heterogeneous_hsm_quorum.rs
-89. src/honey_onion_decoy.rs
-90. src/human_factor_mfa.rs
-91. src/hybrid_downgrade_guard.rs
-92. src/isochronous.rs
-93. src/keystore.rs
-94. src/lib.rs
-95. src/logical_deadman_heartbeat.rs
-96. src/main.rs
-97. src/memory_guard.rs
-98. src/mesh_router.rs
-99. src/mpc_heterogeneous_isa.rs
-100. src/nvme_sanitize_purge.rs
-101. src/obfuscator.rs
-102. src/operator_presence.rs
-103. src/organic_ip_less_mesh.rs
-104. src/packet_ratchet.rs
-105. src/pqc_fhss_coordinator.rs
-106. src/ram_sentinel.rs
-107. src/red_black_bus_isolation.rs
-108. src/rekey.rs
-109. src/remote_tpm_attestation.rs
-110. src/resilient_snitch_quorum.rs
-111. src/revocation.rs
-112. src/rf_link_shield.rs
-113. src/sas_verify.rs
-114. src/shield.rs
-115. src/silent_fec_reed_solomon.rs
-116. src/silicon_traitor_shield.rs
-117. src/swarm_mls_treekem.rs
-118. src/tactical_bridge.rs
-119. src/tactical_command.rs
-120. src/tempest_physical_compliance.rs
-121. src/tempest_shield.rs
-122. src/threshold_command.rs
-123. src/threshold_signature_tss.rs
-124. src/tpm2_encrypted_session.rs
-125. src/tpm2_real_nv_counter.rs
-126. src/traffic_morphing.rs
-127. src/transport.rs
-128. src/tun_device.rs
-129. src/ultra_quantum_armor.rs
-130. src/wire_handshake.rs
-131. tests/channel_interception_warfare.rs
-132. tests/laboratory_fault_injection_warfare.rs
-133. tests/lethal_leakage_audit.rs
-134. tests/red_black_torture_warfare.rs
-135. tests/red_team_warfare.rs
-136. tests/security_audit.rs
-137. vendor_lockdown_sbom.sh
+04. COMMON_CRITERIA_SECURITY_TARGET.md
+05. Cargo.toml
+06. FIPS_140_3_SECURITY_POLICY.md
+07. PROTOCOL_SPECIFICATION_RFC.md
+08. README.md
+09. SBOM_LOCK_SHA384.json
+10. SECURITY_ASSURANCE_DOSSIER.md
+11. TACTICAL_FIELD_MANUAL.md
+12. TEMPEST_HARDWARE_BLUEPRINT.md
+13. audit_llvm_asm.sh
+14. build_polymorphic_binary.sh
+15. build_reproducible_signed.sh
+16. compile_hardened_c_bridge.sh
+17. crates/hpqc-core/Cargo.toml
+18. crates/hpqc-core/examples/embedded_avionics_demo.c
+19. crates/hpqc-core/examples/stm32_oscilloscope_tvla.c
+20. crates/hpqc-core/include/hpqc_hsm.h
+21. crates/hpqc-core/src/asm_constant_time.rs
+22. crates/hpqc-core/src/async_rekey_pool.rs
+23. crates/hpqc-core/src/crypto_blinding.rs
+24. crates/hpqc-core/src/cycle_pacer.rs
+25. crates/hpqc-core/src/data_diode.rs
+26. crates/hpqc-core/src/dma_mailbox.rs
+27. crates/hpqc-core/src/dual_enclave_voter.rs
+28. crates/hpqc-core/src/dual_rail_sca_mask.rs
+29. crates/hpqc-core/src/entropy_health.rs
+30. crates/hpqc-core/src/ffi_guard.rs
+31. crates/hpqc-core/src/ffi_hsm.rs
+32. crates/hpqc-core/src/hardware_interlock.rs
+33. crates/hpqc-core/src/hedged_entropy.rs
+34. crates/hpqc-core/src/hil_trigger.rs
+35. crates/hpqc-core/src/lib.rs
+36. crates/hpqc-core/src/photonic_canary.rs
+37. crates/hpqc-core/src/power_masking.rs
+38. crates/hpqc-core/src/pqc_kem_core.rs
+39. crates/hpqc-core/src/sca_black_stone.rs
+40. crates/hpqc-core/src/tme_ram_encryption.rs
+41. crates/hpqc-core/src/voltage_drop_cold_boot.rs
+42. crates/hpqc-core/tests/chaos_and_fault_audit.rs
+43. deploy_tactical_node.sh
+44. formal_verification/hpqc_nexus.pv
+45. formal_verification/hpqc_nexus.vp
+46. formal_verification/hpqc_nexus_eck.pv
+47. formal_verification/hpqc_nexus_pcs.pv
+48. formal_verification/hpqc_v22_interlock_and_quad_armor.pv
+49. formal_verification/hpqc_v22_quad_hybrid.vp
+50. formal_verification/hpqc_v28_swarm_tpm_tempest.pv
+51. formal_verification/hpqc_v28_swarm_tpm_tempest.vp
+52. fuzz/Cargo.toml
+53. fuzz/fuzz_targets/fuzz_covert_and_honey_onion.rs
+54. fuzz/fuzz_targets/fuzz_handshake_cookie.rs
+55. fuzz/fuzz_targets/fuzz_obfuscator.rs
+56. hardened_zero_nand_mount.sh
+57. lake-manifest.json
+58. lakefile.lean
+59. lean-toolchain
+60. lean_proofs/HpqcNexusSpec.lean
+61. rtl_silicon/hpqc_data_diode.v
+62. rtl_silicon/hpqc_photonic_canary_efuse.v
+63. rtl_silicon/hpqc_sca_power_equalizer.v
+64. rtl_silicon/hpqc_voltage_drop_ram_burner.v
+65. src/anti_analysis_sentinel.rs
+66. src/anti_rollback_store.rs
+67. src/attestation.rs
+68. src/bin/nexus_live.rs
+69. src/blackout_dtn_buffer.rs
+70. src/board_fingerprint_seal.rs
+71. src/covert_mimicry.rs
+72. src/crypto_geofence_seal.rs
+73. src/crypto_shred_storage.rs
+74. src/dead_man_switch.rs
+75. src/domain_signer.rs
+76. src/duress_vault.rs
+77. src/entropy_mixer.rs
+78. src/ephemeral_file.rs
+79. src/escrow_recovery.rs
+80. src/fail_safe_policy.rs
+81. src/file_vault.rs
+82. src/fips_post.rs
+83. src/fips_provider.rs
+84. src/fragment_guard.rs
+85. src/handshake.rs
+86. src/hardware_hsm_provider.rs
+87. src/heterogeneous_hsm_quorum.rs
+88. src/honey_onion_decoy.rs
+89. src/human_factor_mfa.rs
+90. src/hybrid_downgrade_guard.rs
+91. src/isochronous.rs
+92. src/keystore.rs
+93. src/lib.rs
+94. src/logical_deadman_heartbeat.rs
+95. src/main.rs
+96. src/memory_guard.rs
+97. src/mesh_router.rs
+98. src/mpc_heterogeneous_isa.rs
+99. src/nvme_sanitize_purge.rs
+100. src/obfuscator.rs
+101. src/operator_presence.rs
+102. src/organic_ip_less_mesh.rs
+103. src/packet_ratchet.rs
+104. src/pqc_fhss_coordinator.rs
+105. src/ram_sentinel.rs
+106. src/red_black_bus_isolation.rs
+107. src/rekey.rs
+108. src/remote_tpm_attestation.rs
+109. src/resilient_snitch_quorum.rs
+110. src/revocation.rs
+111. src/rf_link_shield.rs
+112. src/sas_verify.rs
+113. src/shield.rs
+114. src/silent_fec_reed_solomon.rs
+115. src/silicon_traitor_shield.rs
+116. src/swarm_mls_treekem.rs
+117. src/tactical_bridge.rs
+118. src/tactical_command.rs
+119. src/tempest_physical_compliance.rs
+120. src/tempest_shield.rs
+121. src/threshold_command.rs
+122. src/threshold_signature_tss.rs
+123. src/tpm2_encrypted_session.rs
+124. src/tpm2_real_nv_counter.rs
+125. src/traffic_morphing.rs
+126. src/transport.rs
+127. src/tun_device.rs
+128. src/ultra_quantum_armor.rs
+129. src/wire_handshake.rs
+130. tests/channel_interception_warfare.rs
+131. tests/laboratory_fault_injection_warfare.rs
+132. tests/lethal_leakage_audit.rs
+133. tests/red_black_torture_warfare.rs
+134. tests/red_team_warfare.rs
+135. tests/security_audit.rs
+136. vendor_lockdown_sbom.sh
 
 ================================================================================
 ARCHIVO: .cargo/vendor_offline_config.toml
@@ -196,7 +195,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (152/152)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (153/153)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -223,11 +222,12 @@ fuzz/artifacts/
 recibidos/
 vendor_offline_crates/
 
-
-================================================================================
-ARCHIVO: 64
-================================================================================
-
+# Temporales locales
+*.tmp
+*.bak
+*.orig
+*~
+/64
 
 
 ================================================================================
@@ -316,13 +316,13 @@ ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
 ARCHIVO: README.md
 ================================================================================
 
-# HPQC-NEXUS V45.0.0 — Arquitectura Experimental de Transporte Post-Cuántico, MPC y Control Plane Anti-Silicio
+# HPQC-NEXUS V45.0.0 — Arquitectura Experimental de Transporte Post-Cuántico, TSS 2-de-3 y Raíz de Desconfianza en el Silicio
 
 **Nota de Transparencia Técnica:** Este proyecto es una arquitectura de ingeniería y verificación formal desarrollada y auditada internamente. **No posee validación ni sello oficial emitido por ningún organismo externo (NIST, NIAP, Common Criteria ni OTAN).** Toda garantía descrita en este repositorio corresponde exclusivamente a pruebas automatizadas, simulaciones de ataque en laboratorio y demostraciones formales ejecutadas sobre el código fuente.
 
 ## Evidencia Técnica y Verificaciones Ejecutadas (`V45.0.0`)
-* **152 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):** `93` en `tests/security_audit.rs`, `29` en `crates/hpqc-core/tests/chaos_and_fault_audit.rs` (`#![no_std]`), `8` en `tests/red_black_torture_warfare.rs`, `7` en `tests/laboratory_fault_injection_warfare.rs`, `6` en `tests/red_team_warfare.rs`, `5` en `tests/lethal_leakage_audit.rs` y `4` en `tests/channel_interception_warfare.rs`.
-* **Verificación Formal y Simbólica:** **81 teoremas demostrados en Lean 4** (`lean_proofs/HpqcNexusSpec.lean`), pruebas simbólicas `Kani` (`#[kani::proof]`), 8 modelos `ProVerif` / `Verifpal` (`formal_verification/`), 3 objetivos `LibFuzzer` (`fuzz/`) y puente C-ABI con LLVM CFI (`compile_hardened_c_bridge.sh`).
+* **153 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):** `94` en `tests/security_audit.rs` (incluyendo TSS 2-de-3 sin reconstrucción de clave privada, MPC 3-partes, Dual-ISA RISC-V/ARM, resiliencia anti-falso-positivo 2-de-3 y escenario CLI `nexus_live firma-tss`), `29` en `crates/hpqc-core/tests/chaos_and_fault_audit.rs` (`#![no_std]`), `8` en `tests/red_black_torture_warfare.rs`, `7` en `tests/laboratory_fault_injection_warfare.rs`, `6` en `tests/red_team_warfare.rs`, `5` en `tests/lethal_leakage_audit.rs` y `4` en `tests/channel_interception_warfare.rs`.
+* **Verificación Formal y Simbólica:** **81 teoremas demostrados en Lean 4** (`lean_proofs/HpqcNexusSpec.lean`), pruebas simbólicas `Kani` (`#[kani::proof]`), 8 modelos `ProVerif` / `Verifpal` (`formal_verification/`), 3 objetivos `LibFuzzer` (`fuzz/`) y puente C-ABI con LLVM CFI.
 
 
 ================================================================================
@@ -891,9 +891,9 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 **Aviso:** Este documento recoge las pruebas internas, simulaciones adversarias y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V45.0.0`. **No constituye ni sustituye una evaluación oficial emitida por una autoridad externa acreditada.**
 
 ## Resumen de Baterías Ejecutadas
-* **Suite Automatizada Total:** `152` pruebas ejecutadas (`workspace` + `hpqc-core`).
+* **Suite Automatizada Total:** `153` pruebas ejecutadas (`workspace` + `hpqc-core`).
 * **Demostraciones Formales en Lean 4:** `81/81` teoremas verificados mecánicamente con `lake build`.
-* **Verificación Simbólica y Fuzzing:** `Kani`, `ProVerif`, `Verifpal`, `LibFuzzer` y laboratorio de inyección de fallos (`laboratory_fault_injection_warfare.rs`: *EMFI/Rowhammer*, *Voltage Glitching*, `/proc/self/mem`, canario fotónico multi-hilo, *SDR Jamming*, *Replay RF*, fuzzing PQC y carreras C-ABI).
+* **Verificación Simbólica y Fuzzing:** `Kani`, `ProVerif`, `Verifpal`, `LibFuzzer` y laboratorio de inyección de fallos (`laboratory_fault_injection_warfare.rs`).
 * **Control de Cadena de Suministro:** `110` crates congelados en `SBOM_LOCK_SHA384.json` mediante `vendor_lockdown_sbom.sh`.
 
 
@@ -903,20 +903,14 @@ ARCHIVO: TACTICAL_FIELD_MANUAL.md
 
 # Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V45.0.0`)
 
-## 1. Subcomandos Ejecutables en `nexus_live`
+## Subcomandos Ejecutables en `nexus_live`
 * `nexus_live gen-transec`: Genera semilla simétrica TRANSEC de 32 bytes.
 * `nexus_live init <archivo.hpqc_id> <clave>`: Crea almacén de identidad híbrida cifrado.
+* `nexus_live firma-tss`: Ejecuta firma distribuida de umbral **TSS 2-de-3** (RISC-V + ARM) sin reconstruir jamás la clave privada maestra.
 * `nexus_live enjambre-mls`: Ejecuta demostración en vivo de grupo `MLS-PQC` con expulsión de nodo.
 * `nexus_live atestacion-tpm`: Ejecuta verificación de registros `PCR 0/2/7/11` con identidad híbrida.
 * `nexus_live tunel-quic`: Prueba encapsulado `QUIC RFC 9000` (`1,033` bytes).
 * `nexus_live entropia-soberana`: Prueba mezcla de entropía física y alerta criogénica en RAM.
-
-## 2. Scripts de Auditoría y Simulaciones Locales
-* `cargo test --locked --workspace`: Ejecuta las `152` pruebas automatizadas del espacio de trabajo.
-* `cargo test --release --test laboratory_fault_injection_warfare`: Ejecuta las `7` simulaciones de inyección de fallos en laboratorio.
-* `cargo test --release --test red_black_torture_warfare`: Ejecuta las `8` simulaciones Red Team y Black Team.
-* `./vendor_lockdown_sbom.sh`: Verifica compilación `--offline` y genera `SBOM_LOCK_SHA384.json`.
-* `./compile_hardened_c_bridge.sh` y `./audit_llvm_asm.sh`: Compilan y auditan el puente C-ABI con LLVM CFI.
 
 
 ================================================================================
@@ -5952,7 +5946,23 @@ async fn main() {
                 }
             }
         }
-        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client"),
+        "firma-tss" => {
+            use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+            use h_pqc_transport::threshold_signature_tss::{
+                aggregate_and_verify_tss_2_of_3, scalar_add_mod_l, TssSignerChipNode,
+            };
+            let (chips, group_pk) = TssSignerChipNode::generate_distributed_2_of_3_cluster();
+            let orden = b"ORDEN_OPERATIVA_TSS_2_DE_3_SIN_CLAVE_MAESTRA";
+            let mut centinela = ColdBootRamSentinel::seal_in_ram(b"SESION_TACTICA_TSS").unwrap();
+            let (k1, r1) = chips[0].commit_ephemeral_nonce();
+            let (k2, r2) = chips[1].commit_ephemeral_nonce();
+            let group_r = scalar_add_mod_l(&r1, &r2);
+            let p1 = chips[0].sign_partial_share(k1, r1, &group_r, chips[1].signer_id, orden);
+            let p2 = chips[1].sign_partial_share(k2, r2, &group_r, chips[0].signer_id, orden);
+            let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, orden, &mut centinela).unwrap();
+            println!("[OK] TSS 2-de-3 (RISC-V + ARM) verificado sin reconstruir clave maestra | Firma: {:02x}{:02x}{:02x}{:02x}..", firma[0], firma[1], firma[2], firma[3]);
+        }
+        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss"),
     }
 }
 
@@ -16369,6 +16379,15 @@ fn audit_95_tss_rejects_traitor_chip_partial_signature_and_purges_ram() {
         "ERR_TSS_INVALID_PARTIAL_SIGNATURE_TRAITOR_CHIP_RAM_PURGED"
     );
     assert!(centinela.unseal_temporarily().is_err());
+}
+
+#[test]
+fn audit_96_nexus_live_cli_executes_v45_tss_tactical_mode() {
+    let bin = env!("CARGO_BIN_EXE_nexus_live");
+    let out = std::process::Command::new(bin).arg("firma-tss").output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("[OK] TSS 2-de-3 (RISC-V + ARM) verificado sin reconstruir clave maestra"));
 }
 
 

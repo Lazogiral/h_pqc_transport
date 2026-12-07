@@ -731,6 +731,22 @@ async fn main() {
                 }
             }
         }
-        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client"),
+        "firma-tss" => {
+            use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+            use h_pqc_transport::threshold_signature_tss::{
+                aggregate_and_verify_tss_2_of_3, scalar_add_mod_l, TssSignerChipNode,
+            };
+            let (chips, group_pk) = TssSignerChipNode::generate_distributed_2_of_3_cluster();
+            let orden = b"ORDEN_OPERATIVA_TSS_2_DE_3_SIN_CLAVE_MAESTRA";
+            let mut centinela = ColdBootRamSentinel::seal_in_ram(b"SESION_TACTICA_TSS").unwrap();
+            let (k1, r1) = chips[0].commit_ephemeral_nonce();
+            let (k2, r2) = chips[1].commit_ephemeral_nonce();
+            let group_r = scalar_add_mod_l(&r1, &r2);
+            let p1 = chips[0].sign_partial_share(k1, r1, &group_r, chips[1].signer_id, orden);
+            let p2 = chips[1].sign_partial_share(k2, r2, &group_r, chips[0].signer_id, orden);
+            let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, orden, &mut centinela).unwrap();
+            println!("[OK] TSS 2-de-3 (RISC-V + ARM) verificado sin reconstruir clave maestra | Firma: {:02x}{:02x}{:02x}{:02x}..", firma[0], firma[1], firma[2], firma[3]);
+        }
+        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss"),
     }
 }

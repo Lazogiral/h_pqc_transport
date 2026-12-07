@@ -2333,3 +2333,12 @@ fn audit_95_tss_rejects_traitor_chip_partial_signature_and_purges_ram() {
     );
     assert!(centinela.unseal_temporarily().is_err());
 }
+
+#[test]
+fn audit_96_nexus_live_cli_executes_v45_tss_tactical_mode() {
+    let bin = env!("CARGO_BIN_EXE_nexus_live");
+    let out = std::process::Command::new(bin).arg("firma-tss").output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("[OK] TSS 2-de-3 (RISC-V + ARM) verificado sin reconstruir clave maestra"));
+}
