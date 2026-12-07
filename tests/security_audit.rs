@@ -2471,3 +2471,18 @@ fn audit_105_nexus_live_cli_executes_v50_supreme_authority_demo() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(stdout.contains("[SUPREMO V50 OK] RuidoEM + Dual-ISA + TSS"));
 }
+
+#[test]
+fn audit_106_diverse_double_compiling_detects_trusting_trust_toolchain_backdoor() {
+    use h_pqc_transport::toolchain_ddc_verifier::verify_diverse_double_compiled_binaries;
+
+    let bin_a = b"ELF_BINARY_SECTION_TEXT_CLEAN_V51";
+    let bin_b = b"ELF_BINARY_SECTION_TEXT_CLEAN_V51";
+    let bin_trojan = b"ELF_BINARY_SECTION_TEXT_CLEAN_V51_BACKDOOR";
+
+    assert!(verify_diverse_double_compiled_binaries(bin_a, bin_b).is_ok());
+    assert_eq!(
+        verify_diverse_double_compiled_binaries(bin_a, bin_trojan).unwrap_err(),
+        "ERR_TRUSTING_TRUST_TOOLCHAIN_BACKDOOR_DETECTED_EXECUTION_HALTED"
+    );
+}

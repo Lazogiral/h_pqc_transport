@@ -1,4 +1,4 @@
-# Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V50.0.0`)
+# Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V51.0.0`)
 
 ## Subcomandos Ejecutables en `nexus_live`
 * `nexus_live gen-transec`: Genera semilla simétrica TRANSEC de 32 bytes.

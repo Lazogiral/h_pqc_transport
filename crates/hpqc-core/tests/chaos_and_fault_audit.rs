@@ -655,3 +655,48 @@ fn chaos_32_cacheless_quantum_arx_sponge_with_rowhammer_mines_and_seqcst() {
     assert_ne!(out1, out2);
     assert_ne!(out1, [0x00u8; 32]);
 }
+
+#[test]
+fn chaos_33_active_countermeasure_entropy_em_glitch_honeytoken_and_rowhammer() {
+    use hpqc_core::active_countermeasure::{
+        evaluate_permuted_dual_share_em_shield, verify_triple_algebraic_quorum_or_poison,
+        ArmoredAirGapDescriptor, EntropyStarvationShield, GlitchCountermeasureVerdict,
+    };
+
+    // 1. Entropy Starvation + Boot-Loop Quarantine
+    let mut ent = EntropyStarvationShield::new([0x42u8; 32], 2);
+    assert!(ent.register_boot_cycle().is_ok());
+    let k1 = ent.harvest_resilient_entropy(&[0x00u8; 32], 100).unwrap();
+    let k2 = ent.harvest_resilient_entropy(&[0x00u8; 32], 101).unwrap();
+    assert_ne!(k1, k2);
+    assert!(ent.register_boot_cycle().is_ok());
+    assert_eq!(ent.register_boot_cycle().unwrap_err(), "ERR_BOOTLOOP_INJECTION_ATTEMPT_LOCKED_AND_ZEROIZED");
+
+    // 2. Dual-Share EM Permuted Shield
+    let key = [0x66u8; 32];
+    let msg = [0x12u8; 32];
+    let r_a = evaluate_permuted_dual_share_em_shield(&key, &[0x9Au8; 32], &msg, false);
+    let r_b = evaluate_permuted_dual_share_em_shield(&key, &[0x3Cu8; 32], &msg, true);
+    assert_eq!(r_a, r_b);
+
+    // 3. Clock Glitching salta un check -> clave real borrada y Honeytoken envenenado emitido
+    let mut secret_ok = [0x88u8; 32];
+    assert_eq!(
+        verify_triple_algebraic_quorum_or_poison(&mut secret_ok, true, true, true, false),
+        GlitchCountermeasureVerdict::AuthenticKeyReleased([0x88u8; 32])
+    );
+    let mut secret_attacked = [0x88u8; 32];
+    match verify_triple_algebraic_quorum_or_poison(&mut secret_attacked, true, true, true, true) {
+        GlitchCountermeasureVerdict::GlitchDetectedHoneytokenDeployed(poison) => {
+            assert_ne!(poison, [0x88u8; 32]);
+            assert_eq!(secret_attacked, [0x00u8; 32]);
+        }
+        _ => panic!("Debio desplegar honeytoken ante glitch"),
+    }
+
+    // 4. Rowhammer en descriptor Air-Gap -> devuelve chaff de aislamiento
+    let mut desc = ArmoredAirGapDescriptor::seal(&[0x55u8; 32], 1, 0x8000_0000);
+    assert!(desc.verify_or_poison_chaff(&[0x55u8; 32]).is_ok());
+    desc.page_base ^= 1 << 12;
+    assert!(desc.verify_or_poison_chaff(&[0x55u8; 32]).is_err());
+}

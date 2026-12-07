@@ -338,3 +338,5 @@ pub mod silicon_subjugation;
 pub mod silicon_torture_v49;
 
 pub mod quantum_anti_oracle;
+
+pub mod active_countermeasure;
