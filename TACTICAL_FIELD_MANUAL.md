@@ -39,13 +39,13 @@ for p in sorted(set(objetivos)):
     if not c.strip(): continue
     c_new = re.sub(r'V([1-9]|1[0-9]|2[0-9]|3[0-9]|40)\.0\.0', 'V42.0.0', c)
     c_new = re.sub(r'v([1-9]|1[0-9]|2[0-9]|3[0-9]|40)\.0\.0', 'v42.0.0', c_new)
-    for old_v in ['v!"38.0.0"', 'v!"42.0.0"', 'v!"42.0.0"']:
+    for old_v in ['v!"42.0.0"', 'v!"42.0.0"', 'v!"42.0.0"']:
         c_new = c_new.replace(old_v, 'v!"42.0.0"')
-    for old_cnt in ["135/135", "147/147", "147/147"]:
+    for old_cnt in ["147/147", "147/147", "147/147"]:
         c_new = c_new.replace(old_cnt, "147/147")
     for old_thm in ["69/69", "69/69"]:
         c_new = c_new.replace(old_thm, "69/69")
-    c_new = c_new.replace("62 Formal Theorems", "69 Formal Theorems").replace("Lanzamiento Certificado", "Version Verificada")
+    c_new = c_new.replace("62 Formal Theorems", "69 Formal Theorems").replace("Version Verificada", "Version Verificada")
     if c_new != c and len(c_new) >= len(c) * 0.8:
         open(p, "w", encoding="utf-8").write(c_new)
 
