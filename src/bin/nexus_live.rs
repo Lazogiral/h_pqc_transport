@@ -731,6 +731,41 @@ async fn main() {
                 }
             }
         }
+        "demo-v46" => {
+            use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+            use h_pqc_transport::threshold_signature_tss::{
+                aggregate_and_verify_tss_2_of_3, scalar_add_mod_l, TssSignerChipNode,
+            };
+            use h_pqc_transport::timed_pqc_mesh_tunnel::{
+                establish_timed_pqc_mesh_hop, BusProbeNanosecondSentry,
+            };
+
+            println!("=== HPQC-NEXUS V46.0.0: DEMOSTRACION TACTICA EN VIVO ===");
+            // 1. Firma de umbral TSS 2-de-3 (RISC-V + ARM) sin reconstruir clave privada maestra
+            let (chips, group_pk) = TssSignerChipNode::generate_distributed_2_of_3_cluster();
+            let orden = b"MISION_ENJAMBRE_PQC_V46_SIN_CLAVE_MAESTRA";
+            let mut centinela = ColdBootRamSentinel::seal_in_ram(b"SECRETO_OPERATIVO_V46").unwrap();
+            let (k1, r1) = chips[0].commit_ephemeral_nonce();
+            let (k2, r2) = chips[1].commit_ephemeral_nonce();
+            let group_r = scalar_add_mod_l(&r1, &r2);
+            let p1 = chips[0].sign_partial_share(k1, r1, &group_r, chips[1].signer_id, orden);
+            let p2 = chips[1].sign_partial_share(k2, r2, &group_r, chips[0].signer_id, orden);
+            let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, orden, &mut centinela).unwrap();
+            println!("[1/3 OK] Firma TSS 2-de-3 (RISC-V + ARM) verificada sin clave maestra en RAM: {:02x}{:02x}{:02x}{:02x}..", firma[0], firma[1], firma[2], firma[3]);
+
+            // 2. Enlace Mesh PQC (X25519 + ML-KEM-1024) dentro de presupuesto fisico de nanosegundos
+            let mut sentry_normal = BusProbeNanosecondSentry::calibrated(50_000_000, 10_000_000);
+            let (hop_key, _) = establish_timed_pqc_mesh_hop(4601, 0, &mut sentry_normal, &mut centinela).unwrap();
+            println!("[2/3 OK] Tunel Mesh PQC (X25519 + ML-KEM-1024) establecido en presupuesto ns | HopKey: {:02x}{:02x}{:02x}{:02x}..", hop_key[0], hop_key[1], hop_key[2], hop_key[3]);
+
+            // 3. Simulacion de sonda fisica MITM en el bus (+8 ms sostenidos) -> bloqueo y purga de RAM
+            let mut sentry_ataque = BusProbeNanosecondSentry::calibrated(5_000_000, 500_000);
+            let _ = establish_timed_pqc_mesh_hop(4602, 8_000_000, &mut sentry_ataque, &mut centinela);
+            let _ = establish_timed_pqc_mesh_hop(4603, 8_000_000, &mut sentry_ataque, &mut centinela);
+            let err_final = establish_timed_pqc_mesh_hop(4604, 8_000_000, &mut sentry_ataque, &mut centinela).unwrap_err();
+            let ram_borrada = centinela.unseal_temporarily().is_err();
+            println!("[3/3 OK] Sonda fisica detectada -> {} | RAM purgada: {}", err_final, ram_borrada);
+        }
         "firma-tss" => {
             use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
             use h_pqc_transport::threshold_signature_tss::{
@@ -747,6 +782,6 @@ async fn main() {
             let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, orden, &mut centinela).unwrap();
             println!("[OK] TSS 2-de-3 (RISC-V + ARM) verificado sin reconstruir clave maestra | Firma: {:02x}{:02x}{:02x}{:02x}..", firma[0], firma[1], firma[2], firma[3]);
         }
-        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss"),
+        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46"),
     }
 }

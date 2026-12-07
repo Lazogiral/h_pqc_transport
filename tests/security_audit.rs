@@ -2383,3 +2383,14 @@ fn audit_98_physical_bus_probe_latency_blocks_pqc_tunnel_and_purges_ram() {
     );
     assert!(centinela.unseal_temporarily().is_err());
 }
+
+#[test]
+fn audit_99_nexus_live_cli_executes_v46_full_live_demo() {
+    let bin = env!("CARGO_BIN_EXE_nexus_live");
+    let out = std::process::Command::new(bin).arg("demo-v46").output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("[1/3 OK] Firma TSS 2-de-3"));
+    assert!(stdout.contains("[2/3 OK] Tunel Mesh PQC"));
+    assert!(stdout.contains("[3/3 OK] Sonda fisica detectada"));
+}
