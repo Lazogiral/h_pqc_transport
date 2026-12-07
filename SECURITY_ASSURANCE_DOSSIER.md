@@ -1,10 +1,10 @@
-# Dossier Técnico de Pruebas, Simulaciones de Ataque y Verificación Formal (`HPQC-NEXUS V40.0.0`)
+# Dossier Técnico de Pruebas, Simulaciones de Ataque y Verificación Formal (`HPQC-NEXUS V41.0.0`)
 
-**Aviso:** Este documento recoge las pruebas internas, simulaciones adversarias y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V40.0.0`. **No constituye ni sustituye una certificación formal emitida por una autoridad evaluadora acreditada.**
+**Aviso:** Este documento recoge las pruebas internas, simulaciones adversarias y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V41.0.0`. **No constituye ni sustituye una certificación formal emitida por una autoridad evaluadora acreditada.**
 
 ## 1. Resumen de Baterías Ejecutadas
-* **Suite Automatizada Total:** `144` pruebas ejecutadas en modo Debug y Release (`workspace` + `hpqc-core`).
-* **Demostraciones Formales en Lean 4:** `62/62` teoremas verificados mecánicamente con `lake build`.
+* **Suite Automatizada Total:** `146` pruebas ejecutadas en modo Debug y Release (`workspace` + `hpqc-core`).
+* **Demostraciones Formales en Lean 4:** `66/66` teoremas verificados mecánicamente con `lake build`.
 * **Verificación Simbólica:** `Kani` (`#[kani::proof]`), `ProVerif` (`.pv`) y `Verifpal` (`.vp`).
 * **Pruebas de Mutación y Fuzzing:** `LibFuzzer` (`fuzz/fuzz_targets/`) + inyección de fallos en laboratorio (`tests/laboratory_fault_injection_warfare.rs`).
 * **Control de Cadena de Suministro:** Manifiesto `SBOM_LOCK_SHA384.json` (110 crates verificados mediante `vendor_lockdown_sbom.sh`).

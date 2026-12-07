@@ -2165,3 +2165,50 @@ fn audit_89_hardware_latency_snitch_detects_physical_bus_mitm_and_purges_ram() {
     );
     assert!(centinela.unseal_temporarily().is_err());
 }
+
+#[test]
+fn audit_90_mpc_3_party_distributed_evaluation_shreds_master_key() {
+    use h_pqc_transport::mpc_heterogeneous_isa::MpcDistributedVault;
+    use zeroize::Zeroizing;
+
+    let mut master = Zeroizing::new([0xD4u8; 32]);
+    let vault = MpcDistributedVault::from_master_key_and_shred(&mut master).unwrap();
+    // La clave maestra en claro fue destruida al instante
+    assert_eq!(*master, [0x00u8; 32]);
+
+    let tag_1 = vault.evaluate_mpc_distributed_tag(b"MENSAJE_CEGADO_MISION");
+    let tag_2 = vault.evaluate_mpc_distributed_tag(b"MENSAJE_CEGADO_MISION");
+    let tag_alterado = vault.evaluate_mpc_distributed_tag(b"MENSAJE_CEGADO_ALTERADO");
+    assert_eq!(tag_1, tag_2);
+    assert_ne!(tag_1, tag_alterado);
+}
+
+#[test]
+fn audit_91_heterogeneous_dual_isa_lockstep_purges_ram_on_single_bit_trojan() {
+    use h_pqc_transport::mpc_heterogeneous_isa::{execute_heterogeneous_dual_isa_lockstep, IsaArchitecture};
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"CLAVE_MICROKERNEL").unwrap();
+    // Ejecucion coincidente entre RISC-V y ARM -> aprobada
+    let ok = execute_heterogeneous_dual_isa_lockstep(
+        IsaArchitecture::RiscV64Sovereign,
+        IsaArchitecture::Arm64TrustZone,
+        || [0x7Eu8; 32],
+        || [0x7Eu8; 32],
+        &mut centinela,
+    ).unwrap();
+    assert_eq!(ok, [0x7Eu8; 32]);
+
+    // Troyano de fundicion en uno de los chips altera 1 solo bit -> auto-purga inmediata
+    assert_eq!(
+        execute_heterogeneous_dual_isa_lockstep(
+            IsaArchitecture::RiscV64Sovereign,
+            IsaArchitecture::Arm64TrustZone,
+            || [0x7Eu8; 32],
+            || { let mut b = [0x7Eu8; 32]; b[17] ^= 0x01; b },
+            &mut centinela,
+        ).unwrap_err(),
+        "ERR_DUAL_ISA_BIT_DIVERGENCE_HARDWARE_TROJAN_DETECTED_RAM_PURGED"
+    );
+    assert!(centinela.unseal_temporarily().is_err());
+}

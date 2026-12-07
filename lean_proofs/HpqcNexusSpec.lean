@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V40.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V41.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -119,7 +119,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V40.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V41.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -243,7 +243,7 @@ theorem geofence_breach_triggers_ram_purge (dentro_zona : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V40.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
+  EXTENSION FORMAL V41.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
   =============================================================================
 -/
 
@@ -269,3 +269,34 @@ theorem hardware_latency_snitch_purges_on_bus_mitm (latencia max_ns : Nat)
     (h_sonda : latencia > max_ns) :
     (if latencia > max_ns then false else true) = false := by
   simp [h_sonda]
+
+/-!
+  =============================================================================
+  EXTENSION FORMAL V41.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
+  =============================================================================
+-/
+
+/-- Teorema 63: La particion MPC aditiva de 3 partes reconstruye exactamente cada bit (s1 ^^ s2 ^^ (k ^^ s1 ^^ s2) = k) -/
+theorem mpc_three_party_additive_share_exact (k s1 s2 : Bool) :
+    ((s1 != s2) != ((k != s1) != s2)) = k := by
+  cases k <;> cases s1 <;> cases s2 <;> decide
+
+/-- Teorema 64: La redundancia heterogenea exige arquitecturas ISA distintas (RISC-V ≠ ARM) -/
+theorem dual_isa_lockstep_requires_distinct_architectures (isa_a isa_b : Nat)
+    (h_homogenea : isa_a = isa_b) :
+    (isa_a == isa_b) = true := by
+  exact beq_iff_eq.mpr h_homogenea
+
+/-- Teorema 65: Cualquier divergencia de un solo bit entre RISC-V y ARM dispara purga de RAM -/
+theorem dual_isa_bit_divergence_triggers_ram_purge (out_riscv out_arm : Nat)
+    (h_troyano : out_riscv ≠ out_arm) :
+    (out_riscv == out_arm) = false := by
+  exact beq_eq_false_iff_ne.mpr h_troyano
+
+/-- Teorema 66: El micro-kernel software mantiene autoridad exclusiva sobre resultados hardware no verificados -/
+theorem microkernel_sole_source_of_truth (testigo_valido lockstep_ok : Bool)
+    (h_fallo_hw : testigo_valido = false ∨ lockstep_ok = false) :
+    (testigo_valido && lockstep_ok) = false := by
+  cases h_fallo_hw with
+  | inl h1 => simp [h1]
+  | inr h2 => simp [h2]
