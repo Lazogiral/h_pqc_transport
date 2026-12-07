@@ -330,3 +330,5 @@ pub mod photonic_canary;
 pub mod dual_rail_sca_mask;
 
 pub mod sca_black_stone;
+
+pub mod voltage_drop_cold_boot;

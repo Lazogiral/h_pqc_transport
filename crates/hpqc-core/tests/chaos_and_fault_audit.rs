@@ -544,3 +544,31 @@ fn chaos_28_sca_black_stone_arithmetic_masking_and_active_power_blinding() {
     assert_eq!(salida, [0x3Du8 ^ 0xFF; 32]);
     assert_eq!(reg.unmask_constant_time(), llave);
 }
+
+#[test]
+fn chaos_29_voltage_drop_cold_boot_selective_purge_and_signed_hardware_triggers() {
+    use hpqc_core::voltage_drop_cold_boot::{
+        HardwareSlaveTriggerGate, PowerIntegrityState, VoltageProtectedRamVault,
+    };
+
+    let mut vault = VoltageProtectedRamVault::new([0xAAu8; 32], [0xBBu8; 32]);
+    assert_eq!(vault.evaluate_voltage_rail_mv(3300), PowerIntegrityState::Nominal);
+
+    // 1. Caida moderada (3050 mV): borrado selectivo de clave volatil, preservando identidad maestra
+    assert_eq!(vault.evaluate_voltage_rail_mv(3050), PowerIntegrityState::SentrySelectiveVolatilePurge);
+    assert_eq!(vault.volatile_session_key, [0x00u8; 32]);
+    assert_eq!(vault.master_identity_key, [0xAAu8; 32]);
+
+    // 2. Disparador firmado del Control Plane autoriza al silicio esclavo
+    let mut gate = HardwareSlaveTriggerGate::new([0x55u8; 32]);
+    let trig = gate.mint_signed_trigger(1, 0x0042, 0x1000, 0x1FFF);
+    assert!(gate.authorize_slave_execution(Some(&trig), 0x0042, 0x1200, &mut vault).is_ok());
+
+    // 3. Si el silicio intenta iniciar una accion sin disparador firmado -> quema total de RAM
+    assert_eq!(
+        gate.authorize_slave_execution(None, 0x0042, 0x1200, &mut vault).unwrap_err(),
+        "ERR_UNSOLICITED_HARDWARE_ACTION_WITHOUT_SIGNED_TRIGGER_RAM_BURNED"
+    );
+    assert_eq!(vault.master_identity_key, [0x00u8; 32]);
+    assert!(vault.full_burn_triggered);
+}

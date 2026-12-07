@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V43.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V44.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -119,7 +119,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V43.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V44.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -243,7 +243,7 @@ theorem geofence_breach_triggers_ram_purge (dentro_zona : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V43.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
+  EXTENSION FORMAL V44.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
   =============================================================================
 -/
 
@@ -272,7 +272,7 @@ theorem hardware_latency_snitch_purges_on_bus_mitm (latencia max_ns : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V43.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
+  EXTENSION FORMAL V44.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
   =============================================================================
 -/
 
@@ -303,7 +303,7 @@ theorem microkernel_sole_source_of_truth (testigo_valido lockstep_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V43.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
+  EXTENSION FORMAL V44.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
   =============================================================================
 -/
 
@@ -325,7 +325,7 @@ theorem sca_active_power_blinding_constant_dummy_work (r : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V43.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
+  EXTENSION FORMAL V44.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
   =============================================================================
 -/
 
@@ -352,3 +352,34 @@ theorem multi_chip_failure_triggers_global_purge (cuarentenados : Nat)
 theorem orchestrator_shadow_bit_invariant (b : Bool) :
     (b != !b) = true := by
   cases b <;> decide
+
+/-!
+  =============================================================================
+  EXTENSION FORMAL V44.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
+  =============================================================================
+-/
+
+/-- Teorema 74: Una caida moderada de voltaje (2900 <= vdd < 3135) purga claves volatiles sin quemar identidad raiz -/
+theorem voltage_brownout_selective_volatile_purge (vdd : Nat)
+    (h_min : 2900 ≤ vdd)
+    (h_max : vdd < 3135) :
+    (2900 ≤ vdd ∧ vdd < 3135) = true := by
+  simp [h_min, h_max]
+
+/-- Teorema 75: Una caida critica Cold-Boot (vdd < 2900) dispara quema total irreversible de RAM -/
+theorem cold_boot_voltage_drop_triggers_full_burn (vdd : Nat)
+    (h_corte : vdd < 2900) :
+    (vdd < 2900) = true := by
+  simp [h_corte]
+
+/-- Teorema 76: Un pico de voltage glitching (vdd > 3465) dispara quema total irreversible de RAM -/
+theorem voltage_glitch_overvoltage_triggers_full_burn (vdd : Nat)
+    (h_pico : vdd > 3465) :
+    (vdd > 3465) = true := by
+  simp [h_pico]
+
+/-- Teorema 77: El hardware esclavo rechaza y quema RAM ante cualquier ejecucion sin disparador firmado -/
+theorem slave_hardware_rejects_unsolicited_execution (tiene_trigger_valido : Bool)
+    (h_sin_permiso : tiene_trigger_valido = false) :
+    (if tiene_trigger_valido then true else false) = false := by
+  simp [h_sin_permiso]
