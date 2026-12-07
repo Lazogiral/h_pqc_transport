@@ -2394,3 +2394,43 @@ fn audit_99_nexus_live_cli_executes_v46_full_live_demo() {
     assert!(stdout.contains("[2/3 OK] Tunel Mesh PQC"));
     assert!(stdout.contains("[3/3 OK] Sonda fisica detectada"));
 }
+
+#[test]
+fn audit_100_autonomous_pqc_key_rotator_rotates_by_frame_threshold_and_shreds_old_key() {
+    use h_pqc_transport::autonomous_pqc_rotator::AutonomousPqcKeyRotator;
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use std::time::Duration;
+
+    let initial = [0x3Au8; 32];
+    let mut rotator = AutonomousPqcKeyRotator::initialize(initial, [0x88u8; 32], 3, Duration::from_secs(60));
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"SESION_ROTACION_AUTO").unwrap();
+
+    assert!(!rotator.record_frame_and_autorotate(false, &mut centinela).unwrap());
+    assert!(!rotator.record_frame_and_autorotate(false, &mut centinela).unwrap());
+    // Al 3er paquete dispara rotacion automatica X25519 + ML-KEM-1024 -> Epoca 2
+    assert!(rotator.record_frame_and_autorotate(false, &mut centinela).unwrap());
+    assert_eq!(rotator.current_epoch, 2);
+    assert_eq!(rotator.total_rotations_executed, 1);
+    assert_ne!(rotator.active_epoch_key(), &initial[..]);
+}
+
+#[test]
+fn audit_101_autonomous_pqc_key_rotator_rotates_immediately_on_time_or_anomaly_trigger() {
+    use h_pqc_transport::autonomous_pqc_rotator::AutonomousPqcKeyRotator;
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+    use std::time::Duration;
+
+    let mut rotator = AutonomousPqcKeyRotator::initialize([0x5Fu8; 32], [0x77u8; 32], 10_000, Duration::from_millis(5));
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"SESION_TIEMPO_ANOMALIA").unwrap();
+
+    std::thread::sleep(Duration::from_millis(10));
+    // Expiracion temporal dispara rotacion -> Epoca 2
+    assert!(rotator.record_frame_and_autorotate(false, &mut centinela).unwrap());
+    assert_eq!(rotator.current_epoch, 2);
+
+    // Alerta anomala dispara rotacion inmediata -> Epoca 3
+    let key_e2 = rotator.active_epoch_key().to_vec();
+    assert!(rotator.record_frame_and_autorotate(true, &mut centinela).unwrap());
+    assert_eq!(rotator.current_epoch, 3);
+    assert_ne!(rotator.active_epoch_key(), key_e2.as_slice());
+}
