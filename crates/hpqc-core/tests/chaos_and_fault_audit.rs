@@ -572,3 +572,44 @@ fn chaos_29_voltage_drop_cold_boot_selective_purge_and_signed_hardware_triggers(
     assert_eq!(vault.master_identity_key, [0x00u8; 32]);
     assert!(vault.full_burn_triggered);
 }
+
+#[test]
+fn chaos_30_silicon_subjugation_linear_heartbeat_and_airgap() {
+    use hpqc_core::silicon_subjugation::{
+        DeterministicLinearExecutor, LogicalAirGapBridge, MicrosecondCryptoHeartbeat,
+    };
+
+    // 1. Ejecucion lineal determinista vs salto especulativo
+    let exec = DeterministicLinearExecutor::new(100, 500);
+    assert!(exec.execute_strict_linear_pipeline(&[0x22u8; 32], false, 250).is_ok());
+    assert_eq!(
+        exec.execute_strict_linear_pipeline(&[0x22u8; 32], true, 250).unwrap_err(),
+        "ERR_SPECULATIVE_STEP_SKIP_DETECTED_RAM_PURGED"
+    );
+    assert_eq!(
+        exec.execute_strict_linear_pipeline(&[0x22u8; 32], false, 50).unwrap_err(),
+        "ERR_NON_DETERMINISTIC_TIMING_JITTER_RAM_PURGED"
+    );
+
+    // 2. Heartbeat criptografico detecta 1 solo bit volteado por Glitch Attack y ejecuta el nodo
+    let regs = [0xAAu8; 32];
+    let mut hb = MicrosecondCryptoHeartbeat::new([0x77u8; 32], regs);
+    assert!(hb.verify_heartbeat_pulse(&[0x01u8; 16], &regs).is_ok());
+    let mut regs_glitched = regs;
+    regs_glitched[19] ^= 0x01;
+    assert_eq!(
+        hb.verify_heartbeat_pulse(&[0x02u8; 16], &regs_glitched).unwrap_err(),
+        "ERR_GLITCH_REGISTER_CORRUPTION_HARDWARE_EXECUTED"
+    );
+    assert!(hb.hardware_executed_terminated);
+
+    // 3. Air-Gap logico bloquea cualquier byte sin sello de inspeccion del puente
+    let bridge = LogicalAirGapBridge::new([0x99u8; 32]);
+    let celda = [0x44u8; 32];
+    let tag_ok = bridge.authorize_compute_to_comms_cell(&celda);
+    assert_eq!(bridge.transfer_across_airgap(&celda, &tag_ok).unwrap(), celda);
+    assert_eq!(
+        bridge.transfer_across_airgap(&celda, &[0x00u8; 48]).unwrap_err(),
+        "ERR_AIRGAP_UNINSPECTED_BYTE_EXFILTRATION_BLOCKED"
+    );
+}

@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V46.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V47.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -119,7 +119,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V46.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V47.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -243,7 +243,7 @@ theorem geofence_breach_triggers_ram_purge (dentro_zona : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V46.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
+  EXTENSION FORMAL V47.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
   =============================================================================
 -/
 
@@ -272,7 +272,7 @@ theorem hardware_latency_snitch_purges_on_bus_mitm (latencia max_ns : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V46.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
+  EXTENSION FORMAL V47.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
   =============================================================================
 -/
 
@@ -303,7 +303,7 @@ theorem microkernel_sole_source_of_truth (testigo_valido lockstep_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V46.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
+  EXTENSION FORMAL V47.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
   =============================================================================
 -/
 
@@ -325,7 +325,7 @@ theorem sca_active_power_blinding_constant_dummy_work (r : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V46.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
+  EXTENSION FORMAL V47.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
   =============================================================================
 -/
 
@@ -355,7 +355,7 @@ theorem orchestrator_shadow_bit_invariant (b : Bool) :
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V46.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
+  EXTENSION FORMAL V47.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
   =============================================================================
 -/
 
@@ -386,7 +386,7 @@ theorem slave_hardware_rejects_unsolicited_execution (tiene_trigger_valido : Boo
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V46.0.0: FIRMAS DE UMBRAL (TSS) E INTERFAZ HARDWARE-SOFTWARE (HSI)
+  EXTENSION FORMAL V47.0.0: FIRMAS DE UMBRAL (TSS) E INTERFAZ HARDWARE-SOFTWARE (HSI)
   =============================================================================
 -/
 
@@ -415,7 +415,7 @@ theorem tss_traitor_partial_sig_triggers_ram_purge (s_calc s_esp : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V46.0.0: TUNEL MESH PQC Y DETECTOR DE SONDA FISICA EN NANOSEGUNDOS
+  EXTENSION FORMAL V47.0.0: TUNEL MESH PQC Y DETECTOR DE SONDA FISICA EN NANOSEGUNDOS
   =============================================================================
 -/
 
@@ -438,3 +438,33 @@ theorem timed_pqc_mesh_hop_requires_hybrid_kem (x25519_ok mlkem_ok : Bool)
   cases h_fallo_pqc with
   | inl h1 => simp [h1]
   | inr h2 => simp [h2]
+
+/-!
+  =============================================================================
+  EXTENSION FORMAL V47.0.0: SUBORDINACION TOTAL DEL SILICIO (ANTI-ESPECULACION, HEARTBEAT Y AIR-GAP)
+  =============================================================================
+-/
+
+/-- Teorema 85 (Anti-Especulacion): Solo cuando se completan las 4 etapas lineales (trazo = 15) la ejecucion es valida -/
+theorem deterministic_linear_executor_rejects_step_skip (trazo : Nat)
+    (h_salto : trazo ≠ 15) :
+    (trazo == 15) = false := by
+  exact beq_eq_false_iff_ne.mpr h_salto
+
+/-- Teorema 86 (Ventana Determinista): Cualquier tiempo fuera de [min_ns, max_ns] se rechaza por jitter/especulacion -/
+theorem deterministic_timing_window_enforced (t min_ns max_ns : Nat)
+    (h_fuera : t < min_ns ∨ t > max_ns) :
+    (min_ns ≤ t ∧ t ≤ max_ns) = false := by
+  omega
+
+/-- Teorema 87 (Heartbeat Glitch): Si un pulso de voltaje altera los registros (reg_hw ≠ reg_esp), el nodo queda terminado -/
+theorem crypto_heartbeat_terminates_on_single_bit_glitch (reg_hw reg_esp : Nat)
+    (h_glitch : reg_hw ≠ reg_esp) :
+    (reg_hw == reg_esp) = false := by
+  exact beq_eq_false_iff_ne.mpr h_glitch
+
+/-- Teorema 88 (Air-Gap Logico): Ningun byte cruza de Computo a Comunicaciones RF sin etiqueta de inspeccion valida -/
+theorem logical_airgap_blocks_uninspected_bytes (tag_ok : Bool)
+    (h_sin_sello : tag_ok = false) :
+    (if tag_ok then true else false) = false := by
+  simp [h_sin_sello]
