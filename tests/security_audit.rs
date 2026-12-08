@@ -2716,3 +2716,11 @@ fn audit_119_nexus_live_fpga_bridge_verifies_end_to_end_session_on_sim_port() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(stdout.contains("[FPGA-BRIDGE V59 OK] Puerto=sim | SemillaCargada=true | ARX256Coincide=true"));
 }
+
+#[test]
+fn audit_120_hardware_wiring_and_bringup_guide_contains_voltage_divider_and_pinout() {
+    let guide = std::fs::read_to_string("HARDWARE_WIRING_AND_BRINGUP_GUIDE.md").unwrap();
+    assert!(guide.contains("1.8 kΩ") && guide.contains("3.3 kΩ"));
+    assert!(guide.contains("100 nF"));
+    assert!(guide.contains("fpga-bridge /dev/ttyUSB0"));
+}
