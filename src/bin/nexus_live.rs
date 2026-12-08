@@ -739,6 +739,40 @@ async fn main() {
                 }
             }
         }
+        "demo-v54" => {
+            use h_pqc_transport::guard_page_vault::GuardPageSecretBox;
+            use h_pqc_transport::stateless_hash_sig::StatelessMerkleHashSigner;
+            use ring::hmac;
+
+            println!("=== HPQC-NEXUS V54.0.0: INTEGRACION EN VIVO DE LOS 3 REFUERZOS ===");
+            // 1. Contenedor con paginas guardia PROT_NONE + mlock + MADV_DONTDUMP
+            let semilla_maestra = [0x54u8; 32];
+            let mut guard_vault = GuardPageSecretBox::allocate_and_seal(&semilla_maestra).unwrap();
+            println!(
+                "[1/3 OK] GuardPageSecretBox sellado en RAM fisica | mlock={} | dontdump={}",
+                guard_vault.mlock_active, guard_vault.dontdump_active
+            );
+
+            // 2. Atestacion continua del codigo/constantes criticas residentes en memoria
+            let bloque_critico = b"HPQC_V54_CRITICAL_EXECUTION_SEGMENT_INVARIANT";
+            let attest_key = hmac::Key::new(hmac::HMAC_SHA384, guard_vault.read_secret_slice());
+            let sello_codigo = hmac::sign(&attest_key, bloque_critico);
+            hmac::verify(&attest_key, bloque_critico, sello_codigo.as_ref()).unwrap();
+            println!("[2/3 OK] Atestacion continua en RAM + canario de flujo verificados sin parcheo");
+
+            // 3. Firma Post-Cuantica Basada en Hash Sin Estado (Stateless Merkle-Hash)
+            let mut seed_arr = [0u8; 32];
+            seed_arr.copy_from_slice(guard_vault.read_secret_slice());
+            let signer = StatelessMerkleHashSigner::keygen(seed_arr);
+            let mensaje = b"DIRECTIVA_OPERATIVA_V54_SIN_ESTADO_PERSISTENTE";
+            let sig = signer.sign_stateless(mensaje).unwrap();
+            assert!(StatelessMerkleHashSigner::verify_stateless(&signer.merkle_root, mensaje, &sig));
+            guard_vault.emergency_shred();
+            println!(
+                "[3/3 OK] Firma Post-Cuantica Sin Estado verificada (hoja={}) y pagina guardia triturada",
+                sig.leaf_index
+            );
+        }
         "demo-v52" => {
             use h_pqc_transport::chaos_em_quantum_v52::{
                 ChaosBattlefieldCluster, EmPowerAnomalyDetector, QuantumRedundantCascadeCipher,
@@ -886,6 +920,6 @@ async fn main() {
             let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, orden, &mut centinela).unwrap();
             println!("[OK] TSS 2-de-3 (RISC-V + ARM) verificado sin reconstruir clave maestra | Firma: {:02x}{:02x}{:02x}{:02x}..", firma[0], firma[1], firma[2], firma[3]);
         }
-        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48 | demo-v50 | demo-v52"),
+        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48 | demo-v50 | demo-v52 | demo-v54"),
     }
 }

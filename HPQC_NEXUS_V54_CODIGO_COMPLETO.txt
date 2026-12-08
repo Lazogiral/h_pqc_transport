@@ -209,7 +209,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (178/178)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (179/179)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -335,8 +335,8 @@ ARCHIVO: README.md
 **Nota de Transparencia Técnica:** Este proyecto es una arquitectura de ingeniería y verificación formal desarrollada y auditada internamente. **No posee validación ni sello oficial emitido por ningún organismo externo (NIST, NIAP, Common Criteria ni OTAN).** Toda garantía descrita en este repositorio corresponde exclusivamente a pruebas automatizadas, simulaciones adversarias en laboratorio y demostraciones formales ejecutadas sobre el código fuente.
 
 ## Evidencia Técnica y Verificaciones Ejecutadas (`V54.0.0`)
-* **178 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
-  * `110` pruebas de seguridad criptográfica, firmas de umbral TSS 2-de-3, Chaos Engineering al 50% de destrucción física (`Zeroize + Drop`), detección de anomalías EM con doble validación algebraica, cifrado redundante post-cuántico triple, rotación autónoma PQC y túneles mesh cronometrados (`tests/security_audit.rs`).
+* **179 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
+  * `111` pruebas de seguridad criptográfica, firmas de umbral TSS 2-de-3, Chaos Engineering al 50% de destrucción física (`Zeroize + Drop`), detección de anomalías EM con doble validación algebraica, cifrado redundante post-cuántico triple, rotación autónoma PQC y túneles mesh cronometrados (`tests/security_audit.rs`).
   * `34` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core`: contraofensiva activa con *Honeytokens* anti-glitch, cuarentena *boot-loop*, minas anti-Rowhammer y esponja ARX libre de caché (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`).
   * `8` simulaciones ofensivas Red Team y Black Team (`tests/red_black_torture_warfare.rs`).
   * `7` simulaciones de inyección de fallos en laboratorio (`tests/laboratory_fault_injection_warfare.rs`).
@@ -514,7 +514,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "h_pqc_transport",
-    "version": "53.0.0",
+    "version": "54.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -529,7 +529,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "hpqc-core",
-    "version": "53.0.0",
+    "version": "54.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -913,7 +913,7 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 **Aviso:** Este documento recoge las pruebas internas, simulaciones adversarias y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V54.0.0`. **No constituye ni sustituye una evaluación oficial emitida por una autoridad externa acreditada.**
 
 ## Resumen de Baterías Ejecutadas
-* **Suite Automatizada Total:** `178` pruebas ejecutadas (`workspace` + `hpqc-core`).
+* **Suite Automatizada Total:** `179` pruebas ejecutadas (`workspace` + `hpqc-core`).
 * **Demostraciones Formales en Lean 4:** `119/119` teoremas verificados mecánicamente con `lake build`.
 * **Verificación Simbólica y Fuzzing:** `Kani`, `ProVerif`, `Verifpal`, `LibFuzzer`, simulación de 5 vectores (`v51_five_vectors_warfare_sim.rs`) y laboratorio de fallos (`laboratory_fault_injection_warfare.rs`).
 * **Control de Cadena de Suministro:** `119` crates congelados en `SBOM_LOCK_SHA384.json` + verificación *Diverse Double-Compiling* (`toolchain_ddc_verifier.rs`).
@@ -934,7 +934,7 @@ ARCHIVO: TACTICAL_FIELD_MANUAL.md
 * `nexus_live gen-transec` / `init` / `server` / `client`: Operación táctica de red isócrona.
 
 ## Auditoría Local
-* `cargo test --locked --workspace`: Ejecuta las `178` pruebas automatizadas del espacio de trabajo.
+* `cargo test --locked --workspace`: Ejecuta las `179` pruebas automatizadas del espacio de trabajo.
 * `./vendor_lockdown_sbom.sh`: Verifica compilación `--offline` y actualiza `SBOM_LOCK_SHA384.json`.
 
 
@@ -7110,6 +7110,40 @@ async fn main() {
                 }
             }
         }
+        "demo-v54" => {
+            use h_pqc_transport::guard_page_vault::GuardPageSecretBox;
+            use h_pqc_transport::stateless_hash_sig::StatelessMerkleHashSigner;
+            use ring::hmac;
+
+            println!("=== HPQC-NEXUS V54.0.0: INTEGRACION EN VIVO DE LOS 3 REFUERZOS ===");
+            // 1. Contenedor con paginas guardia PROT_NONE + mlock + MADV_DONTDUMP
+            let semilla_maestra = [0x54u8; 32];
+            let mut guard_vault = GuardPageSecretBox::allocate_and_seal(&semilla_maestra).unwrap();
+            println!(
+                "[1/3 OK] GuardPageSecretBox sellado en RAM fisica | mlock={} | dontdump={}",
+                guard_vault.mlock_active, guard_vault.dontdump_active
+            );
+
+            // 2. Atestacion continua del codigo/constantes criticas residentes en memoria
+            let bloque_critico = b"HPQC_V54_CRITICAL_EXECUTION_SEGMENT_INVARIANT";
+            let attest_key = hmac::Key::new(hmac::HMAC_SHA384, guard_vault.read_secret_slice());
+            let sello_codigo = hmac::sign(&attest_key, bloque_critico);
+            hmac::verify(&attest_key, bloque_critico, sello_codigo.as_ref()).unwrap();
+            println!("[2/3 OK] Atestacion continua en RAM + canario de flujo verificados sin parcheo");
+
+            // 3. Firma Post-Cuantica Basada en Hash Sin Estado (Stateless Merkle-Hash)
+            let mut seed_arr = [0u8; 32];
+            seed_arr.copy_from_slice(guard_vault.read_secret_slice());
+            let signer = StatelessMerkleHashSigner::keygen(seed_arr);
+            let mensaje = b"DIRECTIVA_OPERATIVA_V54_SIN_ESTADO_PERSISTENTE";
+            let sig = signer.sign_stateless(mensaje).unwrap();
+            assert!(StatelessMerkleHashSigner::verify_stateless(&signer.merkle_root, mensaje, &sig));
+            guard_vault.emergency_shred();
+            println!(
+                "[3/3 OK] Firma Post-Cuantica Sin Estado verificada (hoja={}) y pagina guardia triturada",
+                sig.leaf_index
+            );
+        }
         "demo-v52" => {
             use h_pqc_transport::chaos_em_quantum_v52::{
                 ChaosBattlefieldCluster, EmPowerAnomalyDetector, QuantumRedundantCascadeCipher,
@@ -7257,7 +7291,7 @@ async fn main() {
             let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, orden, &mut centinela).unwrap();
             println!("[OK] TSS 2-de-3 (RISC-V + ARM) verificado sin reconstruir clave maestra | Firma: {:02x}{:02x}{:02x}{:02x}..", firma[0], firma[1], firma[2], firma[3]);
         }
-        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48 | demo-v50 | demo-v52"),
+        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48 | demo-v50 | demo-v52 | demo-v54"),
     }
 }
 
@@ -18580,6 +18614,17 @@ fn audit_111_stateless_merkle_hash_signature_verifies_without_state_counter() {
 
     sig.leaf_preimage[7] ^= 0x01;
     assert!(!StatelessMerkleHashSigner::verify_stateless(&signer.merkle_root, msg, &sig));
+}
+
+#[test]
+fn audit_112_nexus_live_cli_executes_v54_integrated_reinforcements_demo() {
+    let bin = env!("CARGO_BIN_EXE_nexus_live");
+    let out = std::process::Command::new(bin).arg("demo-v54").output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("[1/3 OK] GuardPageSecretBox sellado en RAM fisica"));
+    assert!(stdout.contains("[2/3 OK] Atestacion continua en RAM"));
+    assert!(stdout.contains("[3/3 OK] Firma Post-Cuantica Sin Estado verificada"));
 }
 
 

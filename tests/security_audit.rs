@@ -2570,3 +2570,14 @@ fn audit_111_stateless_merkle_hash_signature_verifies_without_state_counter() {
     sig.leaf_preimage[7] ^= 0x01;
     assert!(!StatelessMerkleHashSigner::verify_stateless(&signer.merkle_root, msg, &sig));
 }
+
+#[test]
+fn audit_112_nexus_live_cli_executes_v54_integrated_reinforcements_demo() {
+    let bin = env!("CARGO_BIN_EXE_nexus_live");
+    let out = std::process::Command::new(bin).arg("demo-v54").output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("[1/3 OK] GuardPageSecretBox sellado en RAM fisica"));
+    assert!(stdout.contains("[2/3 OK] Atestacion continua en RAM"));
+    assert!(stdout.contains("[3/3 OK] Firma Post-Cuantica Sin Estado verificada"));
+}

@@ -3,8 +3,8 @@
 **Nota de Transparencia Técnica:** Este proyecto es una arquitectura de ingeniería y verificación formal desarrollada y auditada internamente. **No posee validación ni sello oficial emitido por ningún organismo externo (NIST, NIAP, Common Criteria ni OTAN).** Toda garantía descrita en este repositorio corresponde exclusivamente a pruebas automatizadas, simulaciones adversarias en laboratorio y demostraciones formales ejecutadas sobre el código fuente.
 
 ## Evidencia Técnica y Verificaciones Ejecutadas (`V54.0.0`)
-* **178 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
-  * `110` pruebas de seguridad criptográfica, firmas de umbral TSS 2-de-3, Chaos Engineering al 50% de destrucción física (`Zeroize + Drop`), detección de anomalías EM con doble validación algebraica, cifrado redundante post-cuántico triple, rotación autónoma PQC y túneles mesh cronometrados (`tests/security_audit.rs`).
+* **179 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
+  * `111` pruebas de seguridad criptográfica, firmas de umbral TSS 2-de-3, Chaos Engineering al 50% de destrucción física (`Zeroize + Drop`), detección de anomalías EM con doble validación algebraica, cifrado redundante post-cuántico triple, rotación autónoma PQC y túneles mesh cronometrados (`tests/security_audit.rs`).
   * `34` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core`: contraofensiva activa con *Honeytokens* anti-glitch, cuarentena *boot-loop*, minas anti-Rowhammer y esponja ARX libre de caché (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`).
   * `8` simulaciones ofensivas Red Team y Black Team (`tests/red_black_torture_warfare.rs`).
   * `7` simulaciones de inyección de fallos en laboratorio (`tests/laboratory_fault_injection_warfare.rs`).
