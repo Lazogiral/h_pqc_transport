@@ -56,3 +56,19 @@ jobs:
 
       - name: Build Hardened C-ABI Bridge with CFI & Stack Protector
         run: ./compile_hardened_c_bridge.sh
+
+  rtl-verilog-simulation:
+    name: Simulate FPGA RTL Hardware (Icarus Verilog)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Sovereign Repository
+        uses: actions/checkout@v5
+
+      - name: Install Icarus Verilog Simulator
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+
+      - name: Compile and Run FPGA Sovereign Testbench
+        run: |
+          iverilog -g2012 -o /tmp/sim_fpga rtl_silicon/*.v
+          vvp /tmp/sim_fpga | tee /tmp/sim_out.txt
+          grep -q "\[OK SIMULACION FPGA VERILOG\]" /tmp/sim_out.txt
