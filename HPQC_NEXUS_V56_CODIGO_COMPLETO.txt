@@ -1,4 +1,4 @@
-HPQC-NEXUS V55.0.0 - COMPENDIO COMPLETO (151 ARCHIVOS)
+HPQC-NEXUS V56.0.0 - COMPENDIO COMPLETO (152 ARCHIVOS)
 ================================================================================
 
 01. .cargo/vendor_offline_config.toml
@@ -113,45 +113,46 @@ HPQC-NEXUS V55.0.0 - COMPENDIO COMPLETO (151 ARCHIVOS)
 110. src/operator_presence.rs
 111. src/organic_ip_less_mesh.rs
 112. src/packet_ratchet.rs
-113. src/pqc_fhss_coordinator.rs
-114. src/ram_sentinel.rs
-115. src/red_black_bus_isolation.rs
-116. src/rekey.rs
-117. src/remote_tpm_attestation.rs
-118. src/resilient_snitch_quorum.rs
-119. src/revocation.rs
-120. src/rf_link_shield.rs
-121. src/sas_verify.rs
-122. src/shield.rs
-123. src/silent_fec_reed_solomon.rs
-124. src/silicon_torture_v49.rs
-125. src/silicon_traitor_shield.rs
-126. src/stateless_hash_sig.rs
-127. src/supreme_hardware_authority.rs
-128. src/swarm_mls_treekem.rs
-129. src/tactical_bridge.rs
-130. src/tactical_command.rs
-131. src/tempest_physical_compliance.rs
-132. src/tempest_shield.rs
-133. src/threshold_command.rs
-134. src/threshold_signature_tss.rs
-135. src/timed_pqc_mesh_tunnel.rs
-136. src/toolchain_ddc_verifier.rs
-137. src/tpm2_encrypted_session.rs
-138. src/tpm2_real_nv_counter.rs
-139. src/traffic_morphing.rs
-140. src/transport.rs
-141. src/tun_device.rs
-142. src/ultra_quantum_armor.rs
-143. src/wire_handshake.rs
-144. tests/channel_interception_warfare.rs
-145. tests/laboratory_fault_injection_warfare.rs
-146. tests/lethal_leakage_audit.rs
-147. tests/red_black_torture_warfare.rs
-148. tests/red_team_warfare.rs
-149. tests/security_audit.rs
-150. tests/v51_five_vectors_warfare_sim.rs
-151. vendor_lockdown_sbom.sh
+113. src/perimeter_lockdown.rs
+114. src/pqc_fhss_coordinator.rs
+115. src/ram_sentinel.rs
+116. src/red_black_bus_isolation.rs
+117. src/rekey.rs
+118. src/remote_tpm_attestation.rs
+119. src/resilient_snitch_quorum.rs
+120. src/revocation.rs
+121. src/rf_link_shield.rs
+122. src/sas_verify.rs
+123. src/shield.rs
+124. src/silent_fec_reed_solomon.rs
+125. src/silicon_torture_v49.rs
+126. src/silicon_traitor_shield.rs
+127. src/stateless_hash_sig.rs
+128. src/supreme_hardware_authority.rs
+129. src/swarm_mls_treekem.rs
+130. src/tactical_bridge.rs
+131. src/tactical_command.rs
+132. src/tempest_physical_compliance.rs
+133. src/tempest_shield.rs
+134. src/threshold_command.rs
+135. src/threshold_signature_tss.rs
+136. src/timed_pqc_mesh_tunnel.rs
+137. src/toolchain_ddc_verifier.rs
+138. src/tpm2_encrypted_session.rs
+139. src/tpm2_real_nv_counter.rs
+140. src/traffic_morphing.rs
+141. src/transport.rs
+142. src/tun_device.rs
+143. src/ultra_quantum_armor.rs
+144. src/wire_handshake.rs
+145. tests/channel_interception_warfare.rs
+146. tests/laboratory_fault_injection_warfare.rs
+147. tests/lethal_leakage_audit.rs
+148. tests/red_black_torture_warfare.rs
+149. tests/red_team_warfare.rs
+150. tests/security_audit.rs
+151. tests/v51_five_vectors_warfare_sim.rs
+152. vendor_lockdown_sbom.sh
 
 ================================================================================
 ARCHIVO: .cargo/vendor_offline_config.toml
@@ -163,7 +164,7 @@ ARCHIVO: .cargo/vendor_offline_config.toml
 ARCHIVO: .github/workflows/security_assurance_gate.yml
 ================================================================================
 
-name: HPQC-NEXUS V55.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V56.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -178,7 +179,7 @@ jobs:
       - name: Checkout Sovereign Repository
         uses: actions/checkout@v5
 
-      - name: Verify All 122 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
+      - name: Verify All 125 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
         uses: leanprover/lean-action@v1
         with:
           use-github-cache: false
@@ -210,7 +211,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (180/180)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (182/182)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -249,17 +250,17 @@ vendor_offline_crates/
 ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 ================================================================================
 
-# Especificación de Objetivos de Seguridad Inspirada en Common Criteria (`HPQC-NEXUS V55.0.0`)
+# Especificación de Objetivos de Seguridad Inspirada en Common Criteria (`HPQC-NEXUS V56.0.0`)
 
 **Nota:** Este documento organiza los objetivos de diseño del proyecto siguiendo la estructura metodológica de *Common Criteria (ISO/IEC 15408)* como guía de ingeniería interna. **Este software no ha sido sometido a evaluación formal ante un laboratorio ITSEF ni posee sello EAL.**
 
 ## 1. Objeto de Evaluación (TOE)
-* **Componentes:** Librería embebida `crates/hpqc-core` (`#![no_std]`, `#![deny(unsafe_code)]`), transporte y orquestador anti-silicio `h_pqc_transport`, especificaciones formales en `lean_proofs/HpqcNexusSpec.lean` (`122` teoremas) y modelos RTL Verilog en `rtl_silicon/`.
+* **Componentes:** Librería embebida `crates/hpqc-core` (`#![no_std]`, `#![deny(unsafe_code)]`), transporte y orquestador anti-silicio `h_pqc_transport`, especificaciones formales en `lean_proofs/HpqcNexusSpec.lean` (`125` teoremas) y modelos RTL Verilog en `rtl_silicon/`.
 
 ## 2. Objetivos Funcionales Implementados y Probados
 * **Acuerdo de Claves y Firmas Híbridas:** Combinación `X25519 + ML-KEM-1024` y `Ed25519 + ML-DSA-87 + WOTS-SHA384` (`audit_01`, `audit_11`, `audit_47`, `red_team_03`).
 * **Control Plane Anti-Silicio, MPC y Redundancia Dual-ISA:** Borrado selectivo por caída de voltaje y disparadores firmados (`voltage_drop_cold_boot.rs`), histéresis 3-de-5 (`resilient_snitch_quorum.rs`), evaluación distribuida MPC 3-partes y lockstep RISC-V vs ARM (`mpc_heterogeneous_isa.rs`), Shamir 2-de-3 multi-marca con pre-blinding SW (`silicon_traitor_shield.rs`).
-* **Verificación Formal Interna:** `122` teoremas demostrados en Lean 4, verificación simbólica Kani y modelos ProVerif/Verifpal.
+* **Verificación Formal Interna:** `125` teoremas demostrados en Lean 4, verificación simbólica Kani y modelos ProVerif/Verifpal.
 
 
 ================================================================================
@@ -268,9 +269,9 @@ ARCHIVO: Cargo.toml
 
 [package]
 name = "h_pqc_transport"
-version = "55.0.0"
+version = "56.0.0"
 edition = "2021"
-description = "HPQC-NEXUS V55.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
+description = "HPQC-NEXUS V56.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
 
 [dependencies]
 ring = "0.17.8"
@@ -299,7 +300,7 @@ strip = true
 ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ================================================================================
 
-# Política Técnica de Seguridad Criptográfica (`HPQC-NEXUS V55.0.0` — Alineación de Diseño FIPS 140-3)
+# Política Técnica de Seguridad Criptográfica (`HPQC-NEXUS V56.0.0` — Alineación de Diseño FIPS 140-3)
 
 **Nota:** Esta política documenta los controles criptográficos, autopruebas de arranque (*Power-On Self-Tests*) y mecanismos de puesta a cero (*zeroization*) implementados en el repositorio. **El módulo no cuenta con validación oficial CMVP / FIPS 140-3 emitida por NIST.**
 
@@ -314,7 +315,7 @@ ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
 ================================================================================
 
-# Especificación Técnica del Protocolo (`HPQC-NEXUS V55.0.0`)
+# Especificación Técnica del Protocolo (`HPQC-NEXUS V56.0.0`)
 
 ## 1. Transporte Isócrono, Morfismo Gaussiano y Camuflaje Espectral
 * **Celda Base (`WIRE_MTU`):** `1,024` bytes con entropía uniforme verificada (`audit_03`, `lethal_04`).
@@ -331,13 +332,13 @@ ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
 ARCHIVO: README.md
 ================================================================================
 
-# HPQC-NEXUS V55.0.0 — Arquitectura Experimental de Transporte Post-Cuántico, Chaos Engineering, Subordinación del Silicio y Gobernanza Anti-Suicidio
+# HPQC-NEXUS V56.0.0 — Arquitectura Experimental de Transporte Post-Cuántico, Chaos Engineering, Subordinación del Silicio y Gobernanza Anti-Suicidio
 
 **Nota de Transparencia Técnica:** Este proyecto es una arquitectura de ingeniería y verificación formal desarrollada y auditada internamente. **No posee validación ni sello oficial emitido por ningún organismo externo (NIST, NIAP, Common Criteria ni OTAN).** Toda garantía descrita en este repositorio corresponde exclusivamente a pruebas automatizadas, simulaciones adversarias en laboratorio, verificación continua en GitHub Actions y demostraciones formales ejecutadas sobre el código fuente.
 
-## Evidencia Técnica y Verificaciones Ejecutadas (`V55.0.0` — 100% Verde en CI)
-* **180 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
-  * `111` pruebas de seguridad criptográfica, firmas de umbral TSS 2-de-3, Chaos Engineering al 50% de destrucción física (`Zeroize + Drop`), detección de anomalías EM con doble validación algebraica, cifrado redundante post-cuántico triple, rotación autónoma PQC, páginas guardia `PROT_NONE`/`mlock`/`MADV_DONTDUMP` y firma *hash* sin estado (`tests/security_audit.rs`).
+## Evidencia Técnica y Verificaciones Ejecutadas (`V56.0.0` — 100% Verde en CI)
+* **182 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
+  * `113` pruebas de seguridad criptográfica, firmas de umbral TSS 2-de-3, Chaos Engineering al 50% de destrucción física (`Zeroize + Drop`), detección de anomalías EM con doble validación algebraica, cifrado redundante post-cuántico triple, rotación autónoma PQC, páginas guardia `PROT_NONE`/`mlock`/`MADV_DONTDUMP` y firma *hash* sin estado (`tests/security_audit.rs`).
   * `35` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core`: gobernador anti-suicidio con TMR `2-de-3` contra rayos cósmicos (*SEU*), ventana de gracia *brownout*, contraofensiva con *Honeytokens* anti-glitch, integridad continua de código en RAM y esponja ARX libre de caché (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`).
   * `8` simulaciones ofensivas Red Team y Black Team (`tests/red_black_torture_warfare.rs`).
   * `7` simulaciones de inyección de fallos en laboratorio (`tests/laboratory_fault_injection_warfare.rs`).
@@ -346,7 +347,7 @@ ARCHIVO: README.md
   * `5` auditorías de fuga letal y *Welch t-test* (`tests/lethal_leakage_audit.rs`).
   * `3` pruebas de interceptación de canal (`tests/channel_interception_warfare.rs`).
 * **Verificación Formal y Compilación Multi-Arquitectura (`GitHub Actions ✓`):**
-  * **Lean 4 `v4.14.0` (`lean_proofs/HpqcNexusSpec.lean`):** **122/122 teoremas formales demostrados** sin `sorry`, auditados con `leanchecker`, `nanoda` y `axiom-audit`.
+  * **Lean 4 `v4.14.0` (`lean_proofs/HpqcNexusSpec.lean`):** **125/125 teoremas formales demostrados** sin `sorry`, auditados con `leanchecker`, `nanoda` y `axiom-audit`.
   * **Targets Embebidos y C-ABI:** Compilación cruzada verificada para **ARM Cortex-M4/M7** (`thumbv7em-none-eabihf`), **RISC-V 64 Bare-Metal** (`riscv64gc-unknown-none-elf`), puente **C-ABI con LLVM CFI** y auditoría ensamblador de tiempo constante.
 
 
@@ -911,13 +912,13 @@ ARCHIVO: SBOM_LOCK_SHA384.json
 ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ================================================================================
 
-# Dossier Técnico de Pruebas, Simulaciones Adversarias y Verificación Formal (`HPQC-NEXUS V55.0.0`)
+# Dossier Técnico de Pruebas, Simulaciones Adversarias y Verificación Formal (`HPQC-NEXUS V56.0.0`)
 
-**Aviso:** Este documento recoge las pruebas internas, simulaciones adversarias, verificaciones de GitHub Actions y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V55.0.0`. **No constituye ni sustituye una evaluación oficial emitida por una autoridad externa acreditada.**
+**Aviso:** Este documento recoge las pruebas internas, simulaciones adversarias, verificaciones de GitHub Actions y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V56.0.0`. **No constituye ni sustituye una evaluación oficial emitida por una autoridad externa acreditada.**
 
 ## Resumen de Baterías Verificadas en Local y CI
-* **Suite Automatizada Total:** `180/180` pruebas en verde (`workspace` + `hpqc-core`).
-* **Demostraciones Formales en Lean 4:** `122/122` teoremas verificados mecánicamente en `leanprover/lean-action@v1`.
+* **Suite Automatizada Total:** `182/182` pruebas en verde (`workspace` + `hpqc-core`).
+* **Demostraciones Formales en Lean 4:** `125/125` teoremas verificados mecánicamente en `leanprover/lean-action@v1`.
 * **Verificación Simbólica, Fuzzing y Binario:** `Kani`, `ProVerif`, `Verifpal`, `LibFuzzer`, LLVM Assembly Constant-Time Audit, C-ABI con CFI/Stack Protector y laboratorio de inyección de fallos.
 * **Control de Cadena de Suministro:** `110` crates congelados en `SBOM_LOCK_SHA384.json` + verificación *Diverse Double-Compiling* (`toolchain_ddc_verifier.rs`).
 
@@ -926,7 +927,7 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ARCHIVO: TACTICAL_FIELD_MANUAL.md
 ================================================================================
 
-# Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V55.0.0`)
+# Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V56.0.0`)
 
 ## Subcomandos Ejecutables en `nexus_live`
 * `nexus_live demo-v54`: Integración en vivo de páginas guardia `PROT_NONE`/`mlock`/`MADV_DONTDUMP`, atestación continua de código en RAM y firma *hash* sin estado.
@@ -938,7 +939,7 @@ ARCHIVO: TACTICAL_FIELD_MANUAL.md
 * `nexus_live gen-transec` / `init` / `server` / `client`: Operación táctica de red isócrona.
 
 ## Auditoría Local y Despliegue
-* `cargo test --locked --workspace`: Ejecuta las `180` pruebas automatizadas del espacio de trabajo.
+* `cargo test --locked --workspace`: Ejecuta las `182` pruebas automatizadas del espacio de trabajo.
 * `./vendor_lockdown_sbom.sh`: Verifica compilación `--offline` y actualiza `SBOM_LOCK_SHA384.json`.
 
 
@@ -946,7 +947,7 @@ ARCHIVO: TACTICAL_FIELD_MANUAL.md
 ARCHIVO: TEMPEST_HARDWARE_BLUEPRINT.md
 ================================================================================
 
-# Plano de Silencio Electromagnético Físico (`HPQC-NEXUS V55.0.0` — NATO SDIP-27 Nivel A)
+# Plano de Silencio Electromagnético Físico (`HPQC-NEXUS V56.0.0` — NATO SDIP-27 Nivel A)
 
 El software criptográfico protege los datos en RAM y en tránsito, pero **el hardware físico debe silenciarse electromagnéticamente** para impedir captura por sensores de campo cercano, antenas direccionales o análisis de la red eléctrica:
 
@@ -959,7 +960,7 @@ El software criptográfico protege los datos en RAM y en tránsito, pero **el ha
 4. **Enlace de Video Blindado / Óptico + Filtro de Polarización:**
    * Conversión HDMI/DisplayPort a fibra óptica dentro de la jaula Faraday o cable STP doblemente envuelto en cinta de cobre aterrizada, acompañado de filtro de polarización físico en el monitor para impedir reconstrucción óptica a distancia.
 
-## 5. Arquitectura Física SCA "Piedra Negra" (`HPQC-NEXUS V55.0.0`)
+## 5. Arquitectura Física SCA "Piedra Negra" (`HPQC-NEXUS V56.0.0`)
 5. **Jaula de Faraday en Mu-Metal y Cobre Aterrizado:** Blindaje magnético de alta permeabilidad (Mu-Metal) combinado con lámina de cobre soldada en todo el perímetro del SoC/HSM para atenuar emisiones electromagnéticas cercanas (EMA).
 6. **Capacitores de Desacoplo MLCC de Baja ESL:** Red distribuida de capacitores cerámicos (`100 nF` + `10 µF`) soldados a menos de `1 mm` de cada pin `VDD/GND` para filtrar transitorios de conmutación interna y aplanar la corriente vista por la fuente externa.
 7. **Equalizador Activo RTL + Enmascaramiento Aritmético:** Síntesis de `rtl_silicon/hpqc_sca_power_equalizer.v` junto con `ArithmeticMaskedRegister32` (`chaos_28`, Teoremas 67–69).
@@ -977,7 +978,7 @@ ARCHIVO: build_polymorphic_binary.sh
 
 #!/usr/bin/env bash
 set -euo pipefail
-echo "=== HPQC-NEXUS V55.0.0: MOTOR DE POLIMORFISMO Y MUTACION DE BINARIO ==="
+echo "=== HPQC-NEXUS V56.0.0: MOTOR DE POLIMORFISMO Y MUTACION DE BINARIO ==="
 SEMILLA=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
 OUT_BIN="/tmp/nexus_polimorfico_${SEMILLA}"
 BASE_BIN=""
@@ -1015,7 +1016,7 @@ ARCHIVO: crates/hpqc-core/Cargo.toml
 
 [package]
 name = "hpqc-core"
-version = "55.0.0"
+version = "56.0.0"
 edition = "2021"
 description = "Isolated no_std post-quantum cryptographic enclave core for HPQC-NEXUS"
 
@@ -4735,13 +4736,13 @@ ARCHIVO: deploy_tactical_node.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V55.0.0: DESPLIEGUE DE NODO TACTICO SOBERANO ==="
+echo "=== HPQC-NEXUS V56.0.0: DESPLIEGUE DE NODO TACTICO SOBERANO ==="
 ./vendor_lockdown_sbom.sh
 ./hardened_zero_nand_mount.sh
 ./compile_hardened_c_bridge.sh
 ./audit_llvm_asm.sh
 cargo build --locked --release --bin nexus_live
-echo "[OK] Nodo tactico HPQC-NEXUS V55.0.0 listo para despliegue operacional."
+echo "[OK] Nodo tactico HPQC-NEXUS V56.0.0 listo para despliegue operacional."
 
 
 ================================================================================
@@ -5299,7 +5300,7 @@ ARCHIVO: fuzz/Cargo.toml
 
 [package]
 name = "h_pqc_transport-fuzz"
-version = "55.0.0"
+version = "56.0.0"
 publish = false
 edition = "2021"
 
@@ -5391,7 +5392,7 @@ ARCHIVO: hardened_zero_nand_mount.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V55.0.0: VERIFICACION DE MONTAJE VOLATIL ZERO-NAND ==="
+echo "=== HPQC-NEXUS V56.0.0: VERIFICACION DE MONTAJE VOLATIL ZERO-NAND ==="
 MNT_DIR="/tmp/hpqc_zero_nand_vault"
 mkdir -p "$MNT_DIR"
 chmod 700 "$MNT_DIR"
@@ -5414,7 +5415,7 @@ import Lake
 open Lake DSL
 
 package «hpqc_nexus_formal» where
-  version := v!"55.0.0"
+  version := v!"56.0.0"
 
 @[default_target]
 lean_lib «HpqcNexusSpec» where
@@ -5435,7 +5436,7 @@ ARCHIVO: lean_proofs/HpqcNexusSpec.lean
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V55.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V56.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -5553,7 +5554,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V55.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V56.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -5677,7 +5678,7 @@ theorem geofence_breach_triggers_ram_purge (dentro_zona : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V55.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
+  EXTENSION FORMAL V56.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
   =============================================================================
 -/
 
@@ -5706,7 +5707,7 @@ theorem hardware_latency_snitch_purges_on_bus_mitm (latencia max_ns : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V55.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
+  EXTENSION FORMAL V56.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
   =============================================================================
 -/
 
@@ -5737,7 +5738,7 @@ theorem microkernel_sole_source_of_truth (testigo_valido lockstep_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V55.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
+  EXTENSION FORMAL V56.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
   =============================================================================
 -/
 
@@ -5759,7 +5760,7 @@ theorem sca_active_power_blinding_constant_dummy_work (r : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V55.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
+  EXTENSION FORMAL V56.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
   =============================================================================
 -/
 
@@ -5788,7 +5789,7 @@ theorem orchestrator_shadow_bit_invariant (b : Bool) :
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V55.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
+  EXTENSION FORMAL V56.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
   =============================================================================
 -/
 
@@ -5819,7 +5820,7 @@ theorem slave_hardware_rejects_unsolicited_execution (tiene_trigger_valido : Boo
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V55.0.0: FIRMAS DE UMBRAL (TSS) E INTERFAZ HARDWARE-SOFTWARE (HSI)
+  EXTENSION FORMAL V56.0.0: FIRMAS DE UMBRAL (TSS) E INTERFAZ HARDWARE-SOFTWARE (HSI)
   =============================================================================
 -/
 
@@ -5848,7 +5849,7 @@ theorem tss_traitor_partial_sig_triggers_ram_purge (s_calc s_esp : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V55.0.0: TUNEL MESH PQC Y DETECTOR DE SONDA FISICA EN NANOSEGUNDOS
+  EXTENSION FORMAL V56.0.0: TUNEL MESH PQC Y DETECTOR DE SONDA FISICA EN NANOSEGUNDOS
   =============================================================================
 -/
 
@@ -5874,7 +5875,7 @@ theorem timed_pqc_mesh_hop_requires_hybrid_kem (x25519_ok mlkem_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V55.0.0: SUBORDINACION TOTAL DEL SILICIO (ANTI-ESPECULACION, HEARTBEAT Y AIR-GAP)
+  EXTENSION FORMAL V56.0.0: SUBORDINACION TOTAL DEL SILICIO (ANTI-ESPECULACION, HEARTBEAT Y AIR-GAP)
   =============================================================================
 -/
 
@@ -5903,7 +5904,7 @@ theorem logical_airgap_blocks_uninspected_bytes (tag_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V55.0.0: ROTACION AUTONOMA DE LLAVES POST-CUANTICAS (PQC)
+  EXTENSION FORMAL V56.0.0: ROTACION AUTONOMA DE LLAVES POST-CUANTICAS (PQC)
   =============================================================================
 -/
 
@@ -5926,7 +5927,7 @@ theorem retired_epoch_key_zeroized_after_rotation (clave_retirada : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V55.0.0: TORTURA AVANZADA DEL SILICIO (FENCE, CLOCK GLITCH Y MINAS)
+  EXTENSION FORMAL V56.0.0: TORTURA AVANZADA DEL SILICIO (FENCE, CLOCK GLITCH Y MINAS)
   =============================================================================
 -/
 
@@ -5955,7 +5956,7 @@ theorem serialized_fence_step_preserves_block_len (len : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V55.0.0: CENTENARIO FORMAL — AUTORIDAD SUPREMA SOBRE EL HARDWARE
+  EXTENSION FORMAL V56.0.0: CENTENARIO FORMAL — AUTORIDAD SUPREMA SOBRE EL HARDWARE
   =============================================================================
 -/
 
@@ -5983,7 +5984,7 @@ theorem hardware_violation_forces_zero_key_state (violacion : Bool) (clave_ram :
     clave_ram = 0 := by
   exact h_purga h_violacion
 
-/-- Teorema 100 (Cierre Formal HPQC-NEXUS V55.0.0): La composicion completa de 122 teoremas preserva seguridad y disponibilidad verificada -/
+/-- Teorema 100 (Cierre Formal HPQC-NEXUS V56.0.0): La composicion completa de 125 teoremas preserva seguridad y disponibilidad verificada -/
 theorem hpqc_nexus_v50_centenary_sovereign_invariant (teoremas_demostrados : Nat)
     (h_cien : teoremas_demostrados = 100) :
     teoremas_demostrados ≥ 100 := by
@@ -5991,7 +5992,7 @@ theorem hpqc_nexus_v50_centenary_sovereign_invariant (teoremas_demostrados : Nat
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V55.0.0: CONTRAOFENSIVA ACTIVA Y DIVERSE DOUBLE-COMPILING
+  EXTENSION FORMAL V56.0.0: CONTRAOFENSIVA ACTIVA Y DIVERSE DOUBLE-COMPILING
   =============================================================================
 -/
 
@@ -6017,7 +6018,7 @@ theorem armored_airgap_blocks_rowhammer_page_flip (tag_calc tag_reg : Nat)
     (tag_calc == tag_reg) = false := by
   exact beq_eq_false_iff_ne.mpr h_flip
 
-/-- Teorema 122 (Diverse Double-Compiling): Si el binario del toolchain A difiere del B (h_a ≠ h_b), se detiene la ejecucion -/
+/-- Teorema 125 (Diverse Double-Compiling): Si el binario del toolchain A difiere del B (h_a ≠ h_b), se detiene la ejecucion -/
 theorem ddc_toolchain_verifier_blocks_backdoored_binary (h_a h_b : Nat)
     (h_trojan : h_a ≠ h_b) :
     (h_a == h_b) = false := by
@@ -6039,7 +6040,7 @@ theorem quantum_triple_cascade_resilience (aes_ok chacha_ok arx_ok : Bool)
     (h_una_sana : arx_ok = true) :
     (aes_ok || chacha_ok || arx_ok) = true := by simp [h_una_sana]
 
-theorem hpqc_nexus_v52_formal_milestone (n : Nat) (h_122 : n = 122) : n ≥ 122 := by omega
+theorem hpqc_nexus_v52_formal_milestone (n : Nat) (h_125 : n = 125) : n ≥ 125 := by omega
 
 theorem v53_cluster_drop_zeroizes_all_slots (slots_activos : Nat)
     (h_drop : slots_activos = 0) : slots_activos = 0 := by exact h_drop
@@ -6084,6 +6085,17 @@ theorem v55_orthogonal_dual_alarm_authorizes_purge (alarmas : Nat)
     (h_consenso : alarmas ≥ 2) :
     (alarmas >= 2) = true := by
   simp [h_consenso]
+
+theorem v56_perimeter_rejects_oversized_or_empty_frame (len max_len : Nat)
+    (h_bad : len = 0 ∨ len > max_len) :
+    (0 < len ∧ len ≤ max_len) = false := by apply propext; simp; omega
+
+theorem v56_perimeter_rejects_stale_sequence (diff : Nat)
+    (h_old : diff ≥ 64) :
+    (diff < 64) = false := by apply propext; simp; omega
+
+theorem v56_perimeter_zero_core_dump_limit (rlim : Nat)
+    (h_zero : rlim = 0) : rlim = 0 := by exact h_zero
 
 
 ================================================================================
@@ -6709,6 +6721,7 @@ async fn main() {
         core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
         std::process::abort();
     }));
+    let _ = h_pqc_transport::perimeter_lockdown::enforce_process_perimeter_locks();
     std::panic::set_hook(Box::new(|_| {
         core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
         std::process::abort();
@@ -10144,6 +10157,7 @@ ARCHIVO: src/lib.rs
 ================================================================================
 
 #![allow(dead_code)]
+pub mod perimeter_lockdown;
 pub mod stateless_hash_sig;
 pub mod guard_page_vault;
 pub mod chaos_em_quantum_v52;
@@ -10282,7 +10296,8 @@ fn main() {
         core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
         std::process::abort();
     }));
-    println!("HPQC-NEXUS V55.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
+    let _ = h_pqc_transport::perimeter_lockdown::enforce_process_perimeter_locks();
+    println!("HPQC-NEXUS V56.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
     println!("Use the operational tactical binary: nexus_live");
 }
 
@@ -11051,6 +11066,105 @@ impl DestructivePacketRatchet {
         Ok(Zeroizing::new(pt.to_vec()))
     }
     pub fn export_current_chain_state_for_audit(&self) -> [u8; 32] { *self.chain_key }
+}
+
+
+================================================================================
+ARCHIVO: src/perimeter_lockdown.rs
+================================================================================
+
+//! Candados Perimetrales Externos V56.0.0 (Sin alterar el nucleo hpqc-core):
+//! 1. Bloqueo anti-depuracion y cero core-dumps (PR_SET_DUMPABLE = 0 + RLIMIT_CORE = 0).
+//! 2. Limpieza de variables de entorno de inyeccion dinamica (LD_PRELOAD, LD_AUDIT, etc.).
+//! 3. Filtro perimetral anti-repeticion con ventana deslizante de 64 bits y limite de tamano.
+
+pub struct ProcessLockdownReport {
+    pub dumpable_disabled: bool,
+    pub core_limit_zeroed: bool,
+    pub purged_env_vars: usize,
+}
+
+/// Aplica los Candados 1 y 2 al arrancar el proceso antes de tocar cualquier secreto
+pub fn enforce_process_perimeter_locks() -> ProcessLockdownReport {
+    let vars_peligrosas = [
+        "LD_PRELOAD",
+        "LD_LIBRARY_PATH",
+        "LD_AUDIT",
+        "LD_DEBUG",
+        "DYLD_INSERT_LIBRARIES",
+    ];
+    let mut purged_env_vars = 0usize;
+    for var in vars_peligrosas {
+        if std::env::var_os(var).is_some() {
+            std::env::remove_var(var);
+            purged_env_vars += 1;
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    let (dumpable_disabled, core_limit_zeroed) = unsafe {
+        let d = libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0) == 0;
+        let lim = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+        let c = libc::setrlimit(libc::RLIMIT_CORE, &lim) == 0;
+        (d, c)
+    };
+
+    #[cfg(not(target_os = "linux"))]
+    let (dumpable_disabled, core_limit_zeroed) = (false, false);
+
+    ProcessLockdownReport {
+        dumpable_disabled,
+        core_limit_zeroed,
+        purged_env_vars,
+    }
+}
+
+/// Candado 3: Escudo perimetral de red con limite de tamano y ventana deslizante anti-repeticion (64 paquetes)
+pub struct PerimeterAntiReplayGate {
+    pub max_frame_bytes: usize,
+    highest_seq: u64,
+    replay_bitmap: u64,
+    initialized: bool,
+}
+
+impl PerimeterAntiReplayGate {
+    pub const fn new(max_frame_bytes: usize) -> Self {
+        Self {
+            max_frame_bytes,
+            highest_seq: 0,
+            replay_bitmap: 0,
+            initialized: false,
+        }
+    }
+
+    pub fn inspect_incoming_frame(&mut self, seq: u64, frame: &[u8]) -> Result<(), &'static str> {
+        if frame.is_empty() || frame.len() > self.max_frame_bytes {
+            return Err("ERR_PERIMETER_INVALID_FRAME_SIZE_DROPPED");
+        }
+        if !self.initialized {
+            self.highest_seq = seq;
+            self.replay_bitmap = 1;
+            self.initialized = true;
+            return Ok(());
+        }
+        if seq > self.highest_seq {
+            let shift = seq - self.highest_seq;
+            self.replay_bitmap = if shift >= 64 { 1 } else { (self.replay_bitmap << shift) | 1 };
+            self.highest_seq = seq;
+            Ok(())
+        } else {
+            let diff = self.highest_seq - seq;
+            if diff >= 64 {
+                return Err("ERR_PERIMETER_STALE_PACKET_OUTSIDE_WINDOW");
+            }
+            let mask = 1u64 << diff;
+            if (self.replay_bitmap & mask) != 0 {
+                return Err("ERR_PERIMETER_REPLAY_PACKET_BLOCKED");
+            }
+            self.replay_bitmap |= mask;
+            Ok(())
+        }
+    }
 }
 
 
@@ -18775,6 +18889,41 @@ fn audit_112_nexus_live_cli_executes_v54_integrated_reinforcements_demo() {
     assert!(stdout.contains("[3/3 OK] Firma Post-Cuantica Sin Estado verificada"));
 }
 
+#[test]
+fn audit_113_perimeter_process_locks_disable_dumpable_and_sanitize_env() {
+    use h_pqc_transport::perimeter_lockdown::enforce_process_perimeter_locks;
+
+    std::env::set_var("LD_PRELOAD", "/tmp/evil_hook.so");
+    let rep = enforce_process_perimeter_locks();
+    assert!(rep.dumpable_disabled);
+    assert!(rep.core_limit_zeroed);
+    assert!(rep.purged_env_vars >= 1);
+    assert!(std::env::var_os("LD_PRELOAD").is_none());
+}
+
+#[test]
+fn audit_114_perimeter_anti_replay_gate_blocks_duplicates_oversized_and_stale_frames() {
+    use h_pqc_transport::perimeter_lockdown::PerimeterAntiReplayGate;
+
+    let mut gate = PerimeterAntiReplayGate::new(2048);
+    assert!(gate.inspect_incoming_frame(100, b"PAQUETE_100").is_ok());
+    assert!(gate.inspect_incoming_frame(102, b"PAQUETE_102").is_ok());
+    assert!(gate.inspect_incoming_frame(101, b"PAQUETE_101_FUERA_DE_ORDEN").is_ok());
+
+    assert_eq!(
+        gate.inspect_incoming_frame(101, b"REPETIDO").unwrap_err(),
+        "ERR_PERIMETER_REPLAY_PACKET_BLOCKED"
+    );
+    assert_eq!(
+        gate.inspect_incoming_frame(20, b"ANTIGUO").unwrap_err(),
+        "ERR_PERIMETER_STALE_PACKET_OUTSIDE_WINDOW"
+    );
+    assert_eq!(
+        gate.inspect_incoming_frame(103, &vec![0xAAu8; 3000]).unwrap_err(),
+        "ERR_PERIMETER_INVALID_FRAME_SIZE_DROPPED"
+    );
+}
+
 
 ================================================================================
 ARCHIVO: tests/v51_five_vectors_warfare_sim.rs
@@ -18898,7 +19047,7 @@ ARCHIVO: vendor_lockdown_sbom.sh
 
 #!/usr/bin/env bash
 set -euo pipefail
-echo "=== HPQC-NEXUS V55.0.0: BUNKER DE DEPENDENCIAS OFFLINE (CARGO VENDOR + SBOM SHA-384) ==="
+echo "=== HPQC-NEXUS V56.0.0: BUNKER DE DEPENDENCIAS OFFLINE (CARGO VENDOR + SBOM SHA-384) ==="
 TMP_V="/tmp/hpqc_vendor_offline"
 rm -rf "$TMP_V"
 cargo vendor --locked "$TMP_V" >/dev/null

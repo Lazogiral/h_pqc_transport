@@ -2581,3 +2581,38 @@ fn audit_112_nexus_live_cli_executes_v54_integrated_reinforcements_demo() {
     assert!(stdout.contains("[2/3 OK] Atestacion continua en RAM"));
     assert!(stdout.contains("[3/3 OK] Firma Post-Cuantica Sin Estado verificada"));
 }
+
+#[test]
+fn audit_113_perimeter_process_locks_disable_dumpable_and_sanitize_env() {
+    use h_pqc_transport::perimeter_lockdown::enforce_process_perimeter_locks;
+
+    std::env::set_var("LD_PRELOAD", "/tmp/evil_hook.so");
+    let rep = enforce_process_perimeter_locks();
+    assert!(rep.dumpable_disabled);
+    assert!(rep.core_limit_zeroed);
+    assert!(rep.purged_env_vars >= 1);
+    assert!(std::env::var_os("LD_PRELOAD").is_none());
+}
+
+#[test]
+fn audit_114_perimeter_anti_replay_gate_blocks_duplicates_oversized_and_stale_frames() {
+    use h_pqc_transport::perimeter_lockdown::PerimeterAntiReplayGate;
+
+    let mut gate = PerimeterAntiReplayGate::new(2048);
+    assert!(gate.inspect_incoming_frame(100, b"PAQUETE_100").is_ok());
+    assert!(gate.inspect_incoming_frame(102, b"PAQUETE_102").is_ok());
+    assert!(gate.inspect_incoming_frame(101, b"PAQUETE_101_FUERA_DE_ORDEN").is_ok());
+
+    assert_eq!(
+        gate.inspect_incoming_frame(101, b"REPETIDO").unwrap_err(),
+        "ERR_PERIMETER_REPLAY_PACKET_BLOCKED"
+    );
+    assert_eq!(
+        gate.inspect_incoming_frame(20, b"ANTIGUO").unwrap_err(),
+        "ERR_PERIMETER_STALE_PACKET_OUTSIDE_WINDOW"
+    );
+    assert_eq!(
+        gate.inspect_incoming_frame(103, &vec![0xAAu8; 3000]).unwrap_err(),
+        "ERR_PERIMETER_INVALID_FRAME_SIZE_DROPPED"
+    );
+}

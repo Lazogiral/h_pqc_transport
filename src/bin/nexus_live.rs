@@ -190,6 +190,7 @@ async fn main() {
         core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
         std::process::abort();
     }));
+    let _ = h_pqc_transport::perimeter_lockdown::enforce_process_perimeter_locks();
     std::panic::set_hook(Box::new(|_| {
         core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
         std::process::abort();

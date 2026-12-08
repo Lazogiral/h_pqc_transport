@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod perimeter_lockdown;
 pub mod stateless_hash_sig;
 pub mod guard_page_vault;
 pub mod chaos_em_quantum_v52;
