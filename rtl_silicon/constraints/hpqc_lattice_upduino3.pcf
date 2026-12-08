@@ -1,0 +1,12 @@
+# HPQC-NEXUS V63.0.0 - Restricciones Fisicas para Lattice UPduino v3.0 / v3.1 (iCE40UP5K-SG48)
+set_io clk                    20
+set_io rst_n                  10
+set_io uart_rx_pin            14
+set_io uart_tx_pin            15
+set_io chassis_tamper_in      11
+set_io photon_sensor_hit      12
+set_io thermal_shock_alarm    13
+set_io vdd_critical_drop_n    18
+set_io vdd_brownout_warning_n 19
+set_io system_zeroized_alarm  41
+set_io comms_tx_valid         39

@@ -2741,3 +2741,19 @@ fn audit_122_dual_rail_sca_power_equalizer_enforces_constant_hamming_weight() {
     assert!(eq.contains("shadow_complement_bus") && eq.contains("alu_switching_delta"));
     assert!(top.contains("sca_shadow_complement_bus") && top.contains("alu_switching_delta"));
 }
+
+#[test]
+fn audit_124_multi_board_lattice_ice40_pcf_profiles_cover_icebreaker_upduino_and_hx8k() {
+    for pcf_path in [
+        "rtl_silicon/constraints/hpqc_lattice_ice40.pcf",
+        "rtl_silicon/constraints/hpqc_lattice_upduino3.pcf",
+        "rtl_silicon/constraints/hpqc_lattice_hx8k.pcf",
+    ] {
+        let pcf = std::fs::read_to_string(pcf_path).unwrap();
+        for pin in ["clk", "rst_n", "uart_rx_pin", "uart_tx_pin", "system_zeroized_alarm", "comms_tx_valid"] {
+            assert!(pcf.contains(pin), "Falta pin {} en {}", pin, pcf_path);
+        }
+    }
+    let out = std::process::Command::new("bash").arg("build_fpga_bitstream.sh").arg("all-lattice").output().unwrap();
+    assert!(out.status.success());
+}

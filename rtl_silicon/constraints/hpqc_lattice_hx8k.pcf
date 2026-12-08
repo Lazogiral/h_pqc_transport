@@ -1,0 +1,12 @@
+# HPQC-NEXUS V63.0.0 - Restricciones Fisicas para Lattice iCE40HX8K (Alchitry Cu CB132)
+set_io clk                    P7
+set_io rst_n                  P8
+set_io uart_rx_pin            P14
+set_io uart_tx_pin            M9
+set_io chassis_tamper_in      M1
+set_io photon_sensor_hit      L1
+set_io thermal_shock_alarm    J1
+set_io vdd_critical_drop_n    G1
+set_io vdd_brownout_warning_n E1
+set_io system_zeroized_alarm  J11
+set_io comms_tx_valid         K11

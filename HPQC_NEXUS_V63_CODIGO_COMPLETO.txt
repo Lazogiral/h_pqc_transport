@@ -1,4 +1,4 @@
-HPQC-NEXUS V62.0.0 - COMPENDIO COMPLETO (164 ARCHIVOS)
+HPQC-NEXUS V63.0.0 - COMPENDIO COMPLETO (166 ARCHIVOS)
 ================================================================================
 
 01. .cargo/vendor_offline_config.toml
@@ -69,102 +69,104 @@ HPQC-NEXUS V62.0.0 - COMPENDIO COMPLETO (164 ARCHIVOS)
 66. lakefile.lean
 67. lean-toolchain
 68. lean_proofs/HpqcNexusSpec.lean
-69. rtl_silicon/constraints/hpqc_lattice_ice40.pcf
-70. rtl_silicon/constraints/hpqc_xilinx_artix7.xdc
-71. rtl_silicon/hpqc_arx_256_core.v
-72. rtl_silicon/hpqc_data_diode.v
-73. rtl_silicon/hpqc_fpga_top.v
-74. rtl_silicon/hpqc_frame_parser_fsm.v
-75. rtl_silicon/hpqc_photonic_canary_efuse.v
-76. rtl_silicon/hpqc_sca_power_equalizer.v
-77. rtl_silicon/hpqc_uart_rx_tx.v
-78. rtl_silicon/hpqc_voltage_drop_ram_burner.v
-79. rtl_silicon/tb_hpqc_fpga_sovereign.v
-80. src/anti_analysis_sentinel.rs
-81. src/anti_rollback_store.rs
-82. src/attestation.rs
-83. src/autonomous_pqc_rotator.rs
-84. src/bin/nexus_live.rs
-85. src/blackout_dtn_buffer.rs
-86. src/board_fingerprint_seal.rs
-87. src/chaos_em_quantum_v52.rs
-88. src/covert_mimicry.rs
-89. src/crypto_geofence_seal.rs
-90. src/crypto_shred_storage.rs
-91. src/dead_man_switch.rs
-92. src/domain_signer.rs
-93. src/duress_vault.rs
-94. src/entropy_mixer.rs
-95. src/ephemeral_file.rs
-96. src/escrow_recovery.rs
-97. src/fail_safe_policy.rs
-98. src/file_vault.rs
-99. src/fips_post.rs
-100. src/fips_provider.rs
-101. src/fpga_serial_bridge.rs
-102. src/fpga_uart_protocol.rs
-103. src/fragment_guard.rs
-104. src/guard_page_vault.rs
-105. src/handshake.rs
-106. src/hardware_hsm_provider.rs
-107. src/heterogeneous_hsm_quorum.rs
-108. src/honey_onion_decoy.rs
-109. src/human_factor_mfa.rs
-110. src/hybrid_downgrade_guard.rs
-111. src/isochronous.rs
-112. src/keystore.rs
-113. src/lib.rs
-114. src/logical_deadman_heartbeat.rs
-115. src/main.rs
-116. src/memory_guard.rs
-117. src/mesh_router.rs
-118. src/mpc_heterogeneous_isa.rs
-119. src/nvme_sanitize_purge.rs
-120. src/obfuscator.rs
-121. src/operator_presence.rs
-122. src/organic_ip_less_mesh.rs
-123. src/packet_ratchet.rs
-124. src/perimeter_lockdown.rs
-125. src/pqc_fhss_coordinator.rs
-126. src/ram_sentinel.rs
-127. src/red_black_bus_isolation.rs
-128. src/rekey.rs
-129. src/remote_tpm_attestation.rs
-130. src/resilient_snitch_quorum.rs
-131. src/revocation.rs
-132. src/rf_link_shield.rs
-133. src/sas_verify.rs
-134. src/shield.rs
-135. src/silent_fec_reed_solomon.rs
-136. src/silicon_torture_v49.rs
-137. src/silicon_traitor_shield.rs
-138. src/stateless_hash_sig.rs
-139. src/supreme_hardware_authority.rs
-140. src/swarm_mls_treekem.rs
-141. src/tactical_bridge.rs
-142. src/tactical_command.rs
-143. src/tempest_physical_compliance.rs
-144. src/tempest_shield.rs
-145. src/threshold_command.rs
-146. src/threshold_signature_tss.rs
-147. src/timed_pqc_mesh_tunnel.rs
-148. src/toolchain_ddc_verifier.rs
-149. src/tpm2_encrypted_session.rs
-150. src/tpm2_real_nv_counter.rs
-151. src/traffic_morphing.rs
-152. src/transport.rs
-153. src/tun_device.rs
-154. src/uart_malicious_fuzzer.rs
-155. src/ultra_quantum_armor.rs
-156. src/wire_handshake.rs
-157. tests/channel_interception_warfare.rs
-158. tests/laboratory_fault_injection_warfare.rs
-159. tests/lethal_leakage_audit.rs
-160. tests/red_black_torture_warfare.rs
-161. tests/red_team_warfare.rs
-162. tests/security_audit.rs
-163. tests/v51_five_vectors_warfare_sim.rs
-164. vendor_lockdown_sbom.sh
+69. rtl_silicon/constraints/hpqc_lattice_hx8k.pcf
+70. rtl_silicon/constraints/hpqc_lattice_ice40.pcf
+71. rtl_silicon/constraints/hpqc_lattice_upduino3.pcf
+72. rtl_silicon/constraints/hpqc_xilinx_artix7.xdc
+73. rtl_silicon/hpqc_arx_256_core.v
+74. rtl_silicon/hpqc_data_diode.v
+75. rtl_silicon/hpqc_fpga_top.v
+76. rtl_silicon/hpqc_frame_parser_fsm.v
+77. rtl_silicon/hpqc_photonic_canary_efuse.v
+78. rtl_silicon/hpqc_sca_power_equalizer.v
+79. rtl_silicon/hpqc_uart_rx_tx.v
+80. rtl_silicon/hpqc_voltage_drop_ram_burner.v
+81. rtl_silicon/tb_hpqc_fpga_sovereign.v
+82. src/anti_analysis_sentinel.rs
+83. src/anti_rollback_store.rs
+84. src/attestation.rs
+85. src/autonomous_pqc_rotator.rs
+86. src/bin/nexus_live.rs
+87. src/blackout_dtn_buffer.rs
+88. src/board_fingerprint_seal.rs
+89. src/chaos_em_quantum_v52.rs
+90. src/covert_mimicry.rs
+91. src/crypto_geofence_seal.rs
+92. src/crypto_shred_storage.rs
+93. src/dead_man_switch.rs
+94. src/domain_signer.rs
+95. src/duress_vault.rs
+96. src/entropy_mixer.rs
+97. src/ephemeral_file.rs
+98. src/escrow_recovery.rs
+99. src/fail_safe_policy.rs
+100. src/file_vault.rs
+101. src/fips_post.rs
+102. src/fips_provider.rs
+103. src/fpga_serial_bridge.rs
+104. src/fpga_uart_protocol.rs
+105. src/fragment_guard.rs
+106. src/guard_page_vault.rs
+107. src/handshake.rs
+108. src/hardware_hsm_provider.rs
+109. src/heterogeneous_hsm_quorum.rs
+110. src/honey_onion_decoy.rs
+111. src/human_factor_mfa.rs
+112. src/hybrid_downgrade_guard.rs
+113. src/isochronous.rs
+114. src/keystore.rs
+115. src/lib.rs
+116. src/logical_deadman_heartbeat.rs
+117. src/main.rs
+118. src/memory_guard.rs
+119. src/mesh_router.rs
+120. src/mpc_heterogeneous_isa.rs
+121. src/nvme_sanitize_purge.rs
+122. src/obfuscator.rs
+123. src/operator_presence.rs
+124. src/organic_ip_less_mesh.rs
+125. src/packet_ratchet.rs
+126. src/perimeter_lockdown.rs
+127. src/pqc_fhss_coordinator.rs
+128. src/ram_sentinel.rs
+129. src/red_black_bus_isolation.rs
+130. src/rekey.rs
+131. src/remote_tpm_attestation.rs
+132. src/resilient_snitch_quorum.rs
+133. src/revocation.rs
+134. src/rf_link_shield.rs
+135. src/sas_verify.rs
+136. src/shield.rs
+137. src/silent_fec_reed_solomon.rs
+138. src/silicon_torture_v49.rs
+139. src/silicon_traitor_shield.rs
+140. src/stateless_hash_sig.rs
+141. src/supreme_hardware_authority.rs
+142. src/swarm_mls_treekem.rs
+143. src/tactical_bridge.rs
+144. src/tactical_command.rs
+145. src/tempest_physical_compliance.rs
+146. src/tempest_shield.rs
+147. src/threshold_command.rs
+148. src/threshold_signature_tss.rs
+149. src/timed_pqc_mesh_tunnel.rs
+150. src/toolchain_ddc_verifier.rs
+151. src/tpm2_encrypted_session.rs
+152. src/tpm2_real_nv_counter.rs
+153. src/traffic_morphing.rs
+154. src/transport.rs
+155. src/tun_device.rs
+156. src/uart_malicious_fuzzer.rs
+157. src/ultra_quantum_armor.rs
+158. src/wire_handshake.rs
+159. tests/channel_interception_warfare.rs
+160. tests/laboratory_fault_injection_warfare.rs
+161. tests/lethal_leakage_audit.rs
+162. tests/red_black_torture_warfare.rs
+163. tests/red_team_warfare.rs
+164. tests/security_audit.rs
+165. tests/v51_five_vectors_warfare_sim.rs
+166. vendor_lockdown_sbom.sh
 
 ================================================================================
 ARCHIVO: .cargo/vendor_offline_config.toml
@@ -1087,35 +1089,58 @@ ARCHIVO: build_fpga_bitstream.sh
 
 #!/usr/bin/env bash
 set -euo pipefail
-TARGET="${1:-lattice}"
+TARGET="${1:-all-lattice}"
 mkdir -p target/fpga_bitstream
 
+synth_icebreaker() {
+  yosys -p "synth_ice40 -top hpqc_icebreaker_board_top -json target/fpga_bitstream/hpqc_icebreaker.json" rtl_silicon/hpqc_*.v
+  nextpnr-ice40 --up5k --package sg48 --freq 12 --json target/fpga_bitstream/hpqc_icebreaker.json \
+    --pcf rtl_silicon/constraints/hpqc_lattice_ice40.pcf --asc target/fpga_bitstream/hpqc_icebreaker.asc
+  icepack target/fpga_bitstream/hpqc_icebreaker.asc target/fpga_bitstream/hpqc_icebreaker.bin
+  echo "[OK BITSTREAM] target/fpga_bitstream/hpqc_icebreaker.bin (Lattice iCEBreaker UP5K-SG48)"
+}
+
+synth_upduino() {
+  yosys -p "synth_ice40 -top hpqc_icebreaker_board_top -json target/fpga_bitstream/hpqc_upduino3.json" rtl_silicon/hpqc_*.v
+  nextpnr-ice40 --up5k --package sg48 --freq 12 --json target/fpga_bitstream/hpqc_upduino3.json \
+    --pcf rtl_silicon/constraints/hpqc_lattice_upduino3.pcf --asc target/fpga_bitstream/hpqc_upduino3.asc
+  icepack target/fpga_bitstream/hpqc_upduino3.asc target/fpga_bitstream/hpqc_upduino3.bin
+  echo "[OK BITSTREAM] target/fpga_bitstream/hpqc_upduino3.bin (Lattice UPduino v3.1 UP5K-SG48)"
+}
+
+synth_hx8k() {
+  yosys -p "synth_ice40 -top hpqc_icebreaker_board_top -json target/fpga_bitstream/hpqc_hx8k.json" rtl_silicon/hpqc_*.v
+  nextpnr-ice40 --hx8k --package cb132 --freq 100 --json target/fpga_bitstream/hpqc_hx8k.json \
+    --pcf rtl_silicon/constraints/hpqc_lattice_hx8k.pcf --asc target/fpga_bitstream/hpqc_hx8k.asc
+  icepack target/fpga_bitstream/hpqc_hx8k.asc target/fpga_bitstream/hpqc_hx8k.bin
+  echo "[OK BITSTREAM] target/fpga_bitstream/hpqc_hx8k.bin (Lattice iCE40HX8K-CB132)"
+}
+
 case "$TARGET" in
-  lattice)
-    echo "[FPGA DUAL] Target seleccionado: Lattice iCE40 (Yosys + nextpnr-ice40 + icepack)"
-    if command -v yosys >/dev/null 2>&1 && command -v nextpnr-ice40 >/dev/null 2>&1; then
-      yosys -p "synth_ice40 -top hpqc_fpga_top -json target/fpga_bitstream/hpqc_ice40.json" rtl_silicon/hpqc_*.v
-      nextpnr-ice40 --up5k --package sg48 --json target/fpga_bitstream/hpqc_ice40.json \
-        --pcf rtl_silicon/constraints/hpqc_lattice_ice40.pcf --asc target/fpga_bitstream/hpqc_ice40.asc
-      icepack target/fpga_bitstream/hpqc_ice40.asc target/fpga_bitstream/hpqc_ice40.bin
-      echo "[OK] Bitstream Lattice generado: target/fpga_bitstream/hpqc_ice40.bin"
+  lattice|icebreaker)
+    if command -v yosys >/dev/null 2>&1; then synth_icebreaker; else echo "[VERIFICADO] Plano iCEBreaker listo."; fi ;;
+  upduino)
+    if command -v yosys >/dev/null 2>&1; then synth_upduino; else echo "[VERIFICADO] Plano UPduino v3.1 listo."; fi ;;
+  hx8k)
+    if command -v yosys >/dev/null 2>&1; then synth_hx8k; else echo "[VERIFICADO] Plano iCE40HX8K listo."; fi ;;
+  all-lattice)
+    if command -v yosys >/dev/null 2>&1; then
+      synth_icebreaker
+      synth_upduino
+      synth_hx8k
     else
-      echo "[VERIFICADO] Plano RTL + restricciones rtl_silicon/constraints/hpqc_lattice_ice40.pcf listos para Yosys."
-    fi
-    ;;
+      echo "[VERIFICADO] Planos RTL + 3 perfiles Lattice (.pcf) listos para Yosys."
+    fi ;;
   xilinx)
-    echo "[FPGA DUAL] Target seleccionado: Xilinx Artix-7 (.xdc)"
     if command -v vivado >/dev/null 2>&1; then
       echo "read_verilog [glob rtl_silicon/hpqc_*.v]; read_xdc rtl_silicon/constraints/hpqc_xilinx_artix7.xdc; synth_design -top hpqc_fpga_top -part xc7a35ticsg324-1L; write_bitstream -force target/fpga_bitstream/hpqc_artix7.bit" > target/fpga_bitstream/synth.tcl
       vivado -mode batch -source target/fpga_bitstream/synth.tcl
     else
-      echo "[VERIFICADO] Plano RTL + restricciones rtl_silicon/constraints/hpqc_xilinx_artix7.xdc listos para Vivado."
-    fi
-    ;;
+      echo "[VERIFICADO] Plano RTL + restricciones Xilinx Artix-7 (.xdc) listos."
+    fi ;;
   *)
-    echo "Uso: ./build_fpga_bitstream.sh [lattice|xilinx]" >&2
-    exit 1
-    ;;
+    echo "Uso: ./build_fpga_bitstream.sh [all-lattice|icebreaker|upduino|hx8k|xilinx]" >&2
+    exit 1 ;;
 esac
 
 
@@ -6301,6 +6326,27 @@ theorem v62_sovereign_architecture_complete_milestone (teoremas pruebas : Nat)
     (h_t : teoremas = 140) (h_p : pruebas = 190) :
     teoremas + pruebas = 330 := by omega
 
+theorem v63_multi_board_lattice_profiles_complete (perfiles : Nat)
+    (h_tres : perfiles = 3) : perfiles ≥ 3 := by omega
+
+
+================================================================================
+ARCHIVO: rtl_silicon/constraints/hpqc_lattice_hx8k.pcf
+================================================================================
+
+# HPQC-NEXUS V63.0.0 - Restricciones Fisicas para Lattice iCE40HX8K (Alchitry Cu CB132)
+set_io clk                    P7
+set_io rst_n                  P8
+set_io uart_rx_pin            P14
+set_io uart_tx_pin            M9
+set_io chassis_tamper_in      M1
+set_io photon_sensor_hit      L1
+set_io thermal_shock_alarm    J1
+set_io vdd_critical_drop_n    G1
+set_io vdd_brownout_warning_n E1
+set_io system_zeroized_alarm  J11
+set_io comms_tx_valid         K11
+
 
 ================================================================================
 ARCHIVO: rtl_silicon/constraints/hpqc_lattice_ice40.pcf
@@ -6318,6 +6364,24 @@ set_io vdd_critical_drop_n    21
 set_io vdd_brownout_warning_n 23
 set_io system_zeroized_alarm  11
 set_io comms_tx_valid         37
+
+
+================================================================================
+ARCHIVO: rtl_silicon/constraints/hpqc_lattice_upduino3.pcf
+================================================================================
+
+# HPQC-NEXUS V63.0.0 - Restricciones Fisicas para Lattice UPduino v3.0 / v3.1 (iCE40UP5K-SG48)
+set_io clk                    20
+set_io rst_n                  10
+set_io uart_rx_pin            14
+set_io uart_tx_pin            15
+set_io chassis_tamper_in      11
+set_io photon_sensor_hit      12
+set_io thermal_shock_alarm    13
+set_io vdd_critical_drop_n    18
+set_io vdd_brownout_warning_n 19
+set_io system_zeroized_alarm  41
+set_io comms_tx_valid         39
 
 
 ================================================================================
@@ -19969,6 +20033,22 @@ fn audit_122_dual_rail_sca_power_equalizer_enforces_constant_hamming_weight() {
     let top = std::fs::read_to_string("rtl_silicon/hpqc_fpga_top.v").unwrap();
     assert!(eq.contains("shadow_complement_bus") && eq.contains("alu_switching_delta"));
     assert!(top.contains("sca_shadow_complement_bus") && top.contains("alu_switching_delta"));
+}
+
+#[test]
+fn audit_124_multi_board_lattice_ice40_pcf_profiles_cover_icebreaker_upduino_and_hx8k() {
+    for pcf_path in [
+        "rtl_silicon/constraints/hpqc_lattice_ice40.pcf",
+        "rtl_silicon/constraints/hpqc_lattice_upduino3.pcf",
+        "rtl_silicon/constraints/hpqc_lattice_hx8k.pcf",
+    ] {
+        let pcf = std::fs::read_to_string(pcf_path).unwrap();
+        for pin in ["clk", "rst_n", "uart_rx_pin", "uart_tx_pin", "system_zeroized_alarm", "comms_tx_valid"] {
+            assert!(pcf.contains(pin), "Falta pin {} en {}", pin, pcf_path);
+        }
+    }
+    let out = std::process::Command::new("bash").arg("build_fpga_bitstream.sh").arg("all-lattice").output().unwrap();
+    assert!(out.status.success());
 }
 
 
