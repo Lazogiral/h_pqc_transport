@@ -5776,7 +5776,7 @@ theorem single_chip_quarantine_preserves_quorum (cuarentenados : Nat)
 theorem multi_chip_failure_triggers_global_purge (cuarentenados : Nat)
     (h_multi : cuarentenados ≥ 2)
     (h_acotado : cuarentenados ≤ 3) :
-    (3 - cuarentenados < 2) = true := by simp only [decide_eq_true_eq]; omega
+    (3 - cuarentenados < 2) = true := by exact decide_eq_true (by omega)
 
 /-- Teorema 73: El estado doble complementario (b, !b) del coordinador detecta cualquier inversion de bit -/
 theorem orchestrator_shadow_bit_invariant (b : Bool) :
@@ -5884,7 +5884,7 @@ theorem deterministic_linear_executor_rejects_step_skip (trazo : Nat)
 /-- Teorema 86 (Ventana Determinista): Cualquier tiempo fuera de [min_ns, max_ns] se rechaza por jitter/especulacion -/
 theorem deterministic_timing_window_enforced (t min_ns max_ns : Nat)
     (h_fuera : t < min_ns ∨ t > max_ns) :
-    (min_ns ≤ t ∧ t ≤ max_ns) = false := by simp only [decide_eq_false_iff_not]; omega
+    (min_ns ≤ t ∧ t ≤ max_ns) = false := by exact decide_eq_false (by omega)
 
 /-- Teorema 87 (Heartbeat Glitch): Si un pulso de voltaje altera los registros (reg_hw ≠ reg_esp), el nodo queda terminado -/
 theorem crypto_heartbeat_terminates_on_single_bit_glitch (reg_hw reg_esp : Nat)
@@ -5930,7 +5930,7 @@ theorem retired_epoch_key_zeroized_after_rotation (clave_retirada : Nat)
 /-- Teorema 92 (Clock Glitching Preventivo): Cualquier ciclo fuera de [min_us, max_us] dispara borrado selectivo de SRAM -/
 theorem clock_glitch_outside_window_wipes_sram (delta min_us max_us : Nat)
     (h_glitch : delta < min_us ∨ delta > max_us) :
-    (min_us ≤ delta ∧ delta ≤ max_us) = false := by simp only [decide_eq_false_iff_not]; omega
+    (min_us ≤ delta ∧ delta ≤ max_us) = false := by exact decide_eq_false (by omega)
 
 /-- Teorema 93 (Minas de Sacrificio Rowhammer): Si cualquier palabra de la mina difiere del canario (mina ≠ canario), detona NMI -/
 theorem sacrificial_mine_bitflip_detonates_nmi (mina canario : Nat)
@@ -6006,7 +6006,7 @@ theorem permuted_dual_share_exactness (k m : Bool) :
 /-- Teorema 103 (Quorum Algebraico Anti-Glitch): Si falta el testigo W1, la suma parcial (W2 + W3) difiere de (W1 + W2 + W3) -/
 theorem algebraic_quorum_detects_skipped_check (w1 w2 w3 : Nat)
     (h_w1_pos : w1 > 0) :
-    (w2 + w3 = w1 + w2 + w3) = false := by simp only [decide_eq_false_iff_not]; omega
+    (w2 + w3 = w1 + w2 + w3) = false := by exact decide_eq_false (by omega)
 
 /-- Teorema 104 (Air-Gap Rowhammer): Cualquier alteracion en el descriptor (tag_calc ≠ tag_reg) bloquea el paso Red->Black -/
 theorem armored_airgap_blocks_rowhammer_page_flip (tag_calc tag_reg : Nat)
@@ -6022,15 +6022,15 @@ theorem ddc_toolchain_verifier_blocks_backdoored_binary (h_a h_b : Nat)
 
 theorem em_power_anomaly_detects_probe_or_skip (obs min_mw max_mw : Nat)
     (h_anomalia : obs < min_mw ∨ obs > max_mw) :
-    (min_mw ≤ obs ∧ obs ≤ max_mw) = false := by simp only [decide_eq_false_iff_not]; omega
+    (min_mw ≤ obs ∧ obs ≤ max_mw) = false := by exact decide_eq_false (by omega)
 
 theorem chaos_cluster_survives_fifty_percent_loss (destruidos : Nat)
     (h_mitad : destruidos ≤ 3) :
-    (6 - destruidos ≥ 3) = true := by simp only [decide_eq_true_eq]; omega
+    (6 - destruidos ≥ 3) = true := by exact decide_eq_true (by omega)
 
 theorem chaos_cluster_purges_above_fifty_percent_loss (destruidos : Nat)
     (h_critico : destruidos ≥ 4) (h_acotado : destruidos ≤ 6) :
-    (6 - destruidos < 3) = true := by simp only [decide_eq_true_eq]; omega
+    (6 - destruidos < 3) = true := by exact decide_eq_true (by omega)
 
 theorem quantum_triple_cascade_resilience (aes_ok chacha_ok arx_ok : Bool)
     (h_una_sana : arx_ok = true) :
@@ -6075,7 +6075,7 @@ theorem v55_tmr_majority_vote_heals_single_cosmic_ray_upset (x y : Bool) :
 
 theorem v55_single_sensor_alarm_never_triggers_suicide (alarmas : Nat)
     (h_unico : alarmas < 2) :
-    (alarmas >= 2) = false := by simp only [decide_eq_false_iff_not]; omega
+    (alarmas >= 2) = false := by exact decide_eq_false (by omega)
 
 theorem v55_orthogonal_dual_alarm_authorizes_purge (alarmas : Nat)
     (h_consenso : alarmas ≥ 2) :
