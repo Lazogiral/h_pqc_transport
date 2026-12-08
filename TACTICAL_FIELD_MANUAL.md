@@ -1,4 +1,4 @@
-# Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V62.0.0`)
+# Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V63.0.0`)
 
 ## Subcomandos Ejecutables en `nexus_live`
 * `nexus_live demo-v54`: Integración en vivo de páginas guardia `PROT_NONE`/`mlock`/`MADV_DONTDUMP`, atestación continua de código en RAM y firma *hash* sin estado.
@@ -10,5 +10,5 @@
 * `nexus_live gen-transec` / `init` / `server` / `client`: Operación táctica de red isócrona.
 
 ## Auditoría Local y Despliegue
-* `cargo test --locked --workspace`: Ejecuta las `190` pruebas automatizadas del espacio de trabajo.
+* `cargo test --locked --workspace`: Ejecuta las `192` pruebas automatizadas del espacio de trabajo.
 * `./vendor_lockdown_sbom.sh`: Verifica compilación `--offline` y actualiza `SBOM_LOCK_SHA384.json`.

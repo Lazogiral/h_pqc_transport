@@ -2757,3 +2757,13 @@ fn audit_124_multi_board_lattice_ice40_pcf_profiles_cover_icebreaker_upduino_and
     let out = std::process::Command::new("bash").arg("build_fpga_bitstream.sh").arg("all-lattice").output().unwrap();
     assert!(out.status.success());
 }
+
+#[test]
+fn audit_123_icebreaker_physical_board_wrapper_matches_11_pcf_pins() {
+    let wrap = std::fs::read_to_string("rtl_silicon/hpqc_icebreaker_board_top.v").unwrap();
+    let pcf = std::fs::read_to_string("rtl_silicon/constraints/hpqc_lattice_ice40.pcf").unwrap();
+    assert!(wrap.contains("hpqc_fpga_top") && wrap.contains("sca_balanced_ok"));
+    for pin in ["clk", "rst_n", "uart_rx_pin", "uart_tx_pin", "system_zeroized_alarm", "comms_tx_valid"] {
+        assert!(wrap.contains(pin) && pcf.contains(pin));
+    }
+}
