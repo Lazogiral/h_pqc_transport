@@ -1,17 +1,14 @@
-# HPQC-NEXUS V63.0.0 — Arquitectura Experimental de Transporte Post-Cuántico, Chaos Engineering, Subordinación del Silicio y Gobernanza Anti-Suicidio
+# HPQC-NEXUS V63.0.0 — Arquitectura Soberana de Transporte Post-Cuántico, Silicio Propio en FPGA, Síntesis Abierta y Gobernanza Anti-Suicidio
 
-**Nota de Transparencia Técnica:** Este proyecto es una arquitectura de ingeniería y verificación formal desarrollada y auditada internamente. **No posee validación ni sello oficial emitido por ningún organismo externo (NIST, NIAP, Common Criteria ni OTAN).** Toda garantía descrita en este repositorio corresponde exclusivamente a pruebas automatizadas, simulaciones adversarias en laboratorio, verificación continua en GitHub Actions y demostraciones formales ejecutadas sobre el código fuente.
+**Nota de Transparencia Técnica:** Este proyecto es una arquitectura de ingeniería y verificación formal desarrollada y auditada internamente. **No posee validación ni sello oficial emitido por ningún organismo externo (NIST, NIAP, Common Criteria ni OTAN).** Toda garantía descrita en este repositorio corresponde exclusivamente a pruebas automatizadas, simulación RTL, síntesis real de hardware abierto, verificación continua en GitHub Actions y demostraciones formales ejecutadas sobre el código fuente.
 
-## Evidencia Técnica y Verificaciones Ejecutadas (`V63.0.0` — 100% Verde en CI)
+## Evidencia Técnica y Verificaciones Ejecutadas (`V63.0.0` — 3/3 Pipelines en Verde en CI)
 * **192 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
-  * `119` pruebas de seguridad criptográfica, firmas de umbral TSS 2-de-3, Chaos Engineering al 50% de destrucción física (`Zeroize + Drop`), detección de anomalías EM con doble validación algebraica, cifrado redundante post-cuántico triple, rotación autónoma PQC, páginas guardia `PROT_NONE`/`mlock`/`MADV_DONTDUMP` y firma *hash* sin estado (`tests/security_audit.rs`).
-  * `35` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core`: gobernador anti-suicidio con TMR `2-de-3` contra rayos cósmicos (*SEU*), ventana de gracia *brownout*, contraofensiva con *Honeytokens* anti-glitch, integridad continua de código en RAM y esponja ARX libre de caché (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`).
-  * `8` simulaciones ofensivas Red Team y Black Team (`tests/red_black_torture_warfare.rs`).
-  * `7` simulaciones de inyección de fallos en laboratorio (`tests/laboratory_fault_injection_warfare.rs`).
-  * `6` pruebas de guerra cibernética y DDoS (`tests/red_team_warfare.rs`).
-  * `5` simulaciones adversarias de los 5 vectores físicos y *Trusting Trust* (`tests/v51_five_vectors_warfare_sim.rs`).
-  * `5` auditorías de fuga letal y *Welch t-test* (`tests/lethal_leakage_audit.rs`).
-  * `3` pruebas de interceptación de canal (`tests/channel_interception_warfare.rs`).
-* **Verificación Formal y Compilación Multi-Arquitectura (`GitHub Actions ✓`):**
-  * **Lean 4 `v4.14.0` (`lean_proofs/HpqcNexusSpec.lean`):** **143/143 teoremas formales demostrados** sin `sorry`, auditados con `leanchecker`, `nanoda` y `axiom-audit`.
-  * **Targets Embebidos y C-ABI:** Compilación cruzada verificada para **ARM Cortex-M4/M7** (`thumbv7em-none-eabihf`), **RISC-V 64 Bare-Metal** (`riscv64gc-unknown-none-elf`), puente **C-ABI con LLVM CFI** y auditoría ensamblador de tiempo constante.
+  * `124` pruebas de seguridad criptográfica, firmas de umbral TSS 2-de-3, Chaos Engineering al 50% de destrucción física (`Zeroize + Drop`), candados perimetrales anti-depuración, protocolo binario UART/FPGA, puente serie agnóstico, generador de tráfico malicioso UART y auditoría de circuitos RTL (`tests/security_audit.rs`).
+  * `35` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core` (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`).
+  * `33` pruebas distribuidas en 6 suites de guerra electrónica, inyección de fallos en laboratorio, fugas laterales (*Welch t-test*), interceptación de canal y simulación de los 5 vectores físicos.
+* **Hardware Propio en Verilog, Simulación RTL y Síntesis Abierta Real (`rtl_silicon/`):**
+  * **10 módulos Verilog sintetizables puros:** Controlador UART (`hpqc_uart_rx_tx.v`), analizador determinista con temporizador físico y límite de `64` bytes (`hpqc_frame_parser_fsm.v`), núcleo criptográfico `ARX-256` segmentado (`hpqc_arx_256_core.v`), ecualizador de energía Dual-Rail de peso de Hamming constante (`hpqc_sca_power_equalizer.v`), diodo de datos unidireccional (`hpqc_data_diode.v`), canario fotónico/térmico (`hpqc_photonic_canary_efuse.v`), detector de caída de voltaje en 1 ciclo de reloj (`hpqc_voltage_drop_ram_burner.v`), módulo superior (`hpqc_fpga_top.v`), envoltorio físico de 11 pines (`hpqc_icebreaker_board_top.v`) y banco de pruebas (`tb_hpqc_fpga_sovereign.v`).
+  * **3 *Bitstreams* Reales Listos para Grabar (`Yosys + nextpnr-ice40 + icepack`):** Generados y verificados automáticamente en CI para **Lattice iCEBreaker (`hpqc_icebreaker.bin`)**, **Lattice UPduino v3.1 (`hpqc_upduino3.bin`)** y **Lattice iCE40HX8K (`hpqc_hx8k.bin`)**, más soporte `.xdc` para **Xilinx Artix-7**.
+* **Verificación Formal en Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):**
+  * **143/143 teoremas formales demostrados** sin `sorry` bajo Lean 4 `v4.14.0`.

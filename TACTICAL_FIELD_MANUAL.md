@@ -1,14 +1,10 @@
-# Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V63.0.0`)
+# Manual Operacional, Puente FPGA y Pruebas de Campo (`HPQC-NEXUS V63.0.0`)
 
 ## Subcomandos Ejecutables en `nexus_live`
-* `nexus_live demo-v54`: Integración en vivo de páginas guardia `PROT_NONE`/`mlock`/`MADV_DONTDUMP`, atestación continua de código en RAM y firma *hash* sin estado.
-* `nexus_live demo-v52`: Demostración en vivo de Chaos Engineering (50% destrucción), ejecución O(1) por anomalía EM y cifrado cuántico redundante triple.
-* `nexus_live demo-v50`: Ejecución soberana integral en 5 capas (Ruido EM + Dual-ISA + TSS 2-de-3 + Mesh PQC + Rotación Autónoma).
-* `nexus_live demo-v48`: Ejecución integral al unísono de transporte, TSS y rotación PQC.
-* `nexus_live demo-v46`: Túnel Mesh PQC cronometrado en nanosegundos + detección de sonda física en bus.
-* `nexus_live firma-tss`: Firma distribuida de umbral TSS 2-de-3 sin reconstrucción de clave maestra.
-* `nexus_live gen-transec` / `init` / `server` / `client`: Operación táctica de red isócrona.
+* `nexus_live fpga-bridge [sim|/dev/ttyUSB0]`: Inicia sesión autenticada sobre UART contra la placa FPGA (o simulador), carga semilla, verifica coincidencia bit a bit del núcleo `ARX-256` y confirma `SISTEMA SEGURO - CONEXIÓN ESTABLECIDA`.
+* `nexus_live uart-attack-sim [sim|/dev/ttyUSB0]`: Lanza los 4 vectores de ataque por puerto serie (trama gigante `> 64 B`, trama truncada por *timeout*, repetición y adulteración de bit) y verifica su neutralización.
+* `nexus_live demo-v54` / `demo-v52` / `demo-v50` / `demo-v48` / `demo-v46`: Ejecución integral de defensas en memoria, caos al 50%, anomalías EM, TSS 2-de-3 y rotación autónoma PQC.
 
-## Auditoría Local y Despliegue
+## Síntesis de Bitstreams FPGA y Auditoría Local
+* `./build_fpga_bitstream.sh [all-lattice|icebreaker|upduino|hx8k|xilinx]`: Compila y rutea los archivos `.bin` listos para flashear con `iceprog`.
 * `cargo test --locked --workspace`: Ejecuta las `192` pruebas automatizadas del espacio de trabajo.
-* `./vendor_lockdown_sbom.sh`: Verifica compilación `--offline` y actualiza `SBOM_LOCK_SHA384.json`.
