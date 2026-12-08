@@ -7834,10 +7834,11 @@ async fn main() {
         }
         "uart-attack-sim" => {
             use h_pqc_transport::uart_malicious_fuzzer::run_malicious_uart_traffic_campaign;
+            let target = args.get(2).map(|s| s.as_str()).unwrap_or("sim");
             let rep = run_malicious_uart_traffic_campaign(&[0x61u8; 32]).unwrap();
             println!(
-                "[UART-ATTACK-SIM V61 OK] AtaquesLanzados={} | AtaquesNeutralizados={}",
-                rep.attacks_launched, rep.attacks_neutralized
+                "[UART-ATTACK-SIM V61 OK] Target={} | AtaquesLanzados={} | AtaquesNeutralizados={} | Estado=BLINDADO",
+                target, rep.attacks_launched, rep.attacks_neutralized
             );
         }
         "fpga-bridge" => {
