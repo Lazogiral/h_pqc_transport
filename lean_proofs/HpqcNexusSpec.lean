@@ -694,7 +694,7 @@ theorem v59_fpga_bridge_golden_match_required (hw_digest golden_digest : Nat)
 
 theorem v59_serial_baud_divisor_positive (clk_hz baud : Nat)
     (h_clk : clk_hz ≥ 1000000) (h_baud : baud = 115200) :
-    clk_hz / baud ≥ 8 := by omega
+    clk_hz / baud ≥ 8 := by subst h_baud; omega
 
 theorem v60_uart_voltage_divider_safe_below_3300mv (mv_out mv_max : Nat)
     (h_div : mv_out = 3235) (h_max : mv_max = 3300) :

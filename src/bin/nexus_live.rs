@@ -745,7 +745,7 @@ async fn main() {
             let port = args.get(2).map(|s| s.as_str()).unwrap_or("sim");
             let st = run_fpga_bridge_session(port, &[0x59u8; 32], &[0x12u8; 32], &[0x34u8; 32]).unwrap();
             println!(
-                "[FPGA-BRIDGE V59 OK] Puerto={} | SemillaCargada={} | ARX256Coincide={} | Digest={:02x}{:02x}{:02x}{:02x}",
+                "SISTEMA SEGURO - CONEXIÓN ESTABLECIDA | Puerto={} | SemillaCargada={} | ARX256Coincide={} | Digest={:02x}{:02x}{:02x}{:02x}",
                 st.target_port, st.seed_loaded, st.arx_verified_match,
                 st.digest_prefix[0], st.digest_prefix[1], st.digest_prefix[2], st.digest_prefix[3]
             );

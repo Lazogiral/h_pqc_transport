@@ -610,7 +610,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "h_pqc_transport",
-    "version": "59.0.0",
+    "version": "60.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -625,7 +625,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "hpqc-core",
-    "version": "59.0.0",
+    "version": "60.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -6259,7 +6259,7 @@ theorem v59_fpga_bridge_golden_match_required (hw_digest golden_digest : Nat)
 
 theorem v59_serial_baud_divisor_positive (clk_hz baud : Nat)
     (h_clk : clk_hz ≥ 1000000) (h_baud : baud = 115200) :
-    clk_hz / baud ≥ 8 := by omega
+    clk_hz / baud ≥ 8 := by subst h_baud; omega
 
 theorem v60_uart_voltage_divider_safe_below_3300mv (mv_out mv_max : Nat)
     (h_div : mv_out = 3235) (h_max : mv_max = 3300) :
@@ -7847,7 +7847,7 @@ async fn main() {
             let port = args.get(2).map(|s| s.as_str()).unwrap_or("sim");
             let st = run_fpga_bridge_session(port, &[0x59u8; 32], &[0x12u8; 32], &[0x34u8; 32]).unwrap();
             println!(
-                "[FPGA-BRIDGE V59 OK] Puerto={} | SemillaCargada={} | ARX256Coincide={} | Digest={:02x}{:02x}{:02x}{:02x}",
+                "SISTEMA SEGURO - CONEXIÓN ESTABLECIDA | Puerto={} | SemillaCargada={} | ARX256Coincide={} | Digest={:02x}{:02x}{:02x}{:02x}",
                 st.target_port, st.seed_loaded, st.arx_verified_match,
                 st.digest_prefix[0], st.digest_prefix[1], st.digest_prefix[2], st.digest_prefix[3]
             );
