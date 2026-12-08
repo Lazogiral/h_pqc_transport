@@ -5,5 +5,5 @@
 ## Resumen de Baterías Ejecutadas
 * **Suite Automatizada Total:** `175` pruebas ejecutadas (`workspace` + `hpqc-core`).
 * **Demostraciones Formales en Lean 4:** `114/114` teoremas verificados mecánicamente con `lake build`.
-* **Verificación Simbólica y Fuzzing:** `Kani`, `ProVerif`, `Verifpal`, `LibFuzzer` y laboratorio de inyección de fallos (`laboratory_fault_injection_warfare.rs`).
-* **Control de Cadena de Suministro:** `114` crates congelados en `SBOM_LOCK_SHA384.json` mediante `vendor_lockdown_sbom.sh`.
+* **Verificación Simbólica y Fuzzing:** `Kani`, `ProVerif`, `Verifpal`, `LibFuzzer`, simulación de 5 vectores (`v51_five_vectors_warfare_sim.rs`) y laboratorio de fallos (`laboratory_fault_injection_warfare.rs`).
+* **Control de Cadena de Suministro:** `114` crates congelados en `SBOM_LOCK_SHA384.json` + verificación *Diverse Double-Compiling* (`toolchain_ddc_verifier.rs`).

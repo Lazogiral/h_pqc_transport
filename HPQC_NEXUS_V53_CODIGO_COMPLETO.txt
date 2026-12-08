@@ -327,13 +327,21 @@ ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
 ARCHIVO: README.md
 ================================================================================
 
-# HPQC-NEXUS V53.0.0 — Arquitectura Experimental de Transporte Post-Cuántico, TSS 2-de-3 y Raíz de Desconfianza en el Silicio
+# HPQC-NEXUS V53.0.0 — Arquitectura Experimental de Transporte Post-Cuántico, Chaos Engineering y Subordinación Total del Silicio
 
-**Nota de Transparencia Técnica:** Este proyecto es una arquitectura de ingeniería y verificación formal desarrollada y auditada internamente. **No posee validación ni sello oficial emitido por ningún organismo externo (NIST, NIAP, Common Criteria ni OTAN).** Toda garantía descrita en este repositorio corresponde exclusivamente a pruebas automatizadas, simulaciones de ataque en laboratorio y demostraciones formales ejecutadas sobre el código fuente.
+**Nota de Transparencia Técnica:** Este proyecto es una arquitectura de ingeniería y verificación formal desarrollada y auditada internamente. **No posee validación ni sello oficial emitido por ningún organismo externo (NIST, NIAP, Common Criteria ni OTAN).** Toda garantía descrita en este repositorio corresponde exclusivamente a pruebas automatizadas, simulaciones adversarias en laboratorio y demostraciones formales ejecutadas sobre el código fuente.
 
 ## Evidencia Técnica y Verificaciones Ejecutadas (`V53.0.0`)
-* **159 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):** `104` en `tests/security_audit.rs` (incluyendo TSS 2-de-3 sin reconstrucción de clave privada, MPC 3-partes, Dual-ISA RISC-V/ARM, resiliencia anti-falso-positivo 2-de-3 y escenario CLI `nexus_live firma-tss`), `33` en `crates/hpqc-core/tests/chaos_and_fault_audit.rs` (`#![no_std]`), `8` en `tests/red_black_torture_warfare.rs`, `7` en `tests/laboratory_fault_injection_warfare.rs`, `6` en `tests/red_team_warfare.rs`, `5` en `tests/lethal_leakage_audit.rs` y `4` en `tests/channel_interception_warfare.rs`.
-* **Verificación Formal y Simbólica:** **114 teoremas demostrados en Lean 4** (`lean_proofs/HpqcNexusSpec.lean`), pruebas simbólicas `Kani` (`#[kani::proof]`), 8 modelos `ProVerif` / `Verifpal` (`formal_verification/`), 3 objetivos `LibFuzzer` (`fuzz/`) y puente C-ABI con LLVM CFI.
+* **175 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
+  * `108` pruebas de seguridad criptográfica, firmas de umbral TSS 2-de-3, Chaos Engineering al 50% de destrucción física (`Zeroize + Drop`), detección de anomalías EM con doble validación algebraica, cifrado redundante post-cuántico triple, rotación autónoma PQC y túneles mesh cronometrados (`tests/security_audit.rs`).
+  * `33` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core`: contraofensiva activa con *Honeytokens* anti-glitch, cuarentena *boot-loop*, minas anti-Rowhammer y esponja ARX libre de caché (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`).
+  * `8` simulaciones ofensivas Red Team y Black Team (`tests/red_black_torture_warfare.rs`).
+  * `7` simulaciones de inyección de fallos en laboratorio (`tests/laboratory_fault_injection_warfare.rs`).
+  * `6` pruebas de guerra cibernética y DDoS (`tests/red_team_warfare.rs`).
+  * `5` simulaciones adversarias de los 5 vectores físicos y *Trusting Trust* (`tests/v51_five_vectors_warfare_sim.rs`).
+  * `5` auditorías de fuga letal y *Welch t-test* (`tests/lethal_leakage_audit.rs`).
+  * `3` pruebas de interceptación de canal (`tests/channel_interception_warfare.rs`).
+* **Verificación Formal y Simbólica:** **114 teoremas demostrados en Lean 4** (`lean_proofs/HpqcNexusSpec.lean`) sin `sorry`, pruebas simbólicas `Kani` (`#[kani::proof]`), 8 modelos `ProVerif` / `Verifpal` (`formal_verification/`), 3 objetivos `LibFuzzer` (`fuzz/`) y *panic-abort hook* global.
 
 
 ================================================================================
@@ -503,7 +511,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "h_pqc_transport",
-    "version": "52.0.0",
+    "version": "53.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -518,7 +526,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "hpqc-core",
-    "version": "52.0.0",
+    "version": "53.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -904,8 +912,8 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ## Resumen de Baterías Ejecutadas
 * **Suite Automatizada Total:** `175` pruebas ejecutadas (`workspace` + `hpqc-core`).
 * **Demostraciones Formales en Lean 4:** `114/114` teoremas verificados mecánicamente con `lake build`.
-* **Verificación Simbólica y Fuzzing:** `Kani`, `ProVerif`, `Verifpal`, `LibFuzzer` y laboratorio de inyección de fallos (`laboratory_fault_injection_warfare.rs`).
-* **Control de Cadena de Suministro:** `114` crates congelados en `SBOM_LOCK_SHA384.json` mediante `vendor_lockdown_sbom.sh`.
+* **Verificación Simbólica y Fuzzing:** `Kani`, `ProVerif`, `Verifpal`, `LibFuzzer`, simulación de 5 vectores (`v51_five_vectors_warfare_sim.rs`) y laboratorio de fallos (`laboratory_fault_injection_warfare.rs`).
+* **Control de Cadena de Suministro:** `114` crates congelados en `SBOM_LOCK_SHA384.json` + verificación *Diverse Double-Compiling* (`toolchain_ddc_verifier.rs`).
 
 
 ================================================================================
@@ -915,13 +923,16 @@ ARCHIVO: TACTICAL_FIELD_MANUAL.md
 # Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V53.0.0`)
 
 ## Subcomandos Ejecutables en `nexus_live`
-* `nexus_live gen-transec`: Genera semilla simétrica TRANSEC de 32 bytes.
-* `nexus_live init <archivo.hpqc_id> <clave>`: Crea almacén de identidad híbrida cifrado.
-* `nexus_live firma-tss`: Ejecuta firma distribuida de umbral **TSS 2-de-3** (RISC-V + ARM) sin reconstruir jamás la clave privada maestra.
-* `nexus_live enjambre-mls`: Ejecuta demostración en vivo de grupo `MLS-PQC` con expulsión de nodo.
-* `nexus_live atestacion-tpm`: Ejecuta verificación de registros `PCR 0/2/7/11` con identidad híbrida.
-* `nexus_live tunel-quic`: Prueba encapsulado `QUIC RFC 9000` (`1,033` bytes).
-* `nexus_live entropia-soberana`: Prueba mezcla de entropía física y alerta criogénica en RAM.
+* `nexus_live demo-v52`: Demostración en vivo de Chaos Engineering (50% destrucción), ejecución O(1) por anomalía EM y cifrado cuántico redundante triple.
+* `nexus_live demo-v50`: Ejecución soberana integral en 5 capas (Ruido EM + Dual-ISA + TSS 2-de-3 + Mesh PQC + Rotación Autónoma).
+* `nexus_live demo-v48`: Ejecución integral al unísono de transporte, TSS y rotación PQC.
+* `nexus_live demo-v46`: Túnel Mesh PQC cronometrado en nanosegundos + detección de sonda física en bus.
+* `nexus_live firma-tss`: Firma distribuida de umbral TSS 2-de-3 sin reconstrucción de clave maestra.
+* `nexus_live gen-transec` / `init` / `server` / `client`: Operación táctica de red isócrona.
+
+## Auditoría Local
+* `cargo test --locked --workspace`: Ejecuta las `175` pruebas automatizadas del espacio de trabajo.
+* `./vendor_lockdown_sbom.sh`: Verifica compilación `--offline` y actualiza `SBOM_LOCK_SHA384.json`.
 
 
 ================================================================================
