@@ -1,0 +1,12 @@
+# HPQC-NEXUS V59.0.0 - Restricciones Fisicas de Pines para Lattice iCE40 (Flujo Abierto Yosys + nextpnr)
+set_io clk                    35
+set_io rst_n                  10
+set_io uart_rx_pin            6
+set_io uart_tx_pin            9
+set_io chassis_tamper_in      18
+set_io photon_sensor_hit      19
+set_io thermal_shock_alarm    20
+set_io vdd_critical_drop_n    21
+set_io vdd_brownout_warning_n 23
+set_io system_zeroized_alarm  11
+set_io comms_tx_valid         37

@@ -2695,3 +2695,24 @@ fn audit_117_rtl_silicon_fpga_verilog_modules_and_testbench_are_complete_and_syn
     let top = std::fs::read_to_string("rtl_silicon/hpqc_fpga_top.v").unwrap();
     assert!(top.contains("hpqc_uart_rx_tx") && top.contains("hpqc_frame_parser_fsm") && top.contains("hpqc_arx_256_core"));
 }
+
+#[test]
+fn audit_118_fpga_dual_kit_constraints_and_deployment_script_are_valid() {
+    let pcf = std::fs::read_to_string("rtl_silicon/constraints/hpqc_lattice_ice40.pcf").unwrap();
+    let xdc = std::fs::read_to_string("rtl_silicon/constraints/hpqc_xilinx_artix7.xdc").unwrap();
+    for pin in ["clk", "rst_n", "uart_rx_pin", "uart_tx_pin", "vdd_critical_drop_n", "system_zeroized_alarm"] {
+        assert!(pcf.contains(pin), "Falta pin {} en .pcf", pin);
+        assert!(xdc.contains(pin), "Falta pin {} en .xdc", pin);
+    }
+    let out = std::process::Command::new("bash").arg("build_fpga_bitstream.sh").arg("lattice").output().unwrap();
+    assert!(out.status.success());
+}
+
+#[test]
+fn audit_119_nexus_live_fpga_bridge_verifies_end_to_end_session_on_sim_port() {
+    let bin = env!("CARGO_BIN_EXE_nexus_live");
+    let out = std::process::Command::new(bin).args(["fpga-bridge", "sim"]).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("[FPGA-BRIDGE V59 OK] Puerto=sim | SemillaCargada=true | ARX256Coincide=true"));
+}

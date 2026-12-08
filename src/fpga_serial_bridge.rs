@@ -1,0 +1,107 @@
+//! Puente Serie USB-UART Agnostico al Hardware (HPQC-NEXUS V59.0.0)
+//! Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo simulado ("sim") sin dependencias externas.
+
+use crate::fpga_uart_protocol::{fpga_golden_arx256_transform, FpgaCommand, FpgaUartFrame};
+use crate::perimeter_lockdown::PerimeterAntiReplayGate;
+use std::ffi::CString;
+use std::io::{Read, Write};
+use std::os::unix::io::FromRawFd;
+
+pub struct FpgaSessionStatus {
+    pub target_port: String,
+    pub seed_loaded: bool,
+    pub arx_verified_match: bool,
+    pub digest_prefix: [u8; 4],
+}
+
+/// Abre un puerto serie fisico Linux (/dev/ttyUSB0, /dev/ttyACM0) a 115200 baudios 8N1
+#[cfg(target_os = "linux")]
+pub fn open_posix_serial_115200(device_path: &str) -> Result<std::fs::File, &'static str> {
+    let c_path = CString::new(device_path).map_err(|_| "ERR_SERIAL_INVALID_PATH")?;
+    unsafe {
+        let fd = libc::open(c_path.as_ptr(), libc::O_RDWR | libc::O_NOCTTY | libc::O_SYNC);
+        if fd < 0 {
+            return Err("ERR_SERIAL_PORT_OPEN_FAILED");
+        }
+        let mut tty: libc::termios = std::mem::zeroed();
+        if libc::tcgetattr(fd, &mut tty) != 0 {
+            libc::close(fd);
+            return Err("ERR_SERIAL_TCGETATTR_FAILED");
+        }
+        libc::cfmakeraw(&mut tty);
+        libc::cfsetispeed(&mut tty, libc::B115200);
+        libc::cfsetospeed(&mut tty, libc::B115200);
+        tty.c_cflag |= libc::CLOCAL | libc::CREAD | libc::CS8;
+        tty.c_cc[libc::VMIN] = 1;
+        tty.c_cc[libc::VTIME] = 10;
+        if libc::tcsetattr(fd, libc::TCSANOW, &tty) != 0 {
+            libc::close(fd);
+            return Err("ERR_SERIAL_TCSETATTR_FAILED");
+        }
+        Ok(std::fs::File::from_raw_fd(fd))
+    }
+}
+
+/// Ejecuta una sesion completa de prueba y atestacion contra la placa FPGA (real o "sim")
+pub fn run_fpga_bridge_session(
+    port: &str,
+    auth_key: &[u8; 32],
+    seed: &[u8; 32],
+    context: &[u8; 32],
+) -> Result<FpgaSessionStatus, &'static str> {
+    let mut gate = PerimeterAntiReplayGate::new(256);
+
+    let frame_seed = FpgaUartFrame {
+        command: FpgaCommand::LoadEphemeralSeed,
+        sequence: 1,
+        payload: seed.to_vec(),
+    };
+    let wire_seed = frame_seed.encode_wire(auth_key)?;
+
+    let frame_exec = FpgaUartFrame {
+        command: FpgaCommand::ExecuteArx256Core,
+        sequence: 2,
+        payload: context.to_vec(),
+    };
+    let wire_exec = frame_exec.encode_wire(auth_key)?;
+
+    let mut seed_copy = *seed;
+    let golden_digest = fpga_golden_arx256_transform(&mut seed_copy, context);
+
+    let hw_digest = if port == "sim" {
+        let dec1 = FpgaUartFrame::decode_and_verify_wire(&wire_seed, 50, auth_key, &mut gate)?;
+        let dec2 = FpgaUartFrame::decode_and_verify_wire(&wire_exec, 50, auth_key, &mut gate)?;
+        let mut s_arr = [0u8; 32];
+        let mut c_arr = [0u8; 32];
+        s_arr.copy_from_slice(&dec1.payload[..32]);
+        c_arr.copy_from_slice(&dec2.payload[..32]);
+        fpga_golden_arx256_transform(&mut s_arr, &c_arr)
+    } else {
+        #[cfg(target_os = "linux")]
+        {
+            let mut serial = open_posix_serial_115200(port)?;
+            serial.write_all(&wire_seed).map_err(|_| "ERR_SERIAL_WRITE_SEED")?;
+            serial.write_all(&wire_exec).map_err(|_| "ERR_SERIAL_WRITE_EXEC")?;
+            let mut resp = [0u8; 32];
+            serial.read_exact(&mut resp).map_err(|_| "ERR_SERIAL_READ_DIGEST")?;
+            resp
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            return Err("ERR_SERIAL_POSIX_ONLY_ON_LINUX");
+        }
+    };
+
+    if hw_digest != golden_digest {
+        return Err("ERR_FPGA_SILICON_DIVERGENCE_DETECTED");
+    }
+
+    let mut pref = [0u8; 4];
+    pref.copy_from_slice(&hw_digest[..4]);
+    Ok(FpgaSessionStatus {
+        target_port: port.to_string(),
+        seed_loaded: true,
+        arx_verified_match: true,
+        digest_prefix: pref,
+    })
+}
