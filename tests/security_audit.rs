@@ -2525,3 +2525,20 @@ fn audit_108_quantum_redundant_triple_cascade_cipher_roundtrip_and_tamper_reject
     tampered[35] ^= 0x01;
     assert!(cipher.open_triple_cascade(&tampered).is_err());
 }
+
+#[test]
+fn audit_109_v53_hardened_drop_zeroizes_cluster_and_resists_em_glitch_boundary() {
+    use h_pqc_transport::chaos_em_quantum_v52::{ChaosBattlefieldCluster, EmPowerAnomalyDetector};
+    use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+
+    let det = EmPowerAnomalyDetector::new(500, 40);
+    assert!(det.is_em_signature_honest(460));
+    assert!(det.is_em_signature_honest(540));
+    assert!(!det.is_em_signature_honest(459));
+    assert!(!det.is_em_signature_honest(541));
+
+    let mut cluster = ChaosBattlefieldCluster::deploy_6_node_swarm(det);
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"V53_HARDENED").unwrap();
+    assert!(cluster.process_mission_under_chaos(&[500; 6], &mut centinela).is_ok());
+    drop(cluster); // Ejecuta Drop con Zeroize y SeqCst sin panic
+}

@@ -22,10 +22,18 @@ impl EmPowerAnomalyDetector {
     pub const fn new(baseline_mw: u32, tolerance_mw: u32) -> Self {
         Self { baseline_mw, tolerance_mw }
     }
+    /// Doble validacion algebraica simetrica (directa e inversa con SeqCst) anti-Clock-Glitching
     pub fn is_em_signature_honest(&self, observed_mw: u32) -> bool {
+        use core::hint::black_box;
+        use core::sync::atomic::{fence, Ordering};
         let min_mw = self.baseline_mw.saturating_sub(self.tolerance_mw);
         let max_mw = self.baseline_mw.saturating_add(self.tolerance_mw);
-        observed_mw >= min_mw && observed_mw <= max_mw
+        let mut quorum_sum: u32 = 0;
+        if black_box(observed_mw) >= black_box(min_mw) { quorum_sum = quorum_sum.wrapping_add(0x1111_2222); }
+        fence(Ordering::SeqCst);
+        if black_box(observed_mw) <= black_box(max_mw) { quorum_sum = quorum_sum.wrapping_add(0x2222_1111); }
+        fence(Ordering::SeqCst);
+        black_box(quorum_sum) == 0x3333_3333u32
     }
 }
 
@@ -156,5 +164,16 @@ impl QuantumRedundantCascadeCipher {
         let pt = k1.open_in_place(Nonce::assume_unique_for_key(n1), Aad::empty(), &mut buf1).map_err(|_| "ERR_AES")?;
         let _ = pt.ct_eq(pt);
         Ok(pt.to_vec())
+    }
+}
+
+impl Drop for ChaosBattlefieldCluster {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.alive_bitmask.zeroize();
+        for slot in self.node_keys.iter_mut() {
+            slot.zeroize();
+        }
+        core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
     }
 }

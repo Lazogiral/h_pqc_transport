@@ -186,6 +186,14 @@ fn open_inner_992(engine: &mut AeadEngine, inner_992: &[u8; OBFUSCATED_INNER_MTU
 
 #[tokio::main]
 async fn main() {
+    std::panic::set_hook(Box::new(|_| {
+        core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
+        std::process::abort();
+    }));
+    std::panic::set_hook(Box::new(|_| {
+        core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
+        std::process::abort();
+    }));
     let _ = h_pqc_transport::memory_guard::disable_process_core_dumps();
     h_pqc_transport::ram_sentinel::harden_anti_debug_process().expect("Anti-debug PR_SET_DUMPABLE=0 fallido");
     h_pqc_transport::fips_post::run_power_on_self_tests().expect("FIPS 140-3 POST obligatorio fallido");
@@ -731,6 +739,42 @@ async fn main() {
                 }
             }
         }
+        "demo-v52" => {
+            use h_pqc_transport::chaos_em_quantum_v52::{
+                ChaosBattlefieldCluster, EmPowerAnomalyDetector, QuantumRedundantCascadeCipher,
+            };
+            use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
+
+            println!("=== HPQC-NEXUS V52.0.0: DEMOSTRACION TACTICA CHAOS + EM + CASCADA CUANTICA ===");
+            let mut cluster = ChaosBattlefieldCluster::deploy_6_node_swarm(EmPowerAnomalyDetector::new(500, 40));
+            let mut centinela = ColdBootRamSentinel::seal_in_ram(b"CLAVE_MAESTRA_ENJAMBRE_V52").unwrap();
+
+            // 1. Voladura fisica de 2 nodos + ejecucion O(1) de 1 nodo traidor por anomalia EM (850 mW)
+            cluster.execute_traitor_node_o1(0);
+            cluster.execute_traitor_node_o1(1);
+            let clave_quorum = cluster
+                .process_mission_under_chaos(&[0, 0, 850, 500, 500, 500], &mut centinela)
+                .unwrap();
+            println!(
+                "[1/3 OK] 50% del cluster destruido (3/6 vivos) | Traidor EM ejecutado O(1) | Quorum activo: {:02x}{:02x}{:02x}{:02x}..",
+                clave_quorum[0], clave_quorum[1], clave_quorum[2], clave_quorum[3]
+            );
+
+            // 2. Cifrado Redundante Post-Cuantico Triple (AES-256-GCM + ChaCha20-Poly1305 + Esponja ARX)
+            let cipher = QuantumRedundantCascadeCipher::from_hybrid_pqc_secret(&clave_quorum).unwrap();
+            let orden = b"ORDEN_SUPERVIVENCIA_ENJAMBRE_BAJO_FUEGO_FISICO";
+            let sellado = cipher.seal_triple_cascade(orden).unwrap();
+            let abierto = cipher.open_triple_cascade(&sellado).unwrap();
+            assert_eq!(abierto, orden);
+            println!("[2/3 OK] Cifrado Cuantico Redundante Triple verificado ({} bytes cifrados)", sellado.len());
+
+            // 3. Destruccion > 50% (cae un 4to nodo) -> autodestruccion segura y purga total de RAM
+            cluster.execute_traitor_node_o1(3);
+            let err = cluster
+                .process_mission_under_chaos(&[0, 0, 0, 0, 500, 500], &mut centinela)
+                .unwrap_err();
+            println!("[3/3 OK] Perdida > 50% detectada -> {} | RAM purgada: {}", err, centinela.unseal_temporarily().is_err());
+        }
         "demo-v50" => {
             use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
             use h_pqc_transport::supreme_hardware_authority::execute_supreme_sovereign_mission_cycle;
@@ -842,6 +886,6 @@ async fn main() {
             let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, orden, &mut centinela).unwrap();
             println!("[OK] TSS 2-de-3 (RISC-V + ARM) verificado sin reconstruir clave maestra | Firma: {:02x}{:02x}{:02x}{:02x}..", firma[0], firma[1], firma[2], firma[3]);
         }
-        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48 | demo-v50"),
+        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48 | demo-v50 | demo-v52"),
     }
 }
