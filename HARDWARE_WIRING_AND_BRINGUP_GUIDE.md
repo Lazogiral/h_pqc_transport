@@ -1,4 +1,4 @@
-# Biblia de Conexión Física y Primer Arranque (`HPQC-NEXUS V61.0.0`)
+# Biblia de Conexión Física y Primer Arranque (`HPQC-NEXUS V62.0.0`)
 
 **Advertencia de Seguridad Eléctrica:** Todos los bancos de entrada/salida de la FPGA operan estrictamente a **`3.3 V` (`LVCMOS33`)**. Conectar una línea TX de `5.0 V` de un adaptador USB-Serie económico directamente a un pin de entrada de la FPGA destruirá el silicio.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-echo "=== HPQC-NEXUS V61.0.0: MOTOR DE POLIMORFISMO Y MUTACION DE BINARIO ==="
+echo "=== HPQC-NEXUS V62.0.0: MOTOR DE POLIMORFISMO Y MUTACION DE BINARIO ==="
 SEMILLA=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
 OUT_BIN="/tmp/nexus_polimorfico_${SEMILLA}"
 BASE_BIN=""
@@ -12,7 +12,7 @@ if [ -z "$BASE_BIN" ]; then
     BASE_BIN="target/debug/nexus_live"
 fi
 cp "$BASE_BIN" "$OUT_BIN"
-python3 -c "import os,random; f=open('$OUT_BIN','ab'); f.write(b'\nHPQC_MUT_'+bytes([0x90]*random.randint(64,256))+os.urandom(random.randint(138,512)))"
+python3 -c "import os,random; f=open('$OUT_BIN','ab'); f.write(b'\nHPQC_MUT_'+bytes([0x90]*random.randint(64,256))+os.urandom(random.randint(140,512)))"
 chmod +x "$OUT_BIN"
 "$OUT_BIN" tunel-quic >/dev/null
 SHA_MUT=$(sha384sum "$OUT_BIN" | awk '{print $1}')

@@ -8,7 +8,8 @@ module hpqc_arx_256_core (
     input  wire [255:0] context_in,
     output reg          alu_busy,
     output reg          done_valid,
-    output reg  [255:0] digest_out
+    output reg  [255:0] digest_out,
+    output wire [63:0]  alu_switching_delta
 );
     reg [255:0] secret_seed_reg;
     reg [63:0]  s0, s1, s2, s3;
@@ -29,6 +30,8 @@ module hpqc_arx_256_core (
     wire [63:0] d1 = rotl64(d0 ^ a1, 6'd8);
     wire [63:0] c1 = c0 + d1;
     wire [63:0] b1 = rotl64(b0 ^ c1, 6'd7);
+
+    assign alu_switching_delta = alu_busy ? (s0 ^ a1) : 64'd0;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n || zeroize_now) begin

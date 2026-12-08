@@ -14,12 +14,13 @@ module hpqc_fpga_top #(
     output wire [63:0]  comms_tx_data,
     output wire         comms_tx_valid,
     output wire [63:0]  sca_dummy_load_bus,
+    output wire [63:0]  sca_shadow_complement_bus,
     output wire         system_zeroized_alarm
 );
     wire [7:0] rx_byte; wire rx_valid; wire tx_busy;
     wire frame_valid; wire [7:0] cmd_opcode; wire [63:0] frame_seq;
     wire [255:0] frame_payload; wire parser_alarm_drop;
-    wire alu_busy; wire arx_done; wire [255:0] arx_digest;
+    wire alu_busy; wire arx_done; wire [255:0] arx_digest; wire [63:0] alu_delta;
     wire diode_zeroize; wire tamper_latched; wire efuse_burn;
     wire silicon_destroyed; wire ram_crowbar_n; wire selective_wipe;
 
@@ -41,11 +42,15 @@ module hpqc_fpga_top #(
         .clk(clk), .rst_n(rst_n), .zeroize_now(global_zeroize),
         .load_seed_en(frame_valid && (cmd_opcode == 8'h01)), .seed_in(frame_payload),
         .start_exec(frame_valid && (cmd_opcode == 8'h02)), .context_in(frame_payload),
-        .alu_busy(alu_busy), .done_valid(arx_done), .digest_out(arx_digest)
+        .alu_busy(alu_busy), .done_valid(arx_done), .digest_out(arx_digest),
+        .alu_switching_delta(alu_delta)
     );
     hpqc_sca_power_equalizer u_sca (
         .clk(clk), .rst_n(rst_n), .crypto_alu_active(alu_busy),
-        .lfsr_noise_seed(64'hCAFEBABE12345678 ^ frame_seq), .dummy_load_bus(sca_dummy_load_bus)
+        .alu_switching_delta(alu_delta),
+        .lfsr_noise_seed(64'hCAFEBABE12345678 ^ frame_seq),
+        .dummy_load_bus(sca_dummy_load_bus),
+        .shadow_complement_bus(sca_shadow_complement_bus)
     );
     hpqc_data_diode u_diode (
         .clk(clk), .rst_n(rst_n), .chassis_tamper_in(chassis_tamper_in),

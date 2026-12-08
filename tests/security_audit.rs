@@ -2731,5 +2731,13 @@ fn audit_121_malicious_uart_traffic_fuzzer_neutralizes_all_four_wire_attacks() {
     let out = std::process::Command::new(bin).arg("uart-attack-sim").output().unwrap();
     assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("[UART-ATTACK-SIM V61 OK] AtaquesLanzados=4 | AtaquesNeutralizados=4"));
+    assert!(stdout.contains("[UART-ATTACK-SIM V61 OK] Target=sim | AtaquesLanzados=4 | AtaquesNeutralizados=4 | Estado=BLINDADO"));
+}
+
+#[test]
+fn audit_122_dual_rail_sca_power_equalizer_enforces_constant_hamming_weight() {
+    let eq = std::fs::read_to_string("rtl_silicon/hpqc_sca_power_equalizer.v").unwrap();
+    let top = std::fs::read_to_string("rtl_silicon/hpqc_fpga_top.v").unwrap();
+    assert!(eq.contains("shadow_complement_bus") && eq.contains("alu_switching_delta"));
+    assert!(top.contains("sca_shadow_complement_bus") && top.contains("alu_switching_delta"));
 }

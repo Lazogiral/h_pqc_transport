@@ -1,6 +1,6 @@
 [package]
 name = "h_pqc_transport-fuzz"
-version = "61.0.0"
+version = "62.0.0"
 publish = false
 edition = "2021"
 
