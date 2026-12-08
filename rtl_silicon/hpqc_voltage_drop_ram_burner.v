@@ -1,4 +1,4 @@
-// HPQC-NEXUS V44.0.0 - Detector Hardware de Caida de Voltaje (Cold-Boot) y Bus No Solicitado
+// HPQC-NEXUS V61.0.0 - Detector Hardware de Caida de Voltaje (Cold-Boot) y Bus No Solicitado
 // Aserta ram_zeroize_crowbar_n = 0 en 1 ciclo de reloj (< 10 ns) ante brownout o acceso no autorizado.
 module hpqc_voltage_drop_ram_burner (
     input  wire clk,
@@ -15,7 +15,11 @@ module hpqc_voltage_drop_ram_burner (
             ram_zeroize_crowbar_n   <= 1'b0;
             selective_volatile_wipe <= 1'b1;
         end else if (!vdd_brownout_warning_n) begin
+            ram_zeroize_crowbar_n   <= 1'b1;
             selective_volatile_wipe <= 1'b1;
+        end else begin
+            ram_zeroize_crowbar_n   <= 1'b1;
+            selective_volatile_wipe <= 1'b0;
         end
     end
 endmodule
