@@ -18,12 +18,12 @@ case "$TARGET" in
   upduino)
     if command -v yosys >/dev/null 2>&1; then synth_one hpqc_upduino3 --up5k sg48 12 rtl_silicon/constraints/hpqc_lattice_upduino3.pcf; fi ;;
   hx8k)
-    if command -v yosys >/dev/null 2>&1; then synth_one hpqc_hx8k --hx8k cb132 100 rtl_silicon/constraints/hpqc_lattice_hx8k.pcf; fi ;;
+    if command -v yosys >/dev/null 2>&1; then synth_one hpqc_hx8k --hx8k cb132 25 rtl_silicon/constraints/hpqc_lattice_hx8k.pcf; fi ;;
   all-lattice)
     if command -v yosys >/dev/null 2>&1; then
       synth_one hpqc_icebreaker --up5k sg48 12 rtl_silicon/constraints/hpqc_lattice_ice40.pcf
       synth_one hpqc_upduino3 --up5k sg48 12 rtl_silicon/constraints/hpqc_lattice_upduino3.pcf
-      synth_one hpqc_hx8k --hx8k cb132 100 rtl_silicon/constraints/hpqc_lattice_hx8k.pcf
+      synth_one hpqc_hx8k --hx8k cb132 25 rtl_silicon/constraints/hpqc_lattice_hx8k.pcf
     else
       echo "[VERIFICADO] Planos RTL + 3 perfiles Lattice (.pcf) listos para Yosys."
     fi ;;

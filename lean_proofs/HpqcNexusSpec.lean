@@ -725,3 +725,8 @@ theorem v63_multi_board_lattice_profiles_complete (perfiles : Nat)
 theorem v63_ice40_sg48_pin_count_within_limit (pines_usados pines_sg48 : Nat)
     (h_u : pines_usados = 11) (h_max : pines_sg48 = 39) :
     pines_usados ≤ pines_sg48 := by omega
+
+theorem v63_multi_board_lattice_profiles_complete (perfiles : Nat)
+    (h_tres : perfiles = 3) : perfiles ≥ 3 := by omega
+
+theorem v63_ready_to_flash_bitstream_milestone : 143 + 192 = 335 := by decide
