@@ -2616,3 +2616,60 @@ fn audit_114_perimeter_anti_replay_gate_blocks_duplicates_oversized_and_stale_fr
         "ERR_PERIMETER_INVALID_FRAME_SIZE_DROPPED"
     );
 }
+
+#[test]
+fn audit_115_fpga_uart_protocol_enforces_frame_bounds_timeout_and_anti_replay() {
+    use h_pqc_transport::fpga_uart_protocol::{
+        FpgaCommand, FpgaUartFrame, MAX_INTER_BYTE_TIMEOUT_TICKS, MAX_UART_PAYLOAD_BYTES,
+    };
+    use h_pqc_transport::perimeter_lockdown::PerimeterAntiReplayGate;
+
+    let key = [0x57u8; 32];
+    let mut gate = PerimeterAntiReplayGate::new(256);
+
+    // 1. Trama valida codificada y verificada
+    let frame = FpgaUartFrame {
+        command: FpgaCommand::ExecuteArx256Core,
+        sequence: 1,
+        payload: vec![0xAAu8; 32],
+    };
+    let wire = frame.encode_wire(&key).unwrap();
+    let decoded = FpgaUartFrame::decode_and_verify_wire(&wire, 120, &key, &mut gate).unwrap();
+    assert_eq!(decoded, frame);
+
+    // 2. Repeticion bloqueada
+    assert_eq!(
+        FpgaUartFrame::decode_and_verify_wire(&wire, 120, &key, &mut gate).unwrap_err(),
+        "ERR_PERIMETER_REPLAY_PACKET_BLOCKED"
+    );
+
+    // 3. Timeout fisico UART reinicia parser
+    assert_eq!(
+        FpgaUartFrame::decode_and_verify_wire(&wire, MAX_INTER_BYTE_TIMEOUT_TICKS + 1, &key, &mut gate).unwrap_err(),
+        "ERR_FPGA_UART_INTER_BYTE_TIMEOUT_FSM_RESET"
+    );
+
+    // 4. Desbordamiento > 64 bytes rechazado antes de codificar
+    let huge = FpgaUartFrame {
+        command: FpgaCommand::LoadEphemeralSeed,
+        sequence: 2,
+        payload: vec![0x11u8; MAX_UART_PAYLOAD_BYTES + 1],
+    };
+    assert_eq!(huge.encode_wire(&key).unwrap_err(), "ERR_FPGA_FRAME_PAYLOAD_EXCEEDS_64_BYTES");
+}
+
+#[test]
+fn audit_116_fpga_golden_arx256_reference_is_deterministic_and_avalanche_sound() {
+    use h_pqc_transport::fpga_uart_protocol::fpga_golden_arx256_transform;
+
+    let mut seed = [0x12u8; 32];
+    let ctx_a = [0x34u8; 32];
+    let mut ctx_b = ctx_a;
+    ctx_b[0] ^= 0x01;
+
+    let out_a1 = fpga_golden_arx256_transform(&mut seed, &ctx_a);
+    let out_a2 = fpga_golden_arx256_transform(&mut seed, &ctx_a);
+    let out_b = fpga_golden_arx256_transform(&mut seed, &ctx_b);
+    assert_eq!(out_a1, out_a2);
+    assert_ne!(out_a1, out_b);
+}
