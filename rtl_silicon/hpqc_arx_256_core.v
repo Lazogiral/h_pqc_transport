@@ -17,7 +17,7 @@ module hpqc_arx_256_core (
     function [63:0] rotl64;
         input [63:0] val;
         input [5:0]  sh;
-        begin rotl64 = (val << sh) | (val >> (6'd64 - sh)); end
+        begin rotl64 = (val << sh) | (val >> (7'd64 - {1'b0, sh})); end
     endfunction
 
     wire [63:0] r_const = {60'd0, round_idx} ^ 64'h9E3779B97F4A7C15;

@@ -740,6 +740,14 @@ async fn main() {
                 }
             }
         }
+        "uart-attack-sim" => {
+            use h_pqc_transport::uart_malicious_fuzzer::run_malicious_uart_traffic_campaign;
+            let rep = run_malicious_uart_traffic_campaign(&[0x61u8; 32]).unwrap();
+            println!(
+                "[UART-ATTACK-SIM V61 OK] AtaquesLanzados={} | AtaquesNeutralizados={}",
+                rep.attacks_launched, rep.attacks_neutralized
+            );
+        }
         "fpga-bridge" => {
             use h_pqc_transport::fpga_serial_bridge::run_fpga_bridge_session;
             let port = args.get(2).map(|s| s.as_str()).unwrap_or("sim");
@@ -931,6 +939,6 @@ async fn main() {
             let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, orden, &mut centinela).unwrap();
             println!("[OK] TSS 2-de-3 (RISC-V + ARM) verificado sin reconstruir clave maestra | Firma: {:02x}{:02x}{:02x}{:02x}..", firma[0], firma[1], firma[2], firma[3]);
         }
-        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48 | demo-v50 | demo-v52 | demo-v54 | fpga-bridge"),
+        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48 | demo-v50 | demo-v52 | demo-v54 | fpga-bridge | uart-attack-sim"),
     }
 }

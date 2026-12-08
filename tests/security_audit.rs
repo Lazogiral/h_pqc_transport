@@ -2724,3 +2724,12 @@ fn audit_120_hardware_wiring_and_bringup_guide_contains_voltage_divider_and_pino
     assert!(guide.contains("100 nF"));
     assert!(guide.contains("fpga-bridge /dev/ttyUSB0"));
 }
+
+#[test]
+fn audit_121_malicious_uart_traffic_fuzzer_neutralizes_all_four_wire_attacks() {
+    let bin = env!("CARGO_BIN_EXE_nexus_live");
+    let out = std::process::Command::new(bin).arg("uart-attack-sim").output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("[UART-ATTACK-SIM V61 OK] AtaquesLanzados=4 | AtaquesNeutralizados=4"));
+}

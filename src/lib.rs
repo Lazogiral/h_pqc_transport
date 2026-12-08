@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod uart_malicious_fuzzer;
 pub mod fpga_serial_bridge;
 pub mod fpga_uart_protocol;
 pub mod perimeter_lockdown;
