@@ -6434,7 +6434,10 @@ module hpqc_arx_256_core (
     assign alu_switching_delta = alu_busy ? (s0 ^ a1) : 64'd0;
 
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n || zeroize_now) begin
+        if (!rst_n) begin
+            secret_seed_reg <= 0; s0 <= 0; s1 <= 0; s2 <= 0; s3 <= 0;
+            round_idx <= 0; alu_busy <= 0; done_valid <= 0; digest_out <= 0;
+        end else if (zeroize_now) begin
             secret_seed_reg <= 0; s0 <= 0; s1 <= 0; s2 <= 0; s3 <= 0;
             round_idx <= 0; alu_busy <= 0; done_valid <= 0; digest_out <= 0;
         end else begin
@@ -6604,7 +6607,11 @@ module hpqc_frame_parser_fsm #(
     reg [63:0] seq_acc; reg [511:0] payload_buf; reg [63:0] highest_seq; reg seq_initialized;
 
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n || zeroize_now) begin
+        if (!rst_n) begin
+            state <= 0; timeout_cnt <= 0; declared_len <= 0; byte_idx <= 0; seq_acc <= 0;
+            payload_buf <= 0; highest_seq <= 0; seq_initialized <= 0;
+            frame_valid <= 0; cmd_out <= 0; seq_out <= 0; payload_256_out <= 0; parser_alarm_drop <= 0;
+        end else if (zeroize_now) begin
             state <= 0; timeout_cnt <= 0; declared_len <= 0; byte_idx <= 0; seq_acc <= 0;
             payload_buf <= 0; highest_seq <= 0; seq_initialized <= 0;
             frame_valid <= 0; cmd_out <= 0; seq_out <= 0; payload_256_out <= 0; parser_alarm_drop <= 0;
@@ -6817,20 +6824,21 @@ endmodule
 ARCHIVO: rtl_silicon/hpqc_voltage_drop_ram_burner.v
 ================================================================================
 
-// HPQC-NEXUS V61.0.0 - Detector Hardware de Caida de Voltaje (Cold-Boot) y Bus No Solicitado
-// Aserta ram_zeroize_crowbar_n = 0 en 1 ciclo de reloj (< 10 ns) ante brownout o acceso no autorizado.
 module hpqc_voltage_drop_ram_burner (
     input  wire clk,
     input  wire rst_n,
-    input  wire vdd_critical_drop_n,     // 0 cuando VDD < 2900 mV (corte Cold-Boot) o > 3465 mV (glitch)
-    input  wire vdd_brownout_warning_n,  // 0 cuando 2900 mV <= VDD < 3135 mV (borrado selectivo)
-    input  wire signed_trigger_valid,    // 1 solo cuando el Control Plane SW autorizo la instruccion
-    input  wire hw_bus_request,          // 1 cuando el silicio intenta operar
+    input  wire vdd_critical_drop_n,
+    input  wire vdd_brownout_warning_n,
+    input  wire signed_trigger_valid,
+    input  wire hw_bus_request,
     output reg  selective_volatile_wipe,
-    output reg  ram_zeroize_crowbar_n    // 0 = quema fisica instantanea de todas las celdas SRAM
+    output reg  ram_zeroize_crowbar_n
 );
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n || !vdd_critical_drop_n || (hw_bus_request && !signed_trigger_valid)) begin
+        if (!rst_n) begin
+            ram_zeroize_crowbar_n   <= 1'b0;
+            selective_volatile_wipe <= 1'b1;
+        end else if (!vdd_critical_drop_n || (hw_bus_request && !signed_trigger_valid)) begin
             ram_zeroize_crowbar_n   <= 1'b0;
             selective_volatile_wipe <= 1'b1;
         end else if (!vdd_brownout_warning_n) begin

@@ -34,7 +34,10 @@ module hpqc_arx_256_core (
     assign alu_switching_delta = alu_busy ? (s0 ^ a1) : 64'd0;
 
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n || zeroize_now) begin
+        if (!rst_n) begin
+            secret_seed_reg <= 0; s0 <= 0; s1 <= 0; s2 <= 0; s3 <= 0;
+            round_idx <= 0; alu_busy <= 0; done_valid <= 0; digest_out <= 0;
+        end else if (zeroize_now) begin
             secret_seed_reg <= 0; s0 <= 0; s1 <= 0; s2 <= 0; s3 <= 0;
             round_idx <= 0; alu_busy <= 0; done_valid <= 0; digest_out <= 0;
         end else begin

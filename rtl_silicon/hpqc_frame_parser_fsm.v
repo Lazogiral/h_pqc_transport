@@ -16,7 +16,11 @@ module hpqc_frame_parser_fsm #(
     reg [63:0] seq_acc; reg [511:0] payload_buf; reg [63:0] highest_seq; reg seq_initialized;
 
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n || zeroize_now) begin
+        if (!rst_n) begin
+            state <= 0; timeout_cnt <= 0; declared_len <= 0; byte_idx <= 0; seq_acc <= 0;
+            payload_buf <= 0; highest_seq <= 0; seq_initialized <= 0;
+            frame_valid <= 0; cmd_out <= 0; seq_out <= 0; payload_256_out <= 0; parser_alarm_drop <= 0;
+        end else if (zeroize_now) begin
             state <= 0; timeout_cnt <= 0; declared_len <= 0; byte_idx <= 0; seq_acc <= 0;
             payload_buf <= 0; highest_seq <= 0; seq_initialized <= 0;
             frame_valid <= 0; cmd_out <= 0; seq_out <= 0; payload_256_out <= 0; parser_alarm_drop <= 0;
