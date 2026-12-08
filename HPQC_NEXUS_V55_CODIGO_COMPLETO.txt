@@ -515,7 +515,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "h_pqc_transport",
-    "version": "54.0.0",
+    "version": "55.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -530,7 +530,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "hpqc-core",
-    "version": "54.0.0",
+    "version": "55.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
