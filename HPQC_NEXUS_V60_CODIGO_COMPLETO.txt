@@ -19845,7 +19845,7 @@ fn audit_119_nexus_live_fpga_bridge_verifies_end_to_end_session_on_sim_port() {
     let out = std::process::Command::new(bin).args(["fpga-bridge", "sim"]).output().unwrap();
     assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("[FPGA-BRIDGE V59 OK] Puerto=sim | SemillaCargada=true | ARX256Coincide=true"));
+    assert!(stdout.contains("SISTEMA SEGURO - CONEXIÓN ESTABLECIDA | Puerto=sim | SemillaCargada=true | ARX256Coincide=true"));
 }
 
 #[test]
