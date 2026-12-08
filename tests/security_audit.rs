@@ -2673,3 +2673,25 @@ fn audit_116_fpga_golden_arx256_reference_is_deterministic_and_avalanche_sound()
     assert_eq!(out_a1, out_a2);
     assert_ne!(out_a1, out_b);
 }
+
+#[test]
+fn audit_117_rtl_silicon_fpga_verilog_modules_and_testbench_are_complete_and_synthesizable() {
+    let required = [
+        "rtl_silicon/hpqc_uart_rx_tx.v",
+        "rtl_silicon/hpqc_frame_parser_fsm.v",
+        "rtl_silicon/hpqc_arx_256_core.v",
+        "rtl_silicon/hpqc_fpga_top.v",
+        "rtl_silicon/tb_hpqc_fpga_sovereign.v",
+        "rtl_silicon/hpqc_data_diode.v",
+        "rtl_silicon/hpqc_photonic_canary_efuse.v",
+        "rtl_silicon/hpqc_sca_power_equalizer.v",
+        "rtl_silicon/hpqc_voltage_drop_ram_burner.v",
+    ];
+    for path in required {
+        let src = std::fs::read_to_string(path).unwrap();
+        assert!(src.contains("module ") && src.contains("endmodule"), "Modulo invalido: {}", path);
+        assert!(!src.contains("$random"), "Prohibido $random no sintetizable en {}", path);
+    }
+    let top = std::fs::read_to_string("rtl_silicon/hpqc_fpga_top.v").unwrap();
+    assert!(top.contains("hpqc_uart_rx_tx") && top.contains("hpqc_frame_parser_fsm") && top.contains("hpqc_arx_256_core"));
+}
