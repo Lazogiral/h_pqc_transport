@@ -342,3 +342,5 @@ pub mod quantum_anti_oracle;
 pub mod active_countermeasure;
 
 pub mod runtime_code_integrity;
+
+pub mod anti_suicide_governor;

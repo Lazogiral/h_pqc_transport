@@ -1,8 +1,8 @@
 [package]
 name = "h_pqc_transport"
-version = "54.0.0"
+version = "55.0.0"
 edition = "2021"
-description = "HPQC-NEXUS V54.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
+description = "HPQC-NEXUS V55.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
 
 [dependencies]
 ring = "0.17.8"

@@ -725,3 +725,36 @@ fn chaos_34_runtime_code_integrity_sentinel_and_dynamic_call_canary() {
         "ERR_RUNTIME_CODE_PATCHED_IN_RAM_LASER_OR_ROWHAMMER_DETECTED"
     );
 }
+
+#[test]
+fn chaos_35_anti_suicide_governor_heals_cosmic_ray_seu_and_survives_transient_brownout() {
+    use hpqc_core::anti_suicide_governor::{AntiSuicideProductionGovernor, GovernorAction};
+
+    let mut gov = AntiSuicideProductionGovernor::new(0xA5A5_5A5A, 5_000);
+
+    // 1. Rayo cosmico voltea 1 bit en copia A -> auto-curacion silenciosa sin matar produccion
+    gov.state_word.inject_cosmic_ray_upset_on_copy_a(14);
+    assert_eq!(
+        gov.evaluate_production_safety(0, false, false, false),
+        GovernorAction::HealedCosmicRaySeuSilently
+    );
+    assert_eq!(gov.cosmic_seu_healed_count, 1);
+
+    // 2. Microcorte electrico de 2 ms (< 5 ms gracia) -> espera estabilizada, 0 claves borradas
+    assert_eq!(
+        gov.evaluate_production_safety(2_000, true, false, false),
+        GovernorAction::TransientBrownoutGraceHold
+    );
+
+    // 3. Un solo sensor disparado por ruido aislado NO autoriza suicidio digital
+    assert_eq!(
+        gov.evaluate_production_safety(0, false, false, true),
+        GovernorAction::ContinueNominal
+    );
+
+    // 4. Consenso de >= 2 dominios ortogonales (corte persistente + fallo criptografico) -> purga autorizada
+    assert_eq!(
+        gov.evaluate_production_safety(12_000, true, true, false),
+        GovernorAction::LethalRamPurgeAuthorized
+    );
+}
