@@ -340,3 +340,5 @@ pub mod silicon_torture_v49;
 pub mod quantum_anti_oracle;
 
 pub mod active_countermeasure;
+
+pub mod runtime_code_integrity;

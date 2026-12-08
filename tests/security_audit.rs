@@ -2542,3 +2542,31 @@ fn audit_109_v53_hardened_drop_zeroizes_cluster_and_resists_em_glitch_boundary()
     assert!(cluster.process_mission_under_chaos(&[500; 6], &mut centinela).is_ok());
     drop(cluster); // Ejecuta Drop con Zeroize y SeqCst sin panic
 }
+
+#[test]
+fn audit_110_guard_page_secret_box_prot_none_mlock_and_dontdump() {
+    use h_pqc_transport::guard_page_vault::GuardPageSecretBox;
+
+    let secreto = b"CLAVE_MAESTRA_AISLADA_ENTRE_PAGINAS_GUARDIA_PROT_NONE";
+    let mut vault = GuardPageSecretBox::allocate_and_seal(secreto).unwrap();
+    assert_eq!(vault.read_secret_slice(), secreto);
+    assert!(vault.mlock_active);
+    assert!(vault.dontdump_active);
+
+    vault.emergency_shred();
+    assert_eq!(vault.read_secret_slice(), &[0u8; 53][..]);
+    drop(vault);
+}
+
+#[test]
+fn audit_111_stateless_merkle_hash_signature_verifies_without_state_counter() {
+    use h_pqc_transport::stateless_hash_sig::StatelessMerkleHashSigner;
+
+    let signer = StatelessMerkleHashSigner::keygen([0x54u8; 32]);
+    let msg = b"FIRMA_POST_CUANTICA_HASH_SIN_ESTADO_V54";
+    let mut sig = signer.sign_stateless(msg).unwrap();
+    assert!(StatelessMerkleHashSigner::verify_stateless(&signer.merkle_root, msg, &sig));
+
+    sig.leaf_preimage[7] ^= 0x01;
+    assert!(!StatelessMerkleHashSigner::verify_stateless(&signer.merkle_root, msg, &sig));
+}

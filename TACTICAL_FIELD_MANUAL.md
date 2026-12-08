@@ -1,4 +1,4 @@
-# Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V53.0.0`)
+# Manual Operacional y de Pruebas de Campo (`HPQC-NEXUS V54.0.0`)
 
 ## Subcomandos Ejecutables en `nexus_live`
 * `nexus_live demo-v52`: Demostración en vivo de Chaos Engineering (50% destrucción), ejecución O(1) por anomalía EM y cifrado cuántico redundante triple.
@@ -9,5 +9,5 @@
 * `nexus_live gen-transec` / `init` / `server` / `client`: Operación táctica de red isócrona.
 
 ## Auditoría Local
-* `cargo test --locked --workspace`: Ejecuta las `175` pruebas automatizadas del espacio de trabajo.
+* `cargo test --locked --workspace`: Ejecuta las `178` pruebas automatizadas del espacio de trabajo.
 * `./vendor_lockdown_sbom.sh`: Verifica compilación `--offline` y actualiza `SBOM_LOCK_SHA384.json`.

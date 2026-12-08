@@ -700,3 +700,28 @@ fn chaos_33_active_countermeasure_entropy_em_glitch_honeytoken_and_rowhammer() {
     desc.page_base ^= 1 << 12;
     assert!(desc.verify_or_poison_chaff(&[0x55u8; 32]).is_err());
 }
+
+#[test]
+fn chaos_34_runtime_code_integrity_sentinel_and_dynamic_call_canary() {
+    use hpqc_core::runtime_code_integrity::{DynamicCallCanary, RuntimeCodeIntegritySentinel};
+
+    // 1. Canario dinamico por llamada detecta corrupcion de pila/flujo
+    let mut canary = DynamicCallCanary::arm(&[0x33u8; 32], 1);
+    assert!(canary.verify_on_exit().is_ok());
+    canary.corrupt_for_test();
+    assert_eq!(
+        canary.verify_on_exit().unwrap_err(),
+        "ERR_DYNAMIC_CALL_CANARY_SMASHED_FLOW_HIJACK_DETECTED"
+    );
+
+    // 2. Atestacion continua detecta parcheo de 1 solo bit en el codigo cargado en RAM
+    let mut code_image = *b"OP_VERIFY_SIGNATURE_EQ_JMP_SECURE_ROUTINE_V54";
+    let sentinel = RuntimeCodeIntegritySentinel::seal_code_segment([0x7Au8; 32], &code_image);
+    assert!(sentinel.verify_live_code_unmodified(&code_image).is_ok());
+
+    code_image[14] ^= 0x01; // Ataque laser/Rowhammer parchea una instruccion en vivo
+    assert_eq!(
+        sentinel.verify_live_code_unmodified(&code_image).unwrap_err(),
+        "ERR_RUNTIME_CODE_PATCHED_IN_RAM_LASER_OR_ROWHAMMER_DETECTED"
+    );
+}
