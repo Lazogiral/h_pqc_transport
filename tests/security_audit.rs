@@ -2777,3 +2777,11 @@ fn audit_125_xilinx_board_wrapper_and_32byte_uart_serializer_are_aligned() {
     assert!(top.contains("tx_bytes_rem") && top.contains("6'd32"));
     assert!(xtop.contains("led_zeroized_alarm") && xdc.contains("PULLUP true"));
 }
+
+#[test]
+fn audit_126_electronic_components_bom_schmitt_trigger_and_base_resistor_documented() {
+    let guide = std::fs::read_to_string("HARDWARE_WIRING_AND_BRINGUP_GUIDE.md").unwrap();
+    for item in ["74LVC1G14", "10 nF", "10 kΩ", "2.2 kΩ", "2N2222", "rx_sync_0"] {
+        assert!(guide.contains(item), "Falta componente o regla CDC {} en guia fisica", item);
+    }
+}

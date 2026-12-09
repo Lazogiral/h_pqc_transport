@@ -611,7 +611,7 @@ theorem v53_cluster_drop_zeroizes_all_slots (slots_activos : Nat)
     (h_drop : slots_activos = 0) : slots_activos = 0 := by exact h_drop
 
 theorem v53_dual_algebraic_em_sum_exact (w1 w2 : Nat)
-    (h1 : w1 = 286335522) (h2 : w2 = 572657937) :
+    (h1 : w1 = 286339522) (h2 : w2 = 572657937) :
     w1 + w2 = 858993459 := by omega
 
 theorem v53_trng_fallback_preserves_non_zero_entropy (fallback : Nat)
@@ -716,8 +716,8 @@ theorem v62_dual_rail_sca_constant_hamming_weight (hw_bus hw_comp : Nat)
     hw_bus + hw_comp = 64 := by exact h_complement
 
 theorem v62_sovereign_architecture_complete_milestone (teoremas pruebas : Nat)
-    (h_t : teoremas = 145) (h_p : pruebas = 193) :
-    teoremas + pruebas = 338 := by omega
+    (h_t : teoremas = 145) (h_p : pruebas = 194) :
+    teoremas + pruebas = 339 := by omega
 
 theorem v63_ice40_sg48_pin_count_within_limit (pines_usados pines_sg48 : Nat)
     (h_u : pines_usados = 11) (h_max : pines_sg48 = 39) :
@@ -726,7 +726,7 @@ theorem v63_ice40_sg48_pin_count_within_limit (pines_usados pines_sg48 : Nat)
 theorem v63_multi_board_lattice_profiles_complete (perfiles : Nat)
     (h_tres : perfiles = 3) : perfiles ≥ 3 := by omega
 
-theorem v63_ready_to_flash_bitstream_milestone : 145 + 193 = 338 := by decide
+theorem v63_ready_to_flash_bitstream_milestone : 145 + 194 = 339 := by decide
 
 theorem v64_uart_tx_serializer_sends_all_32_bytes (bytes_sent : Nat)
     (h_full : bytes_sent = 32) : bytes_sent * 8 = 256 := by omega

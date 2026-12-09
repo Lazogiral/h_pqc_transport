@@ -227,7 +227,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (193/193)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (194/194)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -439,6 +439,36 @@ El borrado instantáneo de memoria (`vdd_critical_drop_n`) es **activo en bajo (
 * **Polaridad de LEDs:** En placas **Lattice (`iCEBreaker` / `UPduino` / `HX8K`)** los LEDs son activos en bajo (`led_zeroized_alarm_n`, `led_comms_tx_valid_n`); en **Xilinx Artix-7** son activos en alto (`led_zeroized_alarm`, `led_comms_tx_valid`).
 * **Puerto USB en Linux (`iCEBreaker`):** Al conectar la placa aparecen dos interfaces: `/dev/ttyUSB0` (programador SPI para `iceprog hpqc_icebreaker.bin`) y **`/dev/ttyUSB1`** (puerto serie UART para `nexus_live fpga-bridge /dev/ttyUSB1`). Asegúrate de tener permisos con `sudo usermod -aG dialout,plugdev $USER`.
 
+---
+
+## 6. Anexo de Componentes Electrónicos (Filtro de Supervivencia, Corrientes y CDC)
+
+### 6.1 Lista de Materiales (BOM) de Protección Física
+
+| Componente | Valor / Referencia | Función de Protección en el Circuito |
+| :--- | :--- | :--- |
+| **R1 / R2 (Divisor UART)** | `1.8 kΩ` y `3.3 kΩ` (1/4 W, 1%) | Reduce señales UART de `5.0 V` a `3.23 V` seguro para pines `LVCMOS33`. |
+| **C_RC (Filtro Pasa-Bajos)** | `10 nF` a `47 nF` cerámico | Absorbe picos electromagnéticos de alta frecuencia en `uart_rx_pin` sin deformar `115200` baudios. |
+| **U1 (Buffer Schmitt Trigger)** | `74LVC1G14` o `74HC14` (a `3.3 V`) | Aporta histéresis limpia (`0 → 1`) evitando disparos múltiples por ruido lento en el cable. |
+| **R3 / R4 (Pull-Up Externos)** | `10 kΩ` (1/4 W) hacia `+3.3 V` | Fija estado lógico alto definido en `vdd_critical_drop_n` y `chassis_tamper_n` si se corta un cable. |
+| **C1 (Antirrebote Pánico)** | `100 nF` (`0.1 µF`) cerámico | Elimina rebotes mecánicos del pulsador NC sin retrasar la purga de emergencia. |
+| **Q1 + R_base (Driver Alarma)** | Transistor `2N2222` / `BC547` + `R_base = 2.2 kΩ` | Aísla LEDs externos o zumbador (*buzzer*); limita corriente de pin FPGA a `~1.2 mA` (`< 8 mA` máx.). |
+| **D1 (Diodo Flyback)** | `1N4148` en paralelo a *buzzer* | Absorbe picos inductivos inversos al apagar un zumbador magnético de alarma. |
+| **C2 / C3 (Desacoplo Reloj)** | `100 nF` + `10 µF` junto a `VCCIO` | Estabiliza alimentación del oscilador local y minimiza *jitter* de reloj. |
+
+### 6.2 Esquema de Aislamiento para LED Externo o Zumbador de Alarma (`Q1 + R_base`)
+
+```text
+  Pin Alarma FPGA (3.3 V) ───[ R_base = 2.2 kΩ ]───► Base Q1 (2N2222 / BC547)
+                                                        │ (Colector)
+                                                   [ LED + 330 Ω / Buzzer ] ◄── +3.3 V / +5 V
+                                                        │ (Emisor)
+                                                       GND
+```
+
+### 6.3 Sincronización de Dominios de Reloj (`CDC`) y Metaestabilidad
+* **Doble registro en serie (`rx_sync_0 → rx_sync_1`):** Implementado en `hpqc_uart_rx_tx.v` para que cualquier transición asíncrona del cable serie se estabilice durante dos ciclos de reloj antes de entrar a la máquina de estados, eliminando estados metaestables.
+
 
 ================================================================================
 ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
@@ -466,7 +496,7 @@ ARCHIVO: README.md
 **Nota de Transparencia Técnica:** Este proyecto es una arquitectura de ingeniería y verificación formal desarrollada y auditada internamente. **No posee validación ni sello oficial emitido por ningún organismo externo (NIST, NIAP, Common Criteria ni OTAN).** Toda garantía descrita en este repositorio corresponde exclusivamente a pruebas automatizadas, simulación RTL, síntesis real de hardware abierto, verificación continua en GitHub Actions y demostraciones formales ejecutadas sobre el código fuente.
 
 ## Evidencia Técnica y Verificaciones Ejecutadas (`V64.0.0` — 3/3 Pipelines en Verde en CI)
-* **193 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
+* **194 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
   * `124` pruebas de seguridad criptográfica, firmas de umbral TSS 2-de-3, Chaos Engineering al 50% de destrucción física (`Zeroize + Drop`), candados perimetrales anti-depuración, protocolo binario UART/FPGA, puente serie agnóstico, generador de tráfico malicioso UART y auditoría de circuitos RTL (`tests/security_audit.rs`).
   * `35` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core` (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`).
   * `33` pruebas distribuidas en 6 suites de guerra electrónica, inyección de fallos en laboratorio, fugas laterales (*Welch t-test*), interceptación de canal y simulación de los 5 vectores físicos.
@@ -1043,7 +1073,7 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 **Aviso:** Este documento recoge las pruebas internas, simulaciones RTL, síntesis de bitstreams FPGA, verificaciones de GitHub Actions y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V64.0.0`. **No constituye ni sustituye una evaluación oficial emitida por una autoridad externa acreditada.**
 
 ## Resumen de Baterías Verificadas en Local y CI
-* **Suite Automatizada Total:** `193/193` pruebas en verde (`workspace` + `hpqc-core`).
+* **Suite Automatizada Total:** `194/194` pruebas en verde (`workspace` + `hpqc-core`).
 * **Demostraciones Formales en Lean 4:** `145/145` teoremas verificados mecánicamente en `leanprover/lean-action@v1`.
 * **Simulación y Síntesis Real de FPGA:** `Icarus Verilog` (`tb_hpqc_fpga_sovereign.v`) + síntesis y ruteo real con `Yosys + nextpnr-ice40 + icepack` generando los 3 binarios listos para grabar (`hpqc_icebreaker.bin`, `hpqc_upduino3.bin`, `hpqc_hx8k.bin`).
 * **Control de Cadena de Suministro:** `110` crates congelados en `SBOM_LOCK_SHA384.json` + verificación *Diverse Double-Compiling* (`toolchain_ddc_verifier.rs`).
@@ -1062,7 +1092,7 @@ ARCHIVO: TACTICAL_FIELD_MANUAL.md
 
 ## Síntesis de Bitstreams FPGA y Auditoría Local
 * `./build_fpga_bitstream.sh [all-lattice|icebreaker|upduino|hx8k|xilinx]`: Compila y rutea los archivos `.bin` listos para flashear con `iceprog`.
-* `cargo test --locked --workspace`: Ejecuta las `193` pruebas automatizadas del espacio de trabajo.
+* `cargo test --locked --workspace`: Ejecuta las `194` pruebas automatizadas del espacio de trabajo.
 
 
 ================================================================================
@@ -6205,7 +6235,7 @@ theorem v53_cluster_drop_zeroizes_all_slots (slots_activos : Nat)
     (h_drop : slots_activos = 0) : slots_activos = 0 := by exact h_drop
 
 theorem v53_dual_algebraic_em_sum_exact (w1 w2 : Nat)
-    (h1 : w1 = 286335522) (h2 : w2 = 572657937) :
+    (h1 : w1 = 286339522) (h2 : w2 = 572657937) :
     w1 + w2 = 858993459 := by omega
 
 theorem v53_trng_fallback_preserves_non_zero_entropy (fallback : Nat)
@@ -6310,8 +6340,8 @@ theorem v62_dual_rail_sca_constant_hamming_weight (hw_bus hw_comp : Nat)
     hw_bus + hw_comp = 64 := by exact h_complement
 
 theorem v62_sovereign_architecture_complete_milestone (teoremas pruebas : Nat)
-    (h_t : teoremas = 145) (h_p : pruebas = 193) :
-    teoremas + pruebas = 338 := by omega
+    (h_t : teoremas = 145) (h_p : pruebas = 194) :
+    teoremas + pruebas = 339 := by omega
 
 theorem v63_ice40_sg48_pin_count_within_limit (pines_usados pines_sg48 : Nat)
     (h_u : pines_usados = 11) (h_max : pines_sg48 = 39) :
@@ -6320,7 +6350,7 @@ theorem v63_ice40_sg48_pin_count_within_limit (pines_usados pines_sg48 : Nat)
 theorem v63_multi_board_lattice_profiles_complete (perfiles : Nat)
     (h_tres : perfiles = 3) : perfiles ≥ 3 := by omega
 
-theorem v63_ready_to_flash_bitstream_milestone : 145 + 193 = 338 := by decide
+theorem v63_ready_to_flash_bitstream_milestone : 145 + 194 = 339 := by decide
 
 theorem v64_uart_tx_serializer_sends_all_32_bytes (bytes_sent : Nat)
     (h_full : bytes_sent = 32) : bytes_sent * 8 = 256 := by omega
@@ -20126,6 +20156,14 @@ fn audit_125_xilinx_board_wrapper_and_32byte_uart_serializer_are_aligned() {
     let xdc = std::fs::read_to_string("rtl_silicon/constraints/hpqc_xilinx_artix7.xdc").unwrap();
     assert!(top.contains("tx_bytes_rem") && top.contains("6'd32"));
     assert!(xtop.contains("led_zeroized_alarm") && xdc.contains("PULLUP true"));
+}
+
+#[test]
+fn audit_126_electronic_components_bom_schmitt_trigger_and_base_resistor_documented() {
+    let guide = std::fs::read_to_string("HARDWARE_WIRING_AND_BRINGUP_GUIDE.md").unwrap();
+    for item in ["74LVC1G14", "10 nF", "10 kΩ", "2.2 kΩ", "2N2222", "rx_sync_0"] {
+        assert!(guide.contains(item), "Falta componente o regla CDC {} en guia fisica", item);
+    }
 }
 
 

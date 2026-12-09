@@ -80,3 +80,33 @@ El borrado instantáneo de memoria (`vdd_critical_drop_n`) es **activo en bajo (
 * **Resistencias *Pull-Up* Internas Activadas (`-pullup yes` / `PULLUP true`):** Todas las entradas de sensores (`chassis_tamper_n`, `photon_sensor_n`, `thermal_sensor_n`, `vdd_critical_drop_n`, `vdd_brownout_warning_n`) usan lógica segura activa en bajo con *pull-up* interno, evitando falsas alarmas al encender la placa sin cables externos.
 * **Polaridad de LEDs:** En placas **Lattice (`iCEBreaker` / `UPduino` / `HX8K`)** los LEDs son activos en bajo (`led_zeroized_alarm_n`, `led_comms_tx_valid_n`); en **Xilinx Artix-7** son activos en alto (`led_zeroized_alarm`, `led_comms_tx_valid`).
 * **Puerto USB en Linux (`iCEBreaker`):** Al conectar la placa aparecen dos interfaces: `/dev/ttyUSB0` (programador SPI para `iceprog hpqc_icebreaker.bin`) y **`/dev/ttyUSB1`** (puerto serie UART para `nexus_live fpga-bridge /dev/ttyUSB1`). Asegúrate de tener permisos con `sudo usermod -aG dialout,plugdev $USER`.
+
+---
+
+## 6. Anexo de Componentes Electrónicos (Filtro de Supervivencia, Corrientes y CDC)
+
+### 6.1 Lista de Materiales (BOM) de Protección Física
+
+| Componente | Valor / Referencia | Función de Protección en el Circuito |
+| :--- | :--- | :--- |
+| **R1 / R2 (Divisor UART)** | `1.8 kΩ` y `3.3 kΩ` (1/4 W, 1%) | Reduce señales UART de `5.0 V` a `3.23 V` seguro para pines `LVCMOS33`. |
+| **C_RC (Filtro Pasa-Bajos)** | `10 nF` a `47 nF` cerámico | Absorbe picos electromagnéticos de alta frecuencia en `uart_rx_pin` sin deformar `115200` baudios. |
+| **U1 (Buffer Schmitt Trigger)** | `74LVC1G14` o `74HC14` (a `3.3 V`) | Aporta histéresis limpia (`0 → 1`) evitando disparos múltiples por ruido lento en el cable. |
+| **R3 / R4 (Pull-Up Externos)** | `10 kΩ` (1/4 W) hacia `+3.3 V` | Fija estado lógico alto definido en `vdd_critical_drop_n` y `chassis_tamper_n` si se corta un cable. |
+| **C1 (Antirrebote Pánico)** | `100 nF` (`0.1 µF`) cerámico | Elimina rebotes mecánicos del pulsador NC sin retrasar la purga de emergencia. |
+| **Q1 + R_base (Driver Alarma)** | Transistor `2N2222` / `BC547` + `R_base = 2.2 kΩ` | Aísla LEDs externos o zumbador (*buzzer*); limita corriente de pin FPGA a `~1.2 mA` (`< 8 mA` máx.). |
+| **D1 (Diodo Flyback)** | `1N4148` en paralelo a *buzzer* | Absorbe picos inductivos inversos al apagar un zumbador magnético de alarma. |
+| **C2 / C3 (Desacoplo Reloj)** | `100 nF` + `10 µF` junto a `VCCIO` | Estabiliza alimentación del oscilador local y minimiza *jitter* de reloj. |
+
+### 6.2 Esquema de Aislamiento para LED Externo o Zumbador de Alarma (`Q1 + R_base`)
+
+```text
+  Pin Alarma FPGA (3.3 V) ───[ R_base = 2.2 kΩ ]───► Base Q1 (2N2222 / BC547)
+                                                        │ (Colector)
+                                                   [ LED + 330 Ω / Buzzer ] ◄── +3.3 V / +5 V
+                                                        │ (Emisor)
+                                                       GND
+```
+
+### 6.3 Sincronización de Dominios de Reloj (`CDC`) y Metaestabilidad
+* **Doble registro en serie (`rx_sync_0 → rx_sync_1`):** Implementado en `hpqc_uart_rx_tx.v` para que cualquier transición asíncrona del cable serie se estabilice durante dos ciclos de reloj antes de entrar a la máquina de estados, eliminando estados metaestables.
