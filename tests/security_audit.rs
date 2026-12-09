@@ -2700,10 +2700,11 @@ fn audit_117_rtl_silicon_fpga_verilog_modules_and_testbench_are_complete_and_syn
 fn audit_118_fpga_dual_kit_constraints_and_deployment_script_are_valid() {
     let pcf = std::fs::read_to_string("rtl_silicon/constraints/hpqc_lattice_ice40.pcf").unwrap();
     let xdc = std::fs::read_to_string("rtl_silicon/constraints/hpqc_xilinx_artix7.xdc").unwrap();
-    for pin in ["clk", "rst_n", "uart_rx_pin", "uart_tx_pin", "vdd_critical_drop_n", "system_zeroized_alarm"] {
+    for pin in ["clk", "rst_n", "uart_rx_pin", "uart_tx_pin", "vdd_critical_drop_n"] {
         assert!(pcf.contains(pin), "Falta pin {} en .pcf", pin);
         assert!(xdc.contains(pin), "Falta pin {} en .xdc", pin);
     }
+    assert!(pcf.contains("led_zeroized_alarm_n") && xdc.contains("led_zeroized_alarm"));
     let out = std::process::Command::new("bash").arg("build_fpga_bitstream.sh").arg("lattice").output().unwrap();
     assert!(out.status.success());
 }
@@ -2750,7 +2751,7 @@ fn audit_124_multi_board_lattice_ice40_pcf_profiles_cover_icebreaker_upduino_and
         "rtl_silicon/constraints/hpqc_lattice_hx8k.pcf",
     ] {
         let pcf = std::fs::read_to_string(pcf_path).unwrap();
-        for pin in ["clk", "rst_n", "uart_rx_pin", "uart_tx_pin", "system_zeroized_alarm", "comms_tx_valid"] {
+        for pin in ["clk", "rst_n", "uart_rx_pin", "uart_tx_pin", "led_zeroized_alarm_n", "led_comms_tx_valid_n"] {
             assert!(pcf.contains(pin), "Falta pin {} en {}", pin, pcf_path);
         }
     }
@@ -2763,7 +2764,16 @@ fn audit_123_icebreaker_physical_board_wrapper_matches_11_pcf_pins() {
     let wrap = std::fs::read_to_string("rtl_silicon/hpqc_icebreaker_board_top.v").unwrap();
     let pcf = std::fs::read_to_string("rtl_silicon/constraints/hpqc_lattice_ice40.pcf").unwrap();
     assert!(wrap.contains("hpqc_fpga_top") && wrap.contains("sca_balanced_ok"));
-    for pin in ["clk", "rst_n", "uart_rx_pin", "uart_tx_pin", "system_zeroized_alarm", "comms_tx_valid"] {
+    for pin in ["clk", "rst_n", "uart_rx_pin", "uart_tx_pin", "led_zeroized_alarm_n", "led_comms_tx_valid_n"] {
         assert!(wrap.contains(pin) && pcf.contains(pin));
     }
+}
+
+#[test]
+fn audit_125_xilinx_board_wrapper_and_32byte_uart_serializer_are_aligned() {
+    let top = std::fs::read_to_string("rtl_silicon/hpqc_fpga_top.v").unwrap();
+    let xtop = std::fs::read_to_string("rtl_silicon/hpqc_xilinx_board_top.v").unwrap();
+    let xdc = std::fs::read_to_string("rtl_silicon/constraints/hpqc_xilinx_artix7.xdc").unwrap();
+    assert!(top.contains("tx_bytes_rem") && top.contains("6'd32"));
+    assert!(xtop.contains("led_zeroized_alarm") && xdc.contains("PULLUP true"));
 }

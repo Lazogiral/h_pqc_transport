@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V63.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V64.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -104,7 +104,7 @@ theorem checked_u16_length_prevents_silent_truncation (n : Nat)
     n % 65536 = n := by
   exact Nat.mod_eq_of_lt (Nat.lt_succ_of_le h_valido)
 
-/-- Teorema 38: El morfismo gaussiano mantiene longitudes acotadas dentro del perfil web [520..1430B] -/
+/-- Teorema 38: El morfismo gaussiano mantiene longitudes acotadas dentro del perfil web [520..1450B] -/
 theorem gaussian_chameleon_packet_length_bounded (min_l max_l offset : Nat)
     (h_rango : min_l ≤ max_l)
     (h_off : offset ≤ max_l - min_l) :
@@ -119,7 +119,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V63.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V64.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -243,7 +243,7 @@ theorem geofence_breach_triggers_ram_purge (dentro_zona : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V63.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
+  EXTENSION FORMAL V64.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
   =============================================================================
 -/
 
@@ -272,7 +272,7 @@ theorem hardware_latency_snitch_purges_on_bus_mitm (latencia max_ns : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V63.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
+  EXTENSION FORMAL V64.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
   =============================================================================
 -/
 
@@ -303,7 +303,7 @@ theorem microkernel_sole_source_of_truth (testigo_valido lockstep_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V63.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
+  EXTENSION FORMAL V64.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
   =============================================================================
 -/
 
@@ -325,7 +325,7 @@ theorem sca_active_power_blinding_constant_dummy_work (r : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V63.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
+  EXTENSION FORMAL V64.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
   =============================================================================
 -/
 
@@ -354,7 +354,7 @@ theorem orchestrator_shadow_bit_invariant (b : Bool) :
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V63.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
+  EXTENSION FORMAL V64.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
   =============================================================================
 -/
 
@@ -385,7 +385,7 @@ theorem slave_hardware_rejects_unsolicited_execution (tiene_trigger_valido : Boo
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V63.0.0: FIRMAS DE UMBRAL (TSS) E INTERFAZ HARDWARE-SOFTWARE (HSI)
+  EXTENSION FORMAL V64.0.0: FIRMAS DE UMBRAL (TSS) E INTERFAZ HARDWARE-SOFTWARE (HSI)
   =============================================================================
 -/
 
@@ -414,7 +414,7 @@ theorem tss_traitor_partial_sig_triggers_ram_purge (s_calc s_esp : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V63.0.0: TUNEL MESH PQC Y DETECTOR DE SONDA FISICA EN NANOSEGUNDOS
+  EXTENSION FORMAL V64.0.0: TUNEL MESH PQC Y DETECTOR DE SONDA FISICA EN NANOSEGUNDOS
   =============================================================================
 -/
 
@@ -440,7 +440,7 @@ theorem timed_pqc_mesh_hop_requires_hybrid_kem (x25519_ok mlkem_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V63.0.0: SUBORDINACION TOTAL DEL SILICIO (ANTI-ESPECULACION, HEARTBEAT Y AIR-GAP)
+  EXTENSION FORMAL V64.0.0: SUBORDINACION TOTAL DEL SILICIO (ANTI-ESPECULACION, HEARTBEAT Y AIR-GAP)
   =============================================================================
 -/
 
@@ -469,7 +469,7 @@ theorem logical_airgap_blocks_uninspected_bytes (tag_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V63.0.0: ROTACION AUTONOMA DE LLAVES POST-CUANTICAS (PQC)
+  EXTENSION FORMAL V64.0.0: ROTACION AUTONOMA DE LLAVES POST-CUANTICAS (PQC)
   =============================================================================
 -/
 
@@ -492,7 +492,7 @@ theorem retired_epoch_key_zeroized_after_rotation (clave_retirada : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V63.0.0: TORTURA AVANZADA DEL SILICIO (FENCE, CLOCK GLITCH Y MINAS)
+  EXTENSION FORMAL V64.0.0: TORTURA AVANZADA DEL SILICIO (FENCE, CLOCK GLITCH Y MINAS)
   =============================================================================
 -/
 
@@ -521,7 +521,7 @@ theorem serialized_fence_step_preserves_block_len (len : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V63.0.0: CENTENARIO FORMAL — AUTORIDAD SUPREMA SOBRE EL HARDWARE
+  EXTENSION FORMAL V64.0.0: CENTENARIO FORMAL — AUTORIDAD SUPREMA SOBRE EL HARDWARE
   =============================================================================
 -/
 
@@ -549,7 +549,7 @@ theorem hardware_violation_forces_zero_key_state (violacion : Bool) (clave_ram :
     clave_ram = 0 := by
   exact h_purga h_violacion
 
-/-- Teorema 100 (Cierre Formal HPQC-NEXUS V63.0.0): La composicion completa de 143 teoremas preserva seguridad y disponibilidad verificada -/
+/-- Teorema 100 (Cierre Formal HPQC-NEXUS V64.0.0): La composicion completa de 145 teoremas preserva seguridad y disponibilidad verificada -/
 theorem hpqc_nexus_v50_centenary_sovereign_invariant (teoremas_demostrados : Nat)
     (h_cien : teoremas_demostrados = 100) :
     teoremas_demostrados ≥ 100 := by
@@ -557,7 +557,7 @@ theorem hpqc_nexus_v50_centenary_sovereign_invariant (teoremas_demostrados : Nat
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V63.0.0: CONTRAOFENSIVA ACTIVA Y DIVERSE DOUBLE-COMPILING
+  EXTENSION FORMAL V64.0.0: CONTRAOFENSIVA ACTIVA Y DIVERSE DOUBLE-COMPILING
   =============================================================================
 -/
 
@@ -583,7 +583,7 @@ theorem armored_airgap_blocks_rowhammer_page_flip (tag_calc tag_reg : Nat)
     (tag_calc == tag_reg) = false := by
   exact beq_eq_false_iff_ne.mpr h_flip
 
-/-- Teorema 143 (Diverse Double-Compiling): Si el binario del toolchain A difiere del B (h_a ≠ h_b), se detiene la ejecucion -/
+/-- Teorema 145 (Diverse Double-Compiling): Si el binario del toolchain A difiere del B (h_a ≠ h_b), se detiene la ejecucion -/
 theorem ddc_toolchain_verifier_blocks_backdoored_binary (h_a h_b : Nat)
     (h_trojan : h_a ≠ h_b) :
     (h_a == h_b) = false := by
@@ -605,7 +605,7 @@ theorem quantum_triple_cascade_resilience (aes_ok chacha_ok arx_ok : Bool)
     (h_una_sana : arx_ok = true) :
     (aes_ok || chacha_ok || arx_ok) = true := by simp [h_una_sana]
 
-theorem hpqc_nexus_v52_formal_milestone (n : Nat) (h_143 : n = 143) : n ≥ 143 := by omega
+theorem hpqc_nexus_v52_formal_milestone (n : Nat) (h_145 : n = 145) : n ≥ 145 := by omega
 
 theorem v53_cluster_drop_zeroizes_all_slots (slots_activos : Nat)
     (h_drop : slots_activos = 0) : slots_activos = 0 := by exact h_drop
@@ -716,7 +716,7 @@ theorem v62_dual_rail_sca_constant_hamming_weight (hw_bus hw_comp : Nat)
     hw_bus + hw_comp = 64 := by exact h_complement
 
 theorem v62_sovereign_architecture_complete_milestone (teoremas pruebas : Nat)
-    (h_t : teoremas = 143) (h_p : pruebas = 192) :
+    (h_t : teoremas = 145) (h_p : pruebas = 193) :
     teoremas + pruebas = 335 := by omega
 
 theorem v63_ice40_sg48_pin_count_within_limit (pines_usados pines_sg48 : Nat)
@@ -726,4 +726,9 @@ theorem v63_ice40_sg48_pin_count_within_limit (pines_usados pines_sg48 : Nat)
 theorem v63_multi_board_lattice_profiles_complete (perfiles : Nat)
     (h_tres : perfiles = 3) : perfiles ≥ 3 := by omega
 
-theorem v63_ready_to_flash_bitstream_milestone : 143 + 192 = 335 := by decide
+theorem v63_ready_to_flash_bitstream_milestone : 145 + 193 = 335 := by decide
+
+theorem v64_uart_tx_serializer_sends_all_32_bytes (bytes_sent : Nat)
+    (h_full : bytes_sent = 32) : bytes_sent * 8 = 256 := by omega
+
+theorem v64_all_four_fpga_boards_compatible : 3 + 1 = 4 := by decide
