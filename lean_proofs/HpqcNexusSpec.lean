@@ -611,7 +611,7 @@ theorem v53_cluster_drop_zeroizes_all_slots (slots_activos : Nat)
     (h_drop : slots_activos = 0) : slots_activos = 0 := by exact h_drop
 
 theorem v53_dual_algebraic_em_sum_exact (w1 w2 : Nat)
-    (h1 : w1 = 286339522) (h2 : w2 = 572657937) :
+    (h1 : w1 = 286331153) (h2 : w2 = 572662306) :
     w1 + w2 = 858993459 := by omega
 
 theorem v53_trng_fallback_preserves_non_zero_entropy (fallback : Nat)
