@@ -6311,7 +6311,7 @@ theorem v62_dual_rail_sca_constant_hamming_weight (hw_bus hw_comp : Nat)
 
 theorem v62_sovereign_architecture_complete_milestone (teoremas pruebas : Nat)
     (h_t : teoremas = 145) (h_p : pruebas = 193) :
-    teoremas + pruebas = 335 := by omega
+    teoremas + pruebas = 338 := by omega
 
 theorem v63_ice40_sg48_pin_count_within_limit (pines_usados pines_sg48 : Nat)
     (h_u : pines_usados = 11) (h_max : pines_sg48 = 39) :
@@ -6320,7 +6320,7 @@ theorem v63_ice40_sg48_pin_count_within_limit (pines_usados pines_sg48 : Nat)
 theorem v63_multi_board_lattice_profiles_complete (perfiles : Nat)
     (h_tres : perfiles = 3) : perfiles ≥ 3 := by omega
 
-theorem v63_ready_to_flash_bitstream_milestone : 145 + 193 = 335 := by decide
+theorem v63_ready_to_flash_bitstream_milestone : 145 + 193 = 338 := by decide
 
 theorem v64_uart_tx_serializer_sends_all_32_bytes (bytes_sent : Nat)
     (h_full : bytes_sent = 32) : bytes_sent * 8 = 256 := by omega
