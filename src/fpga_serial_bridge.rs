@@ -105,3 +105,29 @@ pub fn run_fpga_bridge_session(
         digest_prefix: pref,
     })
 }
+
+/// Envia la orden de borrado fisico inmediato (0xFF) hacia la placa FPGA (real o "sim")
+pub fn trigger_fpga_emergency_purge(port: &str, auth_key: &[u8; 32]) -> Result<bool, &'static str> {
+    let mut gate = PerimeterAntiReplayGate::new(256);
+    let purge_frame = FpgaUartFrame {
+        command: FpgaCommand::EmergencyZeroizePurge,
+        sequence: 99,
+        payload: Vec::new(),
+    };
+    let wire_purge = purge_frame.encode_wire(auth_key)?;
+    if port == "sim" {
+        let dec = FpgaUartFrame::decode_and_verify_wire(&wire_purge, 25, auth_key, &mut gate)?;
+        Ok(dec.command == FpgaCommand::EmergencyZeroizePurge)
+    } else {
+        #[cfg(target_os = "linux")]
+        {
+            let mut serial = open_posix_serial_115200(port)?;
+            serial.write_all(&wire_purge).map_err(|_| "ERR_SERIAL_WRITE_PURGE")?;
+            Ok(true)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            Err("ERR_SERIAL_POSIX_ONLY_ON_LINUX")
+        }
+    }
+}

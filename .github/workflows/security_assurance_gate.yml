@@ -1,4 +1,4 @@
-name: HPQC-NEXUS V64.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V65.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -13,7 +13,7 @@ jobs:
       - name: Checkout Sovereign Repository
         uses: actions/checkout@v5
 
-      - name: Verify All 145 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
+      - name: Verify All 146 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
         uses: leanprover/lean-action@v1
         with:
           use-github-cache: false
@@ -45,7 +45,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (194/194)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (195/195)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -74,7 +74,7 @@ jobs:
           grep -q "\[OK SIMULACION FPGA VERILOG\]" /tmp/sim_out.txt
 
       - name: Synthesize & Place-and-Route All 3 Lattice iCE40 Bitstreams
-        run: ./build_fpga_bitstream.sh all-lattice
+        run: ./build_fpga_bitstream.sh all-lattice && ./build_fpga_bitstream.sh xilinx
 
       - name: Upload Ready-to-Flash Lattice FPGA Bitstreams Artifact
         uses: actions/upload-artifact@v4

@@ -16,6 +16,14 @@ module hpqc_fpga_top #(
     wire diode_zeroize; wire tamper_latched; wire efuse_burn;
     wire silicon_destroyed; wire ram_crowbar_n; wire selective_wipe;
 
+    // Estabilizador de encendido (1024 ciclos) contra picos de carga de capacitores al conectar USB
+    reg [10:0] por_cnt;
+    wire por_rails_stable = por_cnt[10];
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) por_cnt <= 11'd0;
+        else if (!por_rails_stable) por_cnt <= por_cnt + 11'd1;
+    end
+
     wire cmd_emergency_purge = frame_valid && (cmd_opcode == 8'hFF);
     wire global_zeroize = !rst_n || diode_zeroize || silicon_destroyed || !ram_crowbar_n || cmd_emergency_purge;
     assign system_zeroized_alarm = global_zeroize;
@@ -53,17 +61,17 @@ module hpqc_fpga_top #(
         .lfsr_noise_seed(64'hCAFEBABE12345678 ^ frame_seq), .dummy_load_bus(sca_dummy_load_bus), .shadow_complement_bus(sca_shadow_complement_bus)
     );
     hpqc_data_diode u_diode (
-        .clk(clk), .rst_n(rst_n), .chassis_tamper_in(chassis_tamper_in),
+        .clk(clk), .rst_n(rst_n), .chassis_tamper_in(chassis_tamper_in && por_rails_stable),
         .flight_to_comms_valid(arx_done && !global_zeroize), .flight_to_comms_data(arx_digest[63:0]),
         .comms_reverse_write_attempt(1'b0), .comms_tx_valid(comms_tx_valid), .comms_tx_data(comms_tx_data),
         .reverse_attack_alarm(), .electrical_zeroize_pulse(diode_zeroize), .tamper_latched(tamper_latched)
     );
     hpqc_photonic_canary_efuse u_canary (
-        .clk(clk), .rst_n(rst_n), .photon_sensor_hit(photon_sensor_hit), .thermal_shock_alarm(thermal_shock_alarm),
+        .clk(clk), .rst_n(rst_n), .photon_sensor_hit(photon_sensor_hit && por_rails_stable), .thermal_shock_alarm(thermal_shock_alarm && por_rails_stable),
         .voltage_glitch_alarm(!vdd_critical_drop_n), .efuse_capacitor_burn_pulse(efuse_burn), .silicon_cell_destroyed(silicon_destroyed)
     );
     hpqc_voltage_drop_ram_burner u_burner (
-        .clk(clk), .rst_n(rst_n), .vdd_critical_drop_n(vdd_critical_drop_n), .vdd_brownout_warning_n(vdd_brownout_warning_n),
+        .clk(clk), .rst_n(rst_n), .vdd_critical_drop_n(vdd_critical_drop_n || !por_rails_stable), .vdd_brownout_warning_n(vdd_brownout_warning_n),
         .signed_trigger_valid(1'b1), .hw_bus_request(alu_busy), .selective_volatile_wipe(selective_wipe), .ram_zeroize_crowbar_n(ram_crowbar_n)
     );
 endmodule

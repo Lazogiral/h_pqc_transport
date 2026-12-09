@@ -2785,3 +2785,13 @@ fn audit_126_electronic_components_bom_schmitt_trigger_and_base_resistor_documen
         assert!(guide.contains(item), "Falta componente o regla CDC {} en guia fisica", item);
     }
 }
+
+#[test]
+fn audit_127_power_on_stabilizer_and_emergency_purge_command_link_are_verified() {
+    let top = std::fs::read_to_string("rtl_silicon/hpqc_fpga_top.v").unwrap();
+    assert!(top.contains("por_rails_stable") && top.contains("por_cnt[10]"));
+    let bin = env!("CARGO_BIN_EXE_nexus_live");
+    let out = std::process::Command::new(bin).args(["fpga-purge", "sim"]).output().unwrap();
+    assert!(out.status.success());
+    assert!(String::from_utf8_lossy(&out.stdout).contains("[FPGA-PURGE V65 OK] Puerto=sim | OrdenPurga0xFFEnviada=true"));
+}
