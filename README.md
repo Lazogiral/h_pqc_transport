@@ -1,8 +1,8 @@
-# HPQC-NEXUS V69.0.0 — Arquitectura Soberana de Transporte Post-Cuántico, Silicio Propio en FPGA, Síntesis Abierta y Gobernanza Anti-Suicidio
+# HPQC-NEXUS V70.0.0 — Arquitectura Soberana de Transporte Post-Cuántico, Silicio Propio en FPGA, Síntesis Abierta y Gobernanza Anti-Suicidio
 
 **Nota de Transparencia Técnica:** Este proyecto es una arquitectura de ingeniería y verificación formal desarrollada y auditada internamente. **No posee validación ni sello oficial emitido por ningún organismo externo (NIST, NIAP, Common Criteria ni OTAN).** Toda garantía descrita en este repositorio corresponde exclusivamente a pruebas automatizadas, simulación RTL, síntesis real de hardware abierto, verificación continua en GitHub Actions y demostraciones formales ejecutadas sobre el código fuente.
 
-## Evidencia Técnica y Verificaciones Ejecutadas (`V69.0.0` — 3/3 Pipelines en Verde en CI)
+## Evidencia Técnica y Verificaciones Ejecutadas (`V70.0.0` — 3/3 Pipelines en Verde en CI)
 * **195 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
   * `124` pruebas de seguridad criptográfica, firmas de umbral TSS 2-de-3, Chaos Engineering al 50% de destrucción física (`Zeroize + Drop`), candados perimetrales anti-depuración, protocolo binario UART/FPGA, puente serie agnóstico, generador de tráfico malicioso UART y auditoría de circuitos RTL (`tests/security_audit.rs`).
   * `35` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core` (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`).
@@ -11,4 +11,4 @@
   * **10 módulos Verilog sintetizables puros:** Controlador UART (`hpqc_uart_rx_tx.v`), analizador determinista con temporizador físico y límite de `64` bytes (`hpqc_frame_parser_fsm.v`), núcleo criptográfico `ARX-256` segmentado (`hpqc_arx_256_core.v`), ecualizador de energía Dual-Rail de peso de Hamming constante (`hpqc_sca_power_equalizer.v`), diodo de datos unidireccional (`hpqc_data_diode.v`), canario fotónico/térmico (`hpqc_photonic_canary_efuse.v`), detector de caída de voltaje en 1 ciclo de reloj (`hpqc_voltage_drop_ram_burner.v`), módulo superior (`hpqc_fpga_top.v`), envoltorio físico de 11 pines (`hpqc_icebreaker_board_top.v`) y banco de pruebas (`tb_hpqc_fpga_sovereign.v`).
   * **3 *Bitstreams* Reales Listos para Grabar (`Yosys + nextpnr-ice40 + icepack`):** Generados y verificados automáticamente en CI para **Lattice iCEBreaker (`hpqc_icebreaker.bin`)**, **Lattice UPduino v3.1 (`hpqc_upduino3.bin`)** y **Lattice iCE40HX8K (`hpqc_hx8k.bin`)**, más soporte `.xdc` para **Xilinx Artix-7**.
 * **Verificación Formal en Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):**
-  * **152/152 teoremas formales demostrados** sin `sorry` bajo Lean 4 `v4.14.0`.
+  * **154/154 teoremas formales demostrados** sin `sorry` bajo Lean 4 `v4.14.0`.

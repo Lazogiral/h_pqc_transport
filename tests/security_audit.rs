@@ -2844,8 +2844,22 @@ fn audit_134_continuous_sca_equalizer_pmod_gnd_shield_and_rc_calculus_verified()
     let sca = std::fs::read_to_string("rtl_silicon/hpqc_sca_power_equalizer.v").unwrap();
     let ice_top = std::fs::read_to_string("rtl_silicon/hpqc_icebreaker_board_top.v").unwrap();
     let xil_top = std::fs::read_to_string("rtl_silicon/hpqc_xilinx_board_top.v").unwrap();
-    assert!(sca.contains("lfsr_state <= {lfsr_state[62:0], feedback}"));
+    assert!(sca.contains("lfsr_a <= {lfsr_a[62:0], fb_a}") && sca.contains("lfsr_b <= {lfsr_b[62:0], fb_b}"));
     assert!(ice_top.contains("pmod_unused_gnd = 4'b0000") && xil_top.contains("pmod_unused_gnd = 4'b0000"));
     let out = std::process::Command::new("python3").arg("formal_sympy_calculus_audit.py").output().unwrap();
     assert!(out.status.success());
+}
+
+#[test]
+fn audit_135_traffic_morphing_constant_256b_and_thermal_jitter_bounds_verified() {
+    use h_pqc_transport::traffic_morphing_jitter::{MorphedFrameKind, ThermalTrafficMorpher, MORPHED_PACKET_SIZE};
+    let morpher = ThermalTrafficMorpher::new(150, 950);
+    let real_pkt = morpher.morph_frame(MorphedFrameKind::TacticalPayload, b"TELEMETRIA_CIFRADA").unwrap();
+    let chaff_pkt = morpher.morph_frame(MorphedFrameKind::ThermalWhiteNoiseChaff, &[]).unwrap();
+    assert_eq!(real_pkt.len(), MORPHED_PACKET_SIZE);
+    assert_eq!(chaff_pkt.len(), MORPHED_PACKET_SIZE);
+    for _ in 0..32 {
+        let j = morpher.sample_thermal_jitter_us().unwrap();
+        assert!((150..=950).contains(&j));
+    }
 }
