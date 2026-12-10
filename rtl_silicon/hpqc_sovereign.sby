@@ -1,0 +1,27 @@
+[tasks]
+prove
+bmc
+
+[options]
+prove: mode prove
+prove: depth 16
+bmc: mode bmc
+bmc: depth 24
+
+[engines]
+smtbmc z3
+
+[script]
+read -formal hpqc_formal_sva.sv hpqc_uart_rx_tx.v hpqc_frame_parser_fsm.v hpqc_arx_256_core.v hpqc_sca_power_equalizer.v hpqc_data_diode.v hpqc_photonic_canary_efuse.v hpqc_voltage_drop_ram_burner.v hpqc_fpga_top.v
+prep -top hpqc_formal_sva
+
+[files]
+rtl_silicon/hpqc_formal_sva.sv
+rtl_silicon/hpqc_uart_rx_tx.v
+rtl_silicon/hpqc_frame_parser_fsm.v
+rtl_silicon/hpqc_arx_256_core.v
+rtl_silicon/hpqc_sca_power_equalizer.v
+rtl_silicon/hpqc_data_diode.v
+rtl_silicon/hpqc_photonic_canary_efuse.v
+rtl_silicon/hpqc_voltage_drop_ram_burner.v
+rtl_silicon/hpqc_fpga_top.v

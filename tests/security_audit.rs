@@ -2812,3 +2812,12 @@ fn audit_130_windows_com_port_bridge_and_powershell_setup_script_are_ready() {
     assert!(bridge.contains("target_os = \"windows\"") && bridge.contains("BAUD=115200"));
     assert!(ps1.contains("COM3") && ps1.contains("iceprog") && ps1.contains("fpga-net-link"));
 }
+
+#[test]
+fn audit_131_symbiyosys_and_formal_verilog_gate_assertions_are_configured() {
+    let sva = std::fs::read_to_string("rtl_silicon/hpqc_formal_sva.sv").unwrap();
+    let sby = std::fs::read_to_string("rtl_silicon/hpqc_sovereign.sby").unwrap();
+    assert!(sva.contains("assert ((sca_dummy ^ sca_comp) == 64'hFFFFFFFFFFFFFFFF);"));
+    assert!(sva.contains("assert (comms_tx_valid == 1'b0);"));
+    assert!(sby.contains("smtbmc z3") && sby.contains("hpqc_formal_sva"));
+}

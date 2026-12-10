@@ -194,7 +194,7 @@ dependencies = [
 
 [[package]]
 name = "hpqc-core"
-version = "66.0.0"
+version = "67.0.0"
 dependencies = [
  "aes-gcm",
  "ed25519-dalek",
