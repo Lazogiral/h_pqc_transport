@@ -9,3 +9,7 @@ set_io -pullup yes vdd_critical_drop_n G1
 set_io -pullup yes vdd_brownout_warning_n E1
 set_io led_zeroized_alarm_n J11
 set_io led_comms_tx_valid_n K11
+set_io pmod_unused_gnd[0] D1
+set_io pmod_unused_gnd[1] C1
+set_io pmod_unused_gnd[2] B1
+set_io pmod_unused_gnd[3] A1

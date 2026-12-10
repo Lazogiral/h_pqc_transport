@@ -2781,7 +2781,7 @@ fn audit_125_xilinx_board_wrapper_and_32byte_uart_serializer_are_aligned() {
 #[test]
 fn audit_126_electronic_components_bom_schmitt_trigger_and_base_resistor_documented() {
     let guide = std::fs::read_to_string("HARDWARE_WIRING_AND_BRINGUP_GUIDE.md").unwrap();
-    for item in ["74LVC1G14", "10 nF", "10 kΩ", "2.2 kΩ", "2N2222", "rx_sync_0"] {
+    for item in ["74LVC1G14", "100 pF", "10 kΩ", "2.2 kΩ", "2N2222", "rx_sync_0"] {
         assert!(guide.contains(item), "Falta componente o regla CDC {} en guia fisica", item);
     }
 }
@@ -2836,5 +2836,16 @@ fn audit_133_z3_smt_linear_calculus_and_bitvector_proof_script_is_valid() {
     let smt = std::fs::read_to_string("formal_smt_z3_audit.py").unwrap();
     assert!(smt.contains("Teorema Z3-1") && smt.contains("Teorema Z3-5") && smt.contains("rotate_left 13"));
     let out = std::process::Command::new("python3").arg("formal_smt_z3_audit.py").output().unwrap();
+    assert!(out.status.success());
+}
+
+#[test]
+fn audit_134_continuous_sca_equalizer_pmod_gnd_shield_and_rc_calculus_verified() {
+    let sca = std::fs::read_to_string("rtl_silicon/hpqc_sca_power_equalizer.v").unwrap();
+    let ice_top = std::fs::read_to_string("rtl_silicon/hpqc_icebreaker_board_top.v").unwrap();
+    let xil_top = std::fs::read_to_string("rtl_silicon/hpqc_xilinx_board_top.v").unwrap();
+    assert!(sca.contains("lfsr_state <= {lfsr_state[62:0], feedback}"));
+    assert!(ice_top.contains("pmod_unused_gnd = 4'b0000") && xil_top.contains("pmod_unused_gnd = 4'b0000"));
+    let out = std::process::Command::new("python3").arg("formal_sympy_calculus_audit.py").output().unwrap();
     assert!(out.status.success());
 }

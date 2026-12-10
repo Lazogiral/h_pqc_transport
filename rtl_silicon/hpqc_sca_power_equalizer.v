@@ -1,4 +1,4 @@
-// HPQC-NEXUS V62.0.0 - Equalizador Dual-Rail Complementario de Peso de Hamming Constante (64 bits/ciclo)
+// HPQC-NEXUS V69.0.0 - Ecualizador de Consumo Electrico Plano (Reposo + Calculo Dual-Rail)
 module hpqc_sca_power_equalizer (
     input  wire        clk,
     input  wire        rst_n,
@@ -6,19 +6,21 @@ module hpqc_sca_power_equalizer (
     input  wire [63:0] alu_switching_delta,
     input  wire [63:0] lfsr_noise_seed,
     output reg  [63:0] dummy_load_bus,
-    output reg  [63:0] shadow_complement_bus
+    output wire [63:0] shadow_complement_bus
 );
-    wire [63:0] next_bus = crypto_alu_active
-        ? ~(alu_switching_delta ^ lfsr_noise_seed)
-        : ({dummy_load_bus[62:0], dummy_load_bus[63] ^ dummy_load_bus[61]} ^ 64'hFFFFFFFFFFFFFFFF);
+    reg [63:0] lfsr_state;
+    wire feedback = lfsr_state[63] ^ lfsr_state[62] ^ lfsr_state[60] ^ lfsr_state[59];
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            dummy_load_bus        <= 64'h55555555AAAAAAAA;
-            shadow_complement_bus <= ~64'h55555555AAAAAAAA;
+            lfsr_state     <= 64'h9E3779B97F4A7C15;
+            dummy_load_bus <= 64'h5555555555555555;
         end else begin
-            dummy_load_bus        <= next_bus;
-            shadow_complement_bus <= ~next_bus;
+            lfsr_state <= {lfsr_state[62:0], feedback} ^ (crypto_alu_active ? alu_switching_delta : 64'h0);
+            dummy_load_bus <= lfsr_state ^ lfsr_noise_seed;
         end
     end
+
+    // Bus complementario estricto: peso de Hamming constante de 64 bits en cada ciclo
+    assign shadow_complement_bus = ~dummy_load_bus;
 endmodule

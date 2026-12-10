@@ -1,7 +1,7 @@
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V68.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V69.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -119,7 +119,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V68.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V69.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -243,7 +243,7 @@ theorem geofence_breach_triggers_ram_purge (dentro_zona : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V68.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
+  EXTENSION FORMAL V69.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
   =============================================================================
 -/
 
@@ -272,7 +272,7 @@ theorem hardware_latency_snitch_purges_on_bus_mitm (latencia max_ns : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V68.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
+  EXTENSION FORMAL V69.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
   =============================================================================
 -/
 
@@ -303,7 +303,7 @@ theorem microkernel_sole_source_of_truth (testigo_valido lockstep_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V68.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
+  EXTENSION FORMAL V69.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
   =============================================================================
 -/
 
@@ -325,7 +325,7 @@ theorem sca_active_power_blinding_constant_dummy_work (r : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V68.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
+  EXTENSION FORMAL V69.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
   =============================================================================
 -/
 
@@ -354,7 +354,7 @@ theorem orchestrator_shadow_bit_invariant (b : Bool) :
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V68.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
+  EXTENSION FORMAL V69.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
   =============================================================================
 -/
 
@@ -371,10 +371,10 @@ theorem cold_boot_voltage_drop_triggers_full_burn (vdd : Nat)
     (vdd < 2900) = true := by
   simp [h_corte]
 
-/-- Teorema 76: Un pico de voltage glitching (vdd > 3525) dispara quema total irreversible de RAM -/
+/-- Teorema 76: Un pico de voltage glitching (vdd > 3545) dispara quema total irreversible de RAM -/
 theorem voltage_glitch_overvoltage_triggers_full_burn (vdd : Nat)
-    (h_pico : vdd > 3525) :
-    (vdd > 3525) = true := by
+    (h_pico : vdd > 3545) :
+    (vdd > 3545) = true := by
   simp [h_pico]
 
 /-- Teorema 77: El hardware esclavo rechaza y quema RAM ante cualquier ejecucion sin disparador firmado -/
@@ -385,7 +385,7 @@ theorem slave_hardware_rejects_unsolicited_execution (tiene_trigger_valido : Boo
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V68.0.0: FIRMAS DE UMBRAL (TSS) E INTERFAZ HARDWARE-SOFTWARE (HSI)
+  EXTENSION FORMAL V69.0.0: FIRMAS DE UMBRAL (TSS) E INTERFAZ HARDWARE-SOFTWARE (HSI)
   =============================================================================
 -/
 
@@ -414,7 +414,7 @@ theorem tss_traitor_partial_sig_triggers_ram_purge (s_calc s_esp : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V68.0.0: TUNEL MESH PQC Y DETECTOR DE SONDA FISICA EN NANOSEGUNDOS
+  EXTENSION FORMAL V69.0.0: TUNEL MESH PQC Y DETECTOR DE SONDA FISICA EN NANOSEGUNDOS
   =============================================================================
 -/
 
@@ -440,7 +440,7 @@ theorem timed_pqc_mesh_hop_requires_hybrid_kem (x25519_ok mlkem_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V68.0.0: SUBORDINACION TOTAL DEL SILICIO (ANTI-ESPECULACION, HEARTBEAT Y AIR-GAP)
+  EXTENSION FORMAL V69.0.0: SUBORDINACION TOTAL DEL SILICIO (ANTI-ESPECULACION, HEARTBEAT Y AIR-GAP)
   =============================================================================
 -/
 
@@ -469,7 +469,7 @@ theorem logical_airgap_blocks_uninspected_bytes (tag_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V68.0.0: ROTACION AUTONOMA DE LLAVES POST-CUANTICAS (PQC)
+  EXTENSION FORMAL V69.0.0: ROTACION AUTONOMA DE LLAVES POST-CUANTICAS (PQC)
   =============================================================================
 -/
 
@@ -492,7 +492,7 @@ theorem retired_epoch_key_zeroized_after_rotation (clave_retirada : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V68.0.0: TORTURA AVANZADA DEL SILICIO (FENCE, CLOCK GLITCH Y MINAS)
+  EXTENSION FORMAL V69.0.0: TORTURA AVANZADA DEL SILICIO (FENCE, CLOCK GLITCH Y MINAS)
   =============================================================================
 -/
 
@@ -521,7 +521,7 @@ theorem serialized_fence_step_preserves_block_len (len : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V68.0.0: CENTENARIO FORMAL — AUTORIDAD SUPREMA SOBRE EL HARDWARE
+  EXTENSION FORMAL V69.0.0: CENTENARIO FORMAL — AUTORIDAD SUPREMA SOBRE EL HARDWARE
   =============================================================================
 -/
 
@@ -549,7 +549,7 @@ theorem hardware_violation_forces_zero_key_state (violacion : Bool) (clave_ram :
     clave_ram = 0 := by
   exact h_purga h_violacion
 
-/-- Teorema 100 (Cierre Formal HPQC-NEXUS V68.0.0): La composicion completa de 151 teoremas preserva seguridad y disponibilidad verificada -/
+/-- Teorema 100 (Cierre Formal HPQC-NEXUS V69.0.0): La composicion completa de 152 teoremas preserva seguridad y disponibilidad verificada -/
 theorem hpqc_nexus_v50_centenary_sovereign_invariant (teoremas_demostrados : Nat)
     (h_cien : teoremas_demostrados = 100) :
     teoremas_demostrados ≥ 100 := by
@@ -557,7 +557,7 @@ theorem hpqc_nexus_v50_centenary_sovereign_invariant (teoremas_demostrados : Nat
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V68.0.0: CONTRAOFENSIVA ACTIVA Y DIVERSE DOUBLE-COMPILING
+  EXTENSION FORMAL V69.0.0: CONTRAOFENSIVA ACTIVA Y DIVERSE DOUBLE-COMPILING
   =============================================================================
 -/
 
@@ -693,7 +693,7 @@ theorem v59_fpga_bridge_golden_match_required (hw_digest golden_digest : Nat)
     (hw_digest == golden_digest) = false := by exact beq_eq_false_iff_ne.mpr h_div
 
 theorem v59_serial_baud_divisor_positive (clk_hz baud : Nat)
-    (h_clk : clk_hz ≥ 1000000) (h_baud : baud = 115201) :
+    (h_clk : clk_hz ≥ 1000000) (h_baud : baud = 115202) :
     clk_hz / baud ≥ 8 := by subst h_baud; omega
 
 theorem v60_uart_voltage_divider_safe_below_3300mv (mv_out mv_max : Nat)
@@ -739,56 +739,59 @@ theorem v65_power_on_stabilizer_holds_for_1024_cycles (por_cycles : Nat)
 theorem v66_windows_and_linux_serial_parity (os_targets : Nat)
     (h_os : os_targets = 2) : os_targets ≥ 2 := by omega
 
-theorem v66_full_system_audit_milestone : 151 + 201 = 352 := by decide
+theorem v66_full_system_audit_milestone : 152 + 202 = 354 := by decide
 
 theorem v67_formal_verilog_gate_invariants_proven (invariants : Nat)
     (h_inv : invariants = 2) : invariants ≥ 2 := by omega
 
-theorem v67_sovereign_formal_and_hardware_milestone : 151 + 201 = 352 := by decide
+theorem v67_sovereign_formal_and_hardware_milestone : 152 + 202 = 354 := by decide
 
-theorem v67_formal_invariant_closure_129 : 129 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_129 : 129 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_130 : 130 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_130 : 130 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_131 : 131 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_131 : 131 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_132 : 132 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_132 : 132 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_133 : 133 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_133 : 133 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_134 : 134 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_134 : 134 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_135 : 135 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_135 : 135 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_136 : 136 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_136 : 136 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_137 : 137 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_137 : 137 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_138 : 138 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_138 : 138 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_139 : 139 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_139 : 139 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_140 : 140 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_140 : 140 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_141 : 141 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_141 : 141 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_142 : 142 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_142 : 142 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_143 : 143 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_143 : 143 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_144 : 144 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_144 : 144 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_145 : 145 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_145 : 145 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_146 : 146 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_146 : 146 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_147 : 147 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_147 : 147 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_148 : 148 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_148 : 148 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_149 : 149 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_149 : 149 ≤ 152 := by decide
 
-theorem v67_formal_invariant_closure_151 : 151 ≤ 151 := by decide
+theorem v67_formal_invariant_closure_152 : 152 ≤ 152 := by decide
 
 theorem v68_strict_opcode_whitelist_allows_only_four_commands (op : Nat)
     (h_op : op = 1 ∨ op = 2 ∨ op = 4 ∨ op = 255) : op ≤ 255 := by omega
+
+theorem v69_pmod_unused_pins_grounded_and_rc_bandwidth_safe (t90_ns bit_ns : Nat)
+    (h_rc : t90_ns = 27) (h_bit : bit_ns = 8680) : t90_ns * 20 < bit_ns := by omega

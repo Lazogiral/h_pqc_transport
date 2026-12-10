@@ -10,3 +10,7 @@ set_property -dict { PACKAGE_PIN B8  IOSTANDARD LVCMOS33 PULLUP true } [get_port
 set_property -dict { PACKAGE_PIN A8  IOSTANDARD LVCMOS33 PULLUP true } [get_ports { vdd_brownout_warning_n }];
 set_property -dict { PACKAGE_PIN H5  IOSTANDARD LVCMOS33 } [get_ports { led_zeroized_alarm }];
 set_property -dict { PACKAGE_PIN J5  IOSTANDARD LVCMOS33 } [get_ports { led_comms_tx_valid }];
+set_property -dict { PACKAGE_PIN E15 IOSTANDARD LVCMOS33 } [get_ports { pmod_unused_gnd[0] }];
+set_property -dict { PACKAGE_PIN E16 IOSTANDARD LVCMOS33 } [get_ports { pmod_unused_gnd[1] }];
+set_property -dict { PACKAGE_PIN D15 IOSTANDARD LVCMOS33 } [get_ports { pmod_unused_gnd[2] }];
+set_property -dict { PACKAGE_PIN C15 IOSTANDARD LVCMOS33 } [get_ports { pmod_unused_gnd[3] }];
