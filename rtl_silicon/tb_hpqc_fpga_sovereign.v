@@ -25,7 +25,7 @@ module tb_hpqc_fpga_sovereign;
 
     integer k;
     initial begin
-        #100; rst_n = 1; #100;
+        #100; rst_n = 1; repeat (1030) @(posedge clk); #100;
         if ((sca_bus ^ sca_comp) !== 64'hFFFFFFFFFFFFFFFF) begin $display("FALLO: Peso Hamming SCA"); $finish(1); end
         send_uart_byte(8'hA5); send_uart_byte(8'h5A); send_uart_byte(8'd32); send_uart_byte(8'h01);
         for (k = 0; k < 7; k = k + 1) send_uart_byte(8'h00); send_uart_byte(8'h01);
