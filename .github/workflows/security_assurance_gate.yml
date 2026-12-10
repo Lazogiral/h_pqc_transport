@@ -77,7 +77,7 @@ jobs:
         run: ./build_fpga_bitstream.sh all-lattice && ./build_fpga_bitstream.sh xilinx
 
       - name: Upload Ready-to-Flash Lattice FPGA Bitstreams Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: hpqc-nexus-v63-lattice-bitstreams
           path: target/fpga_bitstream/*.bin
