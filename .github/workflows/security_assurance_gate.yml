@@ -69,7 +69,7 @@ jobs:
 
       - name: Run FPGA Sovereign RTL Simulation Testbench
         run: |
-          iverilog -g2022 -o /tmp/sim_fpga rtl_silicon/*.v
+          iverilog -g2012 -o /tmp/sim_fpga rtl_silicon/*.v
           vvp /tmp/sim_fpga | tee /tmp/sim_out.txt
           grep -q "\[OK SIMULACION FPGA VERILOG\]" /tmp/sim_out.txt
 
