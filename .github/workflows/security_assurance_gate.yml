@@ -1,5 +1,8 @@
 name: HPQC-NEXUS V70.0.0 Sovereign Multi-Domain Assurance Gate
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
 on:
   push:
     branches: [ "main" ]
@@ -84,7 +87,7 @@ jobs:
         run: ./build_fpga_bitstream.sh all-lattice && ./build_fpga_bitstream.sh xilinx
 
       - name: Upload Ready-to-Flash Lattice FPGA Bitstreams Artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: hpqc-nexus-v63-lattice-bitstreams
           path: target/fpga_bitstream/*.bin
