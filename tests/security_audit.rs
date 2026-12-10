@@ -2821,3 +2821,20 @@ fn audit_131_symbiyosys_and_formal_verilog_gate_assertions_are_configured() {
     assert!(sva.contains("assert (comms_tx_valid == 1'b0);"));
     assert!(sby.contains("smtbmc z3") && sby.contains("hpqc_formal_sva"));
 }
+
+#[test]
+fn audit_132_strict_opcode_whitelist_blocks_all_debug_or_undocumented_opcodes() {
+    use h_pqc_transport::fpga_uart_protocol::is_strict_production_opcode_allowed;
+    for op in 0u8..=255u8 {
+        let allowed = is_strict_production_opcode_allowed(op);
+        assert_eq!(allowed, matches!(op, 0x01 | 0x02 | 0x04 | 0xFF), "Opcode no autorizado activo: 0x{:02X}", op);
+    }
+}
+
+#[test]
+fn audit_133_z3_smt_linear_calculus_and_bitvector_proof_script_is_valid() {
+    let smt = std::fs::read_to_string("formal_smt_z3_audit.py").unwrap();
+    assert!(smt.contains("Teorema Z3-1") && smt.contains("Teorema Z3-5") && smt.contains("rotate_left 13"));
+    let out = std::process::Command::new("python3").arg("formal_smt_z3_audit.py").output().unwrap();
+    assert!(out.status.success());
+}

@@ -1,4 +1,4 @@
-name: HPQC-NEXUS V67.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V68.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -13,7 +13,7 @@ jobs:
       - name: Checkout Sovereign Repository
         uses: actions/checkout@v5
 
-      - name: Verify All 150 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
+      - name: Verify All 151 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
         uses: leanprover/lean-action@v1
         with:
           use-github-cache: false
@@ -45,7 +45,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (199/199)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (201/201)
         run: cargo test --locked --release
 
       - name: Build Hardened Release Tactical Node Binary
@@ -65,13 +65,16 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Install Open-Source FPGA Toolchain (Icarus, Yosys, nextpnr-ice40, IceStorm)
-        run: sudo apt-get update && sudo apt-get install -y iverilog yosys nextpnr-ice40 fpga-icestorm
+        run: sudo apt-get update && sudo apt-get install -y iverilog yosys nextpnr-ice40 fpga-icestorm z3
 
       - name: Run FPGA Sovereign RTL Simulation Testbench
         run: |
           iverilog -g2012 -o /tmp/sim_fpga rtl_silicon/*.v
           vvp /tmp/sim_fpga | tee /tmp/sim_out.txt
           grep -q "\[OK SIMULACION FPGA VERILOG\]" /tmp/sim_out.txt
+
+      - name: Pure Math & Linear Calculus SMT Theorem Proving (Microsoft Z3 Solver)
+        run: python3 formal_smt_z3_audit.py
 
       - name: Formal Hardware Model Checking on Verilog Gates (Yosys SAT Induction + SymbiYosys Spec)
         run: |

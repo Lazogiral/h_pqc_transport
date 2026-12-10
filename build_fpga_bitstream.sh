@@ -13,13 +13,13 @@ synth_one() {
 }
 
 case "$TARGET" in
-  lattice|icebreaker) if command -v yosys >/dev/null 2>&1; then synth_one hpqc_icebreaker --up5k sg48 12 12000000 rtl_silicon/constraints/hpqc_lattice_ice40.pcf; fi ;;
-  upduino) if command -v yosys >/dev/null 2>&1; then synth_one hpqc_upduino3 --up5k sg48 12 12000000 rtl_silicon/constraints/hpqc_lattice_upduino3.pcf; fi ;;
+  lattice|icebreaker) if command -v yosys >/dev/null 2>&1; then synth_one hpqc_icebreaker --up5k sg48 12 12010000 rtl_silicon/constraints/hpqc_lattice_ice40.pcf; fi ;;
+  upduino) if command -v yosys >/dev/null 2>&1; then synth_one hpqc_upduino3 --up5k sg48 12 12010000 rtl_silicon/constraints/hpqc_lattice_upduino3.pcf; fi ;;
   hx8k) if command -v yosys >/dev/null 2>&1; then synth_one hpqc_hx8k --hx8k cb132 25 100000000 rtl_silicon/constraints/hpqc_lattice_hx8k.pcf; fi ;;
   all-lattice)
     if command -v yosys >/dev/null 2>&1; then
-      synth_one hpqc_icebreaker --up5k sg48 12 12000000 rtl_silicon/constraints/hpqc_lattice_ice40.pcf
-      synth_one hpqc_upduino3 --up5k sg48 12 12000000 rtl_silicon/constraints/hpqc_lattice_upduino3.pcf
+      synth_one hpqc_icebreaker --up5k sg48 12 12010000 rtl_silicon/constraints/hpqc_lattice_ice40.pcf
+      synth_one hpqc_upduino3 --up5k sg48 12 12010000 rtl_silicon/constraints/hpqc_lattice_upduino3.pcf
       synth_one hpqc_hx8k --hx8k cb132 25 100000000 rtl_silicon/constraints/hpqc_lattice_hx8k.pcf
     else echo "[VERIFICADO] Planos RTL + 3 perfiles Lattice (.pcf con pull-up) listos."; fi ;;
   xilinx)

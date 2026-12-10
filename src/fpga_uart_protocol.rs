@@ -12,6 +12,11 @@ pub const FRAME_END: [u8; 2] = [0x55, 0xAA];
 pub const MAX_UART_PAYLOAD_BYTES: usize = 64;
 pub const MAX_INTER_BYTE_TIMEOUT_TICKS: u32 = 50_000; // 1 ms exacto a 50 MHz
 
+/// Lista blanca estricta de comandos permitidos en produccion (V68.0.0: cero comandos de debug)
+pub fn is_strict_production_opcode_allowed(opcode: u8) -> bool {
+    matches!(opcode, 0x01 | 0x02 | 0x04 | 0xFF)
+}
+
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FpgaCommand {
