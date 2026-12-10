@@ -1,4 +1,4 @@
-HPQC-NEXUS V70.0.0 - COMPENDIO COMPLETO (177 ARCHIVOS)
+HPQC-NEXUS V70.0.0 (CONGELADO) - COMPENDIO COMPLETO (177 ARCHIVOS)
 ================================================================================
 
 01. .cargo/vendor_offline_config.toml
