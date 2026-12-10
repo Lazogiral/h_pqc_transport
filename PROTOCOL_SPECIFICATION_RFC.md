@@ -1,4 +1,4 @@
-# Especificación Técnica del Protocolo (`HPQC-NEXUS V65.0.0`)
+# Especificación Técnica del Protocolo (`HPQC-NEXUS V66.0.0`)
 
 ## 1. Transporte Isócrono, Morfismo Gaussiano y Camuflaje Espectral
 * **Celda Base (`WIRE_MTU`):** `1,024` bytes con entropía uniforme verificada (`audit_03`, `lethal_04`).

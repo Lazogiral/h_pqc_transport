@@ -2795,3 +2795,20 @@ fn audit_127_power_on_stabilizer_and_emergency_purge_command_link_are_verified()
     assert!(out.status.success());
     assert!(String::from_utf8_lossy(&out.stdout).contains("[FPGA-PURGE V65 OK] Puerto=sim | OrdenPurga0xFFEnviada=true"));
 }
+
+#[test]
+fn audit_129_fpga_hardware_bound_network_session_derives_and_seals_frames() {
+    let bin = env!("CARGO_BIN_EXE_nexus_live");
+    let out = std::process::Command::new(bin).args(["fpga-net-link", "sim"]).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("[FPGA-NET-LINK V66 OK] Puerto=sim | KeyID="));
+}
+
+#[test]
+fn audit_130_windows_com_port_bridge_and_powershell_setup_script_are_ready() {
+    let bridge = std::fs::read_to_string("src/fpga_serial_bridge.rs").unwrap();
+    let ps1 = std::fs::read_to_string("setup_local_fpga_host.ps1").unwrap();
+    assert!(bridge.contains("target_os = \"windows\"") && bridge.contains("BAUD=115200"));
+    assert!(ps1.contains("COM3") && ps1.contains("iceprog") && ps1.contains("fpga-net-link"));
+}

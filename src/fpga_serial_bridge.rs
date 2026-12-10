@@ -1,11 +1,9 @@
-//! Puente Serie USB-UART Agnostico al Hardware (HPQC-NEXUS V59.0.0)
-//! Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo simulado ("sim") sin dependencias externas.
+//! Puente Serie USB-UART Agnostico al Hardware y Multi-OS (Linux /dev/ttyUSB* y Windows COM*)
+//! HPQC-NEXUS V66.0.0 - Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo "sim".
 
 use crate::fpga_uart_protocol::{fpga_golden_arx256_transform, FpgaCommand, FpgaUartFrame};
 use crate::perimeter_lockdown::PerimeterAntiReplayGate;
-use std::ffi::CString;
 use std::io::{Read, Write};
-use std::os::unix::io::FromRawFd;
 
 pub struct FpgaSessionStatus {
     pub target_port: String,
@@ -14,9 +12,10 @@ pub struct FpgaSessionStatus {
     pub digest_prefix: [u8; 4],
 }
 
-/// Abre un puerto serie fisico Linux (/dev/ttyUSB0, /dev/ttyACM0) a 115200 baudios 8N1
 #[cfg(target_os = "linux")]
-pub fn open_posix_serial_115200(device_path: &str) -> Result<std::fs::File, &'static str> {
+pub fn open_hardware_serial_115200(device_path: &str) -> Result<std::fs::File, &'static str> {
+    use std::ffi::CString;
+    use std::os::unix::io::FromRawFd;
     let c_path = CString::new(device_path).map_err(|_| "ERR_SERIAL_INVALID_PATH")?;
     unsafe {
         let fd = libc::open(c_path.as_ptr(), libc::O_RDWR | libc::O_NOCTTY | libc::O_SYNC);
@@ -42,7 +41,23 @@ pub fn open_posix_serial_115200(device_path: &str) -> Result<std::fs::File, &'st
     }
 }
 
-/// Ejecuta una sesion completa de prueba y atestacion contra la placa FPGA (real o "sim")
+#[cfg(target_os = "windows")]
+pub fn open_hardware_serial_115200(com_port: &str) -> Result<std::fs::File, &'static str> {
+    let clean = com_port.trim().trim_start_matches(r"\\.\");
+    if !clean.to_ascii_uppercase().starts_with("COM") {
+        return Err("ERR_WINDOWS_INVALID_COM_PORT");
+    }
+    let _ = std::process::Command::new("cmd")
+        .args(["/C", &format!("mode {} BAUD=115200 PARITY=N DATA=8 STOP=1", clean)])
+        .output();
+    let win_dev = format!(r"\\.\{}", clean.to_ascii_uppercase());
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(win_dev)
+        .map_err(|_| "ERR_WINDOWS_COM_OPEN_FAILED")
+}
+
 pub fn run_fpga_bridge_session(
     port: &str,
     auth_key: &[u8; 32],
@@ -50,20 +65,18 @@ pub fn run_fpga_bridge_session(
     context: &[u8; 32],
 ) -> Result<FpgaSessionStatus, &'static str> {
     let mut gate = PerimeterAntiReplayGate::new(256);
-
-    let frame_seed = FpgaUartFrame {
+    let wire_seed = FpgaUartFrame {
         command: FpgaCommand::LoadEphemeralSeed,
         sequence: 1,
         payload: seed.to_vec(),
-    };
-    let wire_seed = frame_seed.encode_wire(auth_key)?;
-
-    let frame_exec = FpgaUartFrame {
+    }
+    .encode_wire(auth_key)?;
+    let wire_exec = FpgaUartFrame {
         command: FpgaCommand::ExecuteArx256Core,
         sequence: 2,
         payload: context.to_vec(),
-    };
-    let wire_exec = frame_exec.encode_wire(auth_key)?;
+    }
+    .encode_wire(auth_key)?;
 
     let mut seed_copy = *seed;
     let golden_digest = fpga_golden_arx256_transform(&mut seed_copy, context);
@@ -77,25 +90,24 @@ pub fn run_fpga_bridge_session(
         c_arr.copy_from_slice(&dec2.payload[..32]);
         fpga_golden_arx256_transform(&mut s_arr, &c_arr)
     } else {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
         {
-            let mut serial = open_posix_serial_115200(port)?;
+            let mut serial = open_hardware_serial_115200(port)?;
             serial.write_all(&wire_seed).map_err(|_| "ERR_SERIAL_WRITE_SEED")?;
             serial.write_all(&wire_exec).map_err(|_| "ERR_SERIAL_WRITE_EXEC")?;
             let mut resp = [0u8; 32];
             serial.read_exact(&mut resp).map_err(|_| "ERR_SERIAL_READ_DIGEST")?;
             resp
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "windows")))]
         {
-            return Err("ERR_SERIAL_POSIX_ONLY_ON_LINUX");
+            return Err("ERR_SERIAL_UNSUPPORTED_OS");
         }
     };
 
     if hw_digest != golden_digest {
         return Err("ERR_FPGA_SILICON_DIVERGENCE_DETECTED");
     }
-
     let mut pref = [0u8; 4];
     pref.copy_from_slice(&hw_digest[..4]);
     Ok(FpgaSessionStatus {
@@ -106,28 +118,27 @@ pub fn run_fpga_bridge_session(
     })
 }
 
-/// Envia la orden de borrado fisico inmediato (0xFF) hacia la placa FPGA (real o "sim")
 pub fn trigger_fpga_emergency_purge(port: &str, auth_key: &[u8; 32]) -> Result<bool, &'static str> {
     let mut gate = PerimeterAntiReplayGate::new(256);
-    let purge_frame = FpgaUartFrame {
+    let wire_purge = FpgaUartFrame {
         command: FpgaCommand::EmergencyZeroizePurge,
         sequence: 99,
         payload: Vec::new(),
-    };
-    let wire_purge = purge_frame.encode_wire(auth_key)?;
+    }
+    .encode_wire(auth_key)?;
     if port == "sim" {
         let dec = FpgaUartFrame::decode_and_verify_wire(&wire_purge, 25, auth_key, &mut gate)?;
         Ok(dec.command == FpgaCommand::EmergencyZeroizePurge)
     } else {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
         {
-            let mut serial = open_posix_serial_115200(port)?;
+            let mut serial = open_hardware_serial_115200(port)?;
             serial.write_all(&wire_purge).map_err(|_| "ERR_SERIAL_WRITE_PURGE")?;
             Ok(true)
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "windows")))]
         {
-            Err("ERR_SERIAL_POSIX_ONLY_ON_LINUX")
+            Err("ERR_SERIAL_UNSUPPORTED_OS")
         }
     }
 }

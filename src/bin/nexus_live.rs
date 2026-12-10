@@ -755,6 +755,16 @@ async fn main() {
             let ok = trigger_fpga_emergency_purge(port, &[0x65u8; 32]).unwrap();
             println!("[FPGA-PURGE V65 OK] Puerto={} | OrdenPurga0xFFEnviada={}", port, ok);
         }
+        "fpga-net-link" => {
+            use h_pqc_transport::fpga_network_session_link::HardwareBoundNetworkSession;
+            let port = args.get(2).map(|s| s.as_str()).unwrap_or("sim");
+            let sess = HardwareBoundNetworkSession::establish_with_fpga(port, &[0x66u8; 32], &[0x12u8; 32], &[0x34u8; 32]).unwrap();
+            let sealed = sess.seal_network_frame(b"ORDEN_TACTICA_RED_V66");
+            println!(
+                "[FPGA-NET-LINK V66 OK] Puerto={} | KeyID={:02x}{:02x}{:02x}{:02x} | BytesSellados={}",
+                sess.port_used, sess.session_key_id[0], sess.session_key_id[1], sess.session_key_id[2], sess.session_key_id[3], sealed.len()
+            );
+        }
         "fpga-bridge" => {
             use h_pqc_transport::fpga_serial_bridge::run_fpga_bridge_session;
             let port = args.get(2).map(|s| s.as_str()).unwrap_or("sim");
@@ -946,6 +956,6 @@ async fn main() {
             let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, orden, &mut centinela).unwrap();
             println!("[OK] TSS 2-de-3 (RISC-V + ARM) verificado sin reconstruir clave maestra | Firma: {:02x}{:02x}{:02x}{:02x}..", firma[0], firma[1], firma[2], firma[3]);
         }
-        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48 | demo-v50 | demo-v52 | demo-v54 | fpga-bridge | fpga-purge | uart-attack-sim"),
+        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48 | demo-v50 | demo-v52 | demo-v54 | fpga-bridge | fpga-net-link | fpga-purge | uart-attack-sim"),
     }
 }

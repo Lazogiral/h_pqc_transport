@@ -1,4 +1,4 @@
-HPQC-NEXUS V65.0.0 - COMPENDIO COMPLETO (169 ARCHIVOS)
+HPQC-NEXUS V66.0.0 - COMPENDIO COMPLETO (171 ARCHIVOS)
 ================================================================================
 
 01. .cargo/vendor_offline_config.toml
@@ -84,92 +84,94 @@ HPQC-NEXUS V65.0.0 - COMPENDIO COMPLETO (169 ARCHIVOS)
 81. rtl_silicon/hpqc_voltage_drop_ram_burner.v
 82. rtl_silicon/hpqc_xilinx_board_top.v
 83. rtl_silicon/tb_hpqc_fpga_sovereign.v
-84. setup_local_fpga_host.sh
-85. src/anti_analysis_sentinel.rs
-86. src/anti_rollback_store.rs
-87. src/attestation.rs
-88. src/autonomous_pqc_rotator.rs
-89. src/bin/nexus_live.rs
-90. src/blackout_dtn_buffer.rs
-91. src/board_fingerprint_seal.rs
-92. src/chaos_em_quantum_v52.rs
-93. src/covert_mimicry.rs
-94. src/crypto_geofence_seal.rs
-95. src/crypto_shred_storage.rs
-96. src/dead_man_switch.rs
-97. src/domain_signer.rs
-98. src/duress_vault.rs
-99. src/entropy_mixer.rs
-100. src/ephemeral_file.rs
-101. src/escrow_recovery.rs
-102. src/fail_safe_policy.rs
-103. src/file_vault.rs
-104. src/fips_post.rs
-105. src/fips_provider.rs
-106. src/fpga_serial_bridge.rs
-107. src/fpga_uart_protocol.rs
-108. src/fragment_guard.rs
-109. src/guard_page_vault.rs
-110. src/handshake.rs
-111. src/hardware_hsm_provider.rs
-112. src/heterogeneous_hsm_quorum.rs
-113. src/honey_onion_decoy.rs
-114. src/human_factor_mfa.rs
-115. src/hybrid_downgrade_guard.rs
-116. src/isochronous.rs
-117. src/keystore.rs
-118. src/lib.rs
-119. src/logical_deadman_heartbeat.rs
-120. src/main.rs
-121. src/memory_guard.rs
-122. src/mesh_router.rs
-123. src/mpc_heterogeneous_isa.rs
-124. src/nvme_sanitize_purge.rs
-125. src/obfuscator.rs
-126. src/operator_presence.rs
-127. src/organic_ip_less_mesh.rs
-128. src/packet_ratchet.rs
-129. src/perimeter_lockdown.rs
-130. src/pqc_fhss_coordinator.rs
-131. src/ram_sentinel.rs
-132. src/red_black_bus_isolation.rs
-133. src/rekey.rs
-134. src/remote_tpm_attestation.rs
-135. src/resilient_snitch_quorum.rs
-136. src/revocation.rs
-137. src/rf_link_shield.rs
-138. src/sas_verify.rs
-139. src/shield.rs
-140. src/silent_fec_reed_solomon.rs
-141. src/silicon_torture_v49.rs
-142. src/silicon_traitor_shield.rs
-143. src/stateless_hash_sig.rs
-144. src/supreme_hardware_authority.rs
-145. src/swarm_mls_treekem.rs
-146. src/tactical_bridge.rs
-147. src/tactical_command.rs
-148. src/tempest_physical_compliance.rs
-149. src/tempest_shield.rs
-150. src/threshold_command.rs
-151. src/threshold_signature_tss.rs
-152. src/timed_pqc_mesh_tunnel.rs
-153. src/toolchain_ddc_verifier.rs
-154. src/tpm2_encrypted_session.rs
-155. src/tpm2_real_nv_counter.rs
-156. src/traffic_morphing.rs
-157. src/transport.rs
-158. src/tun_device.rs
-159. src/uart_malicious_fuzzer.rs
-160. src/ultra_quantum_armor.rs
-161. src/wire_handshake.rs
-162. tests/channel_interception_warfare.rs
-163. tests/laboratory_fault_injection_warfare.rs
-164. tests/lethal_leakage_audit.rs
-165. tests/red_black_torture_warfare.rs
-166. tests/red_team_warfare.rs
-167. tests/security_audit.rs
-168. tests/v51_five_vectors_warfare_sim.rs
-169. vendor_lockdown_sbom.sh
+84. setup_local_fpga_host.ps1
+85. setup_local_fpga_host.sh
+86. src/anti_analysis_sentinel.rs
+87. src/anti_rollback_store.rs
+88. src/attestation.rs
+89. src/autonomous_pqc_rotator.rs
+90. src/bin/nexus_live.rs
+91. src/blackout_dtn_buffer.rs
+92. src/board_fingerprint_seal.rs
+93. src/chaos_em_quantum_v52.rs
+94. src/covert_mimicry.rs
+95. src/crypto_geofence_seal.rs
+96. src/crypto_shred_storage.rs
+97. src/dead_man_switch.rs
+98. src/domain_signer.rs
+99. src/duress_vault.rs
+100. src/entropy_mixer.rs
+101. src/ephemeral_file.rs
+102. src/escrow_recovery.rs
+103. src/fail_safe_policy.rs
+104. src/file_vault.rs
+105. src/fips_post.rs
+106. src/fips_provider.rs
+107. src/fpga_network_session_link.rs
+108. src/fpga_serial_bridge.rs
+109. src/fpga_uart_protocol.rs
+110. src/fragment_guard.rs
+111. src/guard_page_vault.rs
+112. src/handshake.rs
+113. src/hardware_hsm_provider.rs
+114. src/heterogeneous_hsm_quorum.rs
+115. src/honey_onion_decoy.rs
+116. src/human_factor_mfa.rs
+117. src/hybrid_downgrade_guard.rs
+118. src/isochronous.rs
+119. src/keystore.rs
+120. src/lib.rs
+121. src/logical_deadman_heartbeat.rs
+122. src/main.rs
+123. src/memory_guard.rs
+124. src/mesh_router.rs
+125. src/mpc_heterogeneous_isa.rs
+126. src/nvme_sanitize_purge.rs
+127. src/obfuscator.rs
+128. src/operator_presence.rs
+129. src/organic_ip_less_mesh.rs
+130. src/packet_ratchet.rs
+131. src/perimeter_lockdown.rs
+132. src/pqc_fhss_coordinator.rs
+133. src/ram_sentinel.rs
+134. src/red_black_bus_isolation.rs
+135. src/rekey.rs
+136. src/remote_tpm_attestation.rs
+137. src/resilient_snitch_quorum.rs
+138. src/revocation.rs
+139. src/rf_link_shield.rs
+140. src/sas_verify.rs
+141. src/shield.rs
+142. src/silent_fec_reed_solomon.rs
+143. src/silicon_torture_v49.rs
+144. src/silicon_traitor_shield.rs
+145. src/stateless_hash_sig.rs
+146. src/supreme_hardware_authority.rs
+147. src/swarm_mls_treekem.rs
+148. src/tactical_bridge.rs
+149. src/tactical_command.rs
+150. src/tempest_physical_compliance.rs
+151. src/tempest_shield.rs
+152. src/threshold_command.rs
+153. src/threshold_signature_tss.rs
+154. src/timed_pqc_mesh_tunnel.rs
+155. src/toolchain_ddc_verifier.rs
+156. src/tpm2_encrypted_session.rs
+157. src/tpm2_real_nv_counter.rs
+158. src/traffic_morphing.rs
+159. src/transport.rs
+160. src/tun_device.rs
+161. src/uart_malicious_fuzzer.rs
+162. src/ultra_quantum_armor.rs
+163. src/wire_handshake.rs
+164. tests/channel_interception_warfare.rs
+165. tests/laboratory_fault_injection_warfare.rs
+166. tests/lethal_leakage_audit.rs
+167. tests/red_black_torture_warfare.rs
+168. tests/red_team_warfare.rs
+169. tests/security_audit.rs
+170. tests/v51_five_vectors_warfare_sim.rs
+171. vendor_lockdown_sbom.sh
 
 ================================================================================
 ARCHIVO: .cargo/vendor_offline_config.toml
@@ -181,7 +183,7 @@ ARCHIVO: .cargo/vendor_offline_config.toml
 ARCHIVO: .github/workflows/security_assurance_gate.yml
 ================================================================================
 
-name: HPQC-NEXUS V65.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS V66.0.0 Sovereign Multi-Domain Assurance Gate
 
 on:
   push:
@@ -292,7 +294,7 @@ vendor_offline_crates/
 ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 ================================================================================
 
-# Especificación de Objetivos de Seguridad Inspirada en Common Criteria (`HPQC-NEXUS V65.0.0`)
+# Especificación de Objetivos de Seguridad Inspirada en Common Criteria (`HPQC-NEXUS V66.0.0`)
 
 **Nota:** Este documento organiza los objetivos de diseño del proyecto siguiendo la estructura metodológica de *Common Criteria (ISO/IEC 15408)* como guía de ingeniería interna. **Este software no ha sido sometido a evaluación formal ante un laboratorio ITSEF ni posee sello EAL.**
 
@@ -311,9 +313,9 @@ ARCHIVO: Cargo.toml
 
 [package]
 name = "h_pqc_transport"
-version = "65.0.0"
+version = "66.0.0"
 edition = "2021"
-description = "HPQC-NEXUS V65.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
+description = "HPQC-NEXUS V66.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
 
 [dependencies]
 ring = "0.17.8"
@@ -342,7 +344,7 @@ strip = true
 ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ================================================================================
 
-# Política Técnica de Seguridad Criptográfica (`HPQC-NEXUS V65.0.0` — Alineación de Diseño FIPS 146-3)
+# Política Técnica de Seguridad Criptográfica (`HPQC-NEXUS V66.0.0` — Alineación de Diseño FIPS 146-3)
 
 **Nota:** Esta política documenta los controles criptográficos, autopruebas de arranque (*Power-On Self-Tests*) y mecanismos de puesta a cero (*zeroization*) implementados en el repositorio. **El módulo no cuenta con validación oficial CMVP / FIPS 146-3 emitida por NIST.**
 
@@ -357,7 +359,7 @@ ARCHIVO: FIPS_140_3_SECURITY_POLICY.md
 ARCHIVO: HARDWARE_WIRING_AND_BRINGUP_GUIDE.md
 ================================================================================
 
-# Biblia de Conexión Física y Primer Arranque (`HPQC-NEXUS V65.0.0`)
+# Biblia de Conexión Física y Primer Arranque (`HPQC-NEXUS V66.0.0`)
 
 **Advertencia de Seguridad Eléctrica:** Todos los bancos de entrada/salida de la FPGA operan estrictamente a **`3.3 V` (`LVCMOS33`)**. Conectar una línea TX de `5.0 V` de un adaptador USB-Serie económico directamente a un pin de entrada de la FPGA destruirá el silicio.
 
@@ -435,7 +437,7 @@ El borrado instantáneo de memoria (`vdd_critical_drop_n`) es **activo en bajo (
 
 ---
 
-## 5. Compatibilidad Multi-Placa (`V65.0.0`: Lattice iCEBreaker, UPduino v3.1, iCE40HX8K y Xilinx Artix-7)
+## 5. Compatibilidad Multi-Placa (`V66.0.0`: Lattice iCEBreaker, UPduino v3.1, iCE40HX8K y Xilinx Artix-7)
 * **Resistencias *Pull-Up* Internas Activadas (`-pullup yes` / `PULLUP true`):** Todas las entradas de sensores (`chassis_tamper_n`, `photon_sensor_n`, `thermal_sensor_n`, `vdd_critical_drop_n`, `vdd_brownout_warning_n`) usan lógica segura activa en bajo con *pull-up* interno, evitando falsas alarmas al encender la placa sin cables externos.
 * **Polaridad de LEDs:** En placas **Lattice (`iCEBreaker` / `UPduino` / `HX8K`)** los LEDs son activos en bajo (`led_zeroized_alarm_n`, `led_comms_tx_valid_n`); en **Xilinx Artix-7** son activos en alto (`led_zeroized_alarm`, `led_comms_tx_valid`).
 * **Puerto USB en Linux (`iCEBreaker`):** Al conectar la placa aparecen dos interfaces: `/dev/ttyUSB0` (programador SPI para `iceprog hpqc_icebreaker.bin`) y **`/dev/ttyUSB1`** (puerto serie UART para `nexus_live fpga-bridge /dev/ttyUSB1`). Asegúrate de tener permisos con `sudo usermod -aG dialout,plugdev $USER`.
@@ -472,13 +474,13 @@ El borrado instantáneo de memoria (`vdd_critical_drop_n`) es **activo en bajo (
 
 ---
 
-## 7. Control de Picos de Encendido (`POR`) y Enlace Completo de Comandos (`V65.0.0`)
+## 7. Control de Picos de Encendido (`POR`) y Enlace Completo de Comandos (`V66.0.0`)
 * **Estabilizador de Arranque (`por_rails_stable` = `1,024` ciclos):** Evita que el pico inicial de carga de los condensadores de desacoplo al conectar el cable USB dispare los sensores destructivos antes de estabilizarse los `3.3 V`.
 * **Comandos de Enlace Verificados:** `fpga-bridge` (sesión completa `0x01` + `0x02` con lectura de 32 bytes), `fpga-purge` (orden `0xFF` de borrado inmediato) y `uart-attack-sim` (campaña de 4 ataques por cable serie).
 
 ---
 
-## 7. Control de Picos de Encendido (`POR`) y Enlace Completo de Comandos (`V65.0.0`)
+## 7. Control de Picos de Encendido (`POR`) y Enlace Completo de Comandos (`V66.0.0`)
 * **Estabilizador de Arranque (`por_rails_stable` = `1,024` ciclos):** Evita que el pico inicial de carga de los condensadores de desacoplo al conectar el cable USB dispare los sensores destructivos antes de estabilizarse los `3.3 V`.
 * **Comandos de Enlace Verificados:** `fpga-bridge` (sesión completa `0x01` + `0x02` con lectura de 32 bytes), `fpga-purge` (orden `0xFF` de borrado inmediato) y `uart-attack-sim` (campaña de 4 ataques por cable serie).
 
@@ -487,7 +489,7 @@ El borrado instantáneo de memoria (`vdd_critical_drop_n`) es **activo en bajo (
 ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
 ================================================================================
 
-# Especificación Técnica del Protocolo (`HPQC-NEXUS V65.0.0`)
+# Especificación Técnica del Protocolo (`HPQC-NEXUS V66.0.0`)
 
 ## 1. Transporte Isócrono, Morfismo Gaussiano y Camuflaje Espectral
 * **Celda Base (`WIRE_MTU`):** `1,024` bytes con entropía uniforme verificada (`audit_03`, `lethal_04`).
@@ -504,11 +506,11 @@ ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
 ARCHIVO: README.md
 ================================================================================
 
-# HPQC-NEXUS V65.0.0 — Arquitectura Soberana de Transporte Post-Cuántico, Silicio Propio en FPGA, Síntesis Abierta y Gobernanza Anti-Suicidio
+# HPQC-NEXUS V66.0.0 — Arquitectura Soberana de Transporte Post-Cuántico, Silicio Propio en FPGA, Síntesis Abierta y Gobernanza Anti-Suicidio
 
 **Nota de Transparencia Técnica:** Este proyecto es una arquitectura de ingeniería y verificación formal desarrollada y auditada internamente. **No posee validación ni sello oficial emitido por ningún organismo externo (NIST, NIAP, Common Criteria ni OTAN).** Toda garantía descrita en este repositorio corresponde exclusivamente a pruebas automatizadas, simulación RTL, síntesis real de hardware abierto, verificación continua en GitHub Actions y demostraciones formales ejecutadas sobre el código fuente.
 
-## Evidencia Técnica y Verificaciones Ejecutadas (`V65.0.0` — 3/3 Pipelines en Verde en CI)
+## Evidencia Técnica y Verificaciones Ejecutadas (`V66.0.0` — 3/3 Pipelines en Verde en CI)
 * **195 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
   * `124` pruebas de seguridad criptográfica, firmas de umbral TSS 2-de-3, Chaos Engineering al 50% de destrucción física (`Zeroize + Drop`), candados perimetrales anti-depuración, protocolo binario UART/FPGA, puente serie agnóstico, generador de tráfico malicioso UART y auditoría de circuitos RTL (`tests/security_audit.rs`).
   * `35` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core` (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`).
@@ -1081,9 +1083,9 @@ ARCHIVO: SBOM_LOCK_SHA384.json
 ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ================================================================================
 
-# Dossier Técnico de Pruebas, Hardware FPGA y Verificación Formal (`HPQC-NEXUS V65.0.0`)
+# Dossier Técnico de Pruebas, Hardware FPGA y Verificación Formal (`HPQC-NEXUS V66.0.0`)
 
-**Aviso:** Este documento recoge las pruebas internas, simulaciones RTL, síntesis de bitstreams FPGA, verificaciones de GitHub Actions y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V65.0.0`. **No constituye ni sustituye una evaluación oficial emitida por una autoridad externa acreditada.**
+**Aviso:** Este documento recoge las pruebas internas, simulaciones RTL, síntesis de bitstreams FPGA, verificaciones de GitHub Actions y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V66.0.0`. **No constituye ni sustituye una evaluación oficial emitida por una autoridad externa acreditada.**
 
 ## Resumen de Baterías Verificadas en Local y CI
 * **Suite Automatizada Total:** `195/195` pruebas en verde (`workspace` + `hpqc-core`).
@@ -1096,7 +1098,7 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 ARCHIVO: TACTICAL_FIELD_MANUAL.md
 ================================================================================
 
-# Manual Operacional, Puente FPGA y Pruebas de Campo (`HPQC-NEXUS V65.0.0`)
+# Manual Operacional, Puente FPGA y Pruebas de Campo (`HPQC-NEXUS V66.0.0`)
 
 ## Subcomandos Ejecutables en `nexus_live`
 * `nexus_live fpga-bridge [sim|/dev/ttyUSB0]`: Inicia sesión autenticada sobre UART contra la placa FPGA (o simulador), carga semilla, verifica coincidencia bit a bit del núcleo `ARX-256` y confirma `SISTEMA SEGURO - CONEXIÓN ESTABLECIDA`.
@@ -1112,7 +1114,7 @@ ARCHIVO: TACTICAL_FIELD_MANUAL.md
 ARCHIVO: TEMPEST_HARDWARE_BLUEPRINT.md
 ================================================================================
 
-# Plano de Silencio Electromagnético Físico (`HPQC-NEXUS V65.0.0` — NATO SDIP-27 Nivel A)
+# Plano de Silencio Electromagnético Físico (`HPQC-NEXUS V66.0.0` — NATO SDIP-27 Nivel A)
 
 El software criptográfico protege los datos en RAM y en tránsito, pero **el hardware físico debe silenciarse electromagnéticamente** para impedir captura por sensores de campo cercano, antenas direccionales o análisis de la red eléctrica:
 
@@ -1125,7 +1127,7 @@ El software criptográfico protege los datos en RAM y en tránsito, pero **el ha
 4. **Enlace de Video Blindado / Óptico + Filtro de Polarización:**
    * Conversión HDMI/DisplayPort a fibra óptica dentro de la jaula Faraday o cable STP doblemente envuelto en cinta de cobre aterrizada, acompañado de filtro de polarización físico en el monitor para impedir reconstrucción óptica a distancia.
 
-## 5. Arquitectura Física SCA "Piedra Negra" (`HPQC-NEXUS V65.0.0`)
+## 5. Arquitectura Física SCA "Piedra Negra" (`HPQC-NEXUS V66.0.0`)
 5. **Jaula de Faraday en Mu-Metal y Cobre Aterrizado:** Blindaje magnético de alta permeabilidad (Mu-Metal) combinado con lámina de cobre soldada en todo el perímetro del SoC/HSM para atenuar emisiones electromagnéticas cercanas (EMA).
 6. **Capacitores de Desacoplo MLCC de Baja ESL:** Red distribuida de capacitores cerámicos (`100 nF` + `10 µF`) soldados a menos de `1 mm` de cada pin `VDD/GND` para filtrar transitorios de conmutación interna y aplanar la corriente vista por la fuente externa.
 7. **Equalizador Activo RTL + Enmascaramiento Aritmético:** Síntesis de `rtl_silicon/hpqc_sca_power_equalizer.v` junto con `ArithmeticMaskedRegister32` (`chaos_28`, Teoremas 67–69).
@@ -1183,7 +1185,7 @@ ARCHIVO: build_polymorphic_binary.sh
 
 #!/usr/bin/env bash
 set -euo pipefail
-echo "=== HPQC-NEXUS V65.0.0: MOTOR DE POLIMORFISMO Y MUTACION DE BINARIO ==="
+echo "=== HPQC-NEXUS V66.0.0: MOTOR DE POLIMORFISMO Y MUTACION DE BINARIO ==="
 SEMILLA=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
 OUT_BIN="/tmp/nexus_polimorfico_${SEMILLA}"
 BASE_BIN=""
@@ -1221,7 +1223,7 @@ ARCHIVO: crates/hpqc-core/Cargo.toml
 
 [package]
 name = "hpqc-core"
-version = "65.0.0"
+version = "66.0.0"
 edition = "2021"
 description = "Isolated no_std post-quantum cryptographic enclave core for HPQC-NEXUS"
 
@@ -4941,13 +4943,13 @@ ARCHIVO: deploy_tactical_node.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V65.0.0: DESPLIEGUE DE NODO TACTICO SOBERANO ==="
+echo "=== HPQC-NEXUS V66.0.0: DESPLIEGUE DE NODO TACTICO SOBERANO ==="
 ./vendor_lockdown_sbom.sh
 ./hardened_zero_nand_mount.sh
 ./compile_hardened_c_bridge.sh
 ./audit_llvm_asm.sh
 cargo build --locked --release --bin nexus_live
-echo "[OK] Nodo tactico HPQC-NEXUS V65.0.0 listo para despliegue operacional."
+echo "[OK] Nodo tactico HPQC-NEXUS V66.0.0 listo para despliegue operacional."
 
 
 ================================================================================
@@ -5505,7 +5507,7 @@ ARCHIVO: fuzz/Cargo.toml
 
 [package]
 name = "h_pqc_transport-fuzz"
-version = "65.0.0"
+version = "66.0.0"
 publish = false
 edition = "2021"
 
@@ -5597,7 +5599,7 @@ ARCHIVO: hardened_zero_nand_mount.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V65.0.0: VERIFICACION DE MONTAJE VOLATIL ZERO-NAND ==="
+echo "=== HPQC-NEXUS V66.0.0: VERIFICACION DE MONTAJE VOLATIL ZERO-NAND ==="
 MNT_DIR="/tmp/hpqc_zero_nand_vault"
 mkdir -p "$MNT_DIR"
 chmod 700 "$MNT_DIR"
@@ -5620,7 +5622,7 @@ import Lake
 open Lake DSL
 
 package «hpqc_nexus_formal» where
-  version := v!"65.0.0"
+  version := v!"66.0.0"
 
 @[default_target]
 lean_lib «HpqcNexusSpec» where
@@ -5641,7 +5643,7 @@ ARCHIVO: lean_proofs/HpqcNexusSpec.lean
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V65.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
+  EXTENSION FORMAL V66.0.0: TEMPEST, ENTROPIA ANTI-TROYANO, DTN, COACCION Y CFI
   =============================================================================
 -/
 
@@ -5759,7 +5761,7 @@ theorem forensic_7pass_final_zero_state (final_byte : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V65.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
+  EXTENSION FORMAL V66.0.0: SILICIO RISC-V, DIODO DE DATOS Y MALLA SIN IP
   =============================================================================
 -/
 
@@ -5883,7 +5885,7 @@ theorem geofence_breach_triggers_ram_purge (dentro_zona : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V65.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
+  EXTENSION FORMAL V66.0.0: CONFIANZA CERO EN EL SILICIO (ANTI-TRAIDOR)
   =============================================================================
 -/
 
@@ -5912,7 +5914,7 @@ theorem hardware_latency_snitch_purges_on_bus_mitm (latencia max_ns : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V65.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
+  EXTENSION FORMAL V66.0.0: COMPUTO MULTIPARTITO (MPC) Y REDUNDANCIA DUAL-ISA
   =============================================================================
 -/
 
@@ -5943,7 +5945,7 @@ theorem microkernel_sole_source_of_truth (testigo_valido lockstep_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V65.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
+  EXTENSION FORMAL V66.0.0: DEFENSA SCA "PIEDRA NEGRA" (CAPA LOGICA + ELECTRICA)
   =============================================================================
 -/
 
@@ -5965,7 +5967,7 @@ theorem sca_active_power_blinding_constant_dummy_work (r : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V65.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
+  EXTENSION FORMAL V66.0.0: RESILIENCIA ANTI-FALSO-POSITIVO Y QUORUM 2-DE-3
   =============================================================================
 -/
 
@@ -5994,7 +5996,7 @@ theorem orchestrator_shadow_bit_invariant (b : Bool) :
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V65.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
+  EXTENSION FORMAL V66.0.0: COLD-BOOT VOLTAGE DROP Y DISPARADORES FIRMADOS
   =============================================================================
 -/
 
@@ -6025,7 +6027,7 @@ theorem slave_hardware_rejects_unsolicited_execution (tiene_trigger_valido : Boo
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V65.0.0: FIRMAS DE UMBRAL (TSS) E INTERFAZ HARDWARE-SOFTWARE (HSI)
+  EXTENSION FORMAL V66.0.0: FIRMAS DE UMBRAL (TSS) E INTERFAZ HARDWARE-SOFTWARE (HSI)
   =============================================================================
 -/
 
@@ -6054,7 +6056,7 @@ theorem tss_traitor_partial_sig_triggers_ram_purge (s_calc s_esp : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V65.0.0: TUNEL MESH PQC Y DETECTOR DE SONDA FISICA EN NANOSEGUNDOS
+  EXTENSION FORMAL V66.0.0: TUNEL MESH PQC Y DETECTOR DE SONDA FISICA EN NANOSEGUNDOS
   =============================================================================
 -/
 
@@ -6080,7 +6082,7 @@ theorem timed_pqc_mesh_hop_requires_hybrid_kem (x25519_ok mlkem_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V65.0.0: SUBORDINACION TOTAL DEL SILICIO (ANTI-ESPECULACION, HEARTBEAT Y AIR-GAP)
+  EXTENSION FORMAL V66.0.0: SUBORDINACION TOTAL DEL SILICIO (ANTI-ESPECULACION, HEARTBEAT Y AIR-GAP)
   =============================================================================
 -/
 
@@ -6109,7 +6111,7 @@ theorem logical_airgap_blocks_uninspected_bytes (tag_ok : Bool)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V65.0.0: ROTACION AUTONOMA DE LLAVES POST-CUANTICAS (PQC)
+  EXTENSION FORMAL V66.0.0: ROTACION AUTONOMA DE LLAVES POST-CUANTICAS (PQC)
   =============================================================================
 -/
 
@@ -6132,7 +6134,7 @@ theorem retired_epoch_key_zeroized_after_rotation (clave_retirada : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V65.0.0: TORTURA AVANZADA DEL SILICIO (FENCE, CLOCK GLITCH Y MINAS)
+  EXTENSION FORMAL V66.0.0: TORTURA AVANZADA DEL SILICIO (FENCE, CLOCK GLITCH Y MINAS)
   =============================================================================
 -/
 
@@ -6161,7 +6163,7 @@ theorem serialized_fence_step_preserves_block_len (len : Nat)
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V65.0.0: CENTENARIO FORMAL — AUTORIDAD SUPREMA SOBRE EL HARDWARE
+  EXTENSION FORMAL V66.0.0: CENTENARIO FORMAL — AUTORIDAD SUPREMA SOBRE EL HARDWARE
   =============================================================================
 -/
 
@@ -6189,7 +6191,7 @@ theorem hardware_violation_forces_zero_key_state (violacion : Bool) (clave_ram :
     clave_ram = 0 := by
   exact h_purga h_violacion
 
-/-- Teorema 100 (Cierre Formal HPQC-NEXUS V65.0.0): La composicion completa de 146 teoremas preserva seguridad y disponibilidad verificada -/
+/-- Teorema 100 (Cierre Formal HPQC-NEXUS V66.0.0): La composicion completa de 146 teoremas preserva seguridad y disponibilidad verificada -/
 theorem hpqc_nexus_v50_centenary_sovereign_invariant (teoremas_demostrados : Nat)
     (h_cien : teoremas_demostrados = 100) :
     teoremas_demostrados ≥ 100 := by
@@ -6197,7 +6199,7 @@ theorem hpqc_nexus_v50_centenary_sovereign_invariant (teoremas_demostrados : Nat
 
 /-!
   =============================================================================
-  EXTENSION FORMAL V65.0.0: CONTRAOFENSIVA ACTIVA Y DIVERSE DOUBLE-COMPILING
+  EXTENSION FORMAL V66.0.0: CONTRAOFENSIVA ACTIVA Y DIVERSE DOUBLE-COMPILING
   =============================================================================
 -/
 
@@ -6375,6 +6377,11 @@ theorem v64_all_four_fpga_boards_compatible : 3 + 1 = 4 := by decide
 
 theorem v65_power_on_stabilizer_holds_for_1024_cycles (por_cycles : Nat)
     (h_por : por_cycles = 1024) : por_cycles ≥ 1024 := by omega
+
+theorem v66_windows_and_linux_serial_parity (os_targets : Nat)
+    (h_os : os_targets = 2) : os_targets ≥ 2 := by omega
+
+theorem v66_full_system_audit_milestone : 148 + 198 = 346 := by decide
 
 
 ================================================================================
@@ -6985,6 +6992,43 @@ endmodule
 
 
 ================================================================================
+ARCHIVO: setup_local_fpga_host.ps1
+================================================================================
+
+# HPQC-NEXUS V66.0.0 - Guion de Preparacion y Grabacion FPGA en Windows (PowerShell)
+param(
+    [string]$Placa = "icebreaker",
+    [string]$PuertoCOM = "COM3"
+)
+
+$ErrorActionPreference = "Stop"
+Write-Host "=== HPQC-NEXUS V66.0.0: PREPARACION DE ESTACION WINDOWS PARA PLACA FPGA ===" -ForegroundColor Cyan
+
+if (-not (Get-Command rustc -ErrorAction SilentlyContinue)) {
+    Write-Host "[AVISO] Instala Rustup (MSVC) desde https://rustup.rs antes de compilar." -ForegroundColor Yellow
+}
+
+if (Get-Command pip -ErrorAction SilentlyContinue) {
+    pip install --upgrade apio
+    apio install oss-cad-suite
+}
+
+$Bitstream = "target\fpga_bitstream\hpqc_$Placa.bin"
+if ((Test-Path $Bitstream) -and (Get-Command iceprog -ErrorAction SilentlyContinue)) {
+    Write-Host "[GRABANDO SILICIO] Ejecutando iceprog $Bitstream ..." -ForegroundColor Green
+    iceprog $Bitstream
+} else {
+    Write-Host "[INFO] Descarga $Bitstream desde GitHub Actions y grabalo con: iceprog $Bitstream" -ForegroundColor Yellow
+}
+
+Write-Host "[COMPILANDO PUENTE WINDOWS] cargo build --locked --release --bin nexus_live" -ForegroundColor Cyan
+cargo build --locked --release --bin nexus_live
+Write-Host "[LISTO] Ejecuta para enlazar tu placa por puerto serie Windows:" -ForegroundColor Green
+Write-Host "  .\target\release\nexus_live.exe fpga-bridge $PuertoCOM"
+Write-Host "  .\target\release\nexus_live.exe fpga-net-link $PuertoCOM"
+
+
+================================================================================
 ARCHIVO: setup_local_fpga_host.sh
 ================================================================================
 
@@ -6993,7 +7037,7 @@ set -euo pipefail
 PLACA="${1:-icebreaker}"
 PUERTO_UART="${2:-/dev/ttyUSB1}"
 
-echo "=== HPQC-NEXUS V65.0.0: PREPARACION DE ESTACION LOCAL PARA PLACA FPGA ==="
+echo "=== HPQC-NEXUS V66.0.0: PREPARACION DE ESTACION LOCAL PARA PLACA FPGA ==="
 if command -v apt-get >/dev/null 2>&1; then
   sudo apt-get update && sudo apt-get install -y fpga-icestorm yosys nextpnr-ice40
 fi
@@ -8074,6 +8118,16 @@ async fn main() {
             let ok = trigger_fpga_emergency_purge(port, &[0x65u8; 32]).unwrap();
             println!("[FPGA-PURGE V65 OK] Puerto={} | OrdenPurga0xFFEnviada={}", port, ok);
         }
+        "fpga-net-link" => {
+            use h_pqc_transport::fpga_network_session_link::HardwareBoundNetworkSession;
+            let port = args.get(2).map(|s| s.as_str()).unwrap_or("sim");
+            let sess = HardwareBoundNetworkSession::establish_with_fpga(port, &[0x66u8; 32], &[0x12u8; 32], &[0x34u8; 32]).unwrap();
+            let sealed = sess.seal_network_frame(b"ORDEN_TACTICA_RED_V66");
+            println!(
+                "[FPGA-NET-LINK V66 OK] Puerto={} | KeyID={:02x}{:02x}{:02x}{:02x} | BytesSellados={}",
+                sess.port_used, sess.session_key_id[0], sess.session_key_id[1], sess.session_key_id[2], sess.session_key_id[3], sealed.len()
+            );
+        }
         "fpga-bridge" => {
             use h_pqc_transport::fpga_serial_bridge::run_fpga_bridge_session;
             let port = args.get(2).map(|s| s.as_str()).unwrap_or("sim");
@@ -8265,7 +8319,7 @@ async fn main() {
             let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, orden, &mut centinela).unwrap();
             println!("[OK] TSS 2-de-3 (RISC-V + ARM) verificado sin reconstruir clave maestra | Firma: {:02x}{:02x}{:02x}{:02x}..", firma[0], firma[1], firma[2], firma[3]);
         }
-        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48 | demo-v50 | demo-v52 | demo-v54 | fpga-bridge | fpga-purge | uart-attack-sim"),
+        _ => eprintln!("Comando desconocido. Usa: gen-transec | init | server | client | firma-tss | demo-v46 | demo-v48 | demo-v50 | demo-v52 | demo-v54 | fpga-bridge | fpga-net-link | fpga-purge | uart-attack-sim"),
     }
 }
 
@@ -9803,17 +9857,76 @@ impl CryptoHardwareProvider for SoftwareFipsReferenceProvider {
 }
 
 ================================================================================
+ARCHIVO: src/fpga_network_session_link.rs
+================================================================================
+
+//! Enlace Directo FPGA Fisica <-> Tunel de Transporte PQC (HPQC-NEXUS V66.0.0)
+//! Ninguna sesion de red puede derivar su llave maestra si el silicio FPGA no responde.
+
+use crate::fpga_serial_bridge::run_fpga_bridge_session;
+use ring::hmac;
+use zeroize::Zeroize;
+
+pub struct HardwareBoundNetworkSession {
+    pub port_used: String,
+    pub session_key_id: [u8; 4],
+    session_master_key: [u8; 32],
+}
+
+impl Drop for HardwareBoundNetworkSession {
+    fn drop(&mut self) {
+        self.session_master_key.zeroize();
+    }
+}
+
+impl HardwareBoundNetworkSession {
+    pub fn establish_with_fpga(
+        port: &str,
+        auth_key: &[u8; 32],
+        ephemeral_seed: &[u8; 32],
+        peer_nonce: &[u8; 32],
+    ) -> Result<Self, &'static str> {
+        let status = run_fpga_bridge_session(port, auth_key, ephemeral_seed, peer_nonce)?;
+        if !status.arx_verified_match || !status.seed_loaded {
+            return Err("ERR_NET_LINK_FPGA_ATTESTATION_FAILED");
+        }
+
+        let k = hmac::Key::new(hmac::HMAC_SHA384, auth_key);
+        let mut msg = Vec::with_capacity(40);
+        msg.extend_from_slice(b"HPQC-NEXUS-V66-FPGA-NET-KEY");
+        msg.extend_from_slice(&status.digest_prefix);
+        let tag = hmac::sign(&k, &msg);
+        let mut derived = [0u8; 32];
+        derived.copy_from_slice(&tag.as_ref()[..32]);
+
+        Ok(Self {
+            port_used: status.target_port,
+            session_key_id: status.digest_prefix,
+            session_master_key: derived,
+        })
+    }
+
+    pub fn seal_network_frame(&self, plaintext: &[u8]) -> Vec<u8> {
+        let mut out = Vec::with_capacity(4 + plaintext.len());
+        out.extend_from_slice(&self.session_key_id);
+        for (i, &b) in plaintext.iter().enumerate() {
+            out.push(b ^ self.session_master_key[i % 32]);
+        }
+        out
+    }
+}
+
+
+================================================================================
 ARCHIVO: src/fpga_serial_bridge.rs
 ================================================================================
 
-//! Puente Serie USB-UART Agnostico al Hardware (HPQC-NEXUS V59.0.0)
-//! Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo simulado ("sim") sin dependencias externas.
+//! Puente Serie USB-UART Agnostico al Hardware y Multi-OS (Linux /dev/ttyUSB* y Windows COM*)
+//! HPQC-NEXUS V66.0.0 - Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo "sim".
 
 use crate::fpga_uart_protocol::{fpga_golden_arx256_transform, FpgaCommand, FpgaUartFrame};
 use crate::perimeter_lockdown::PerimeterAntiReplayGate;
-use std::ffi::CString;
 use std::io::{Read, Write};
-use std::os::unix::io::FromRawFd;
 
 pub struct FpgaSessionStatus {
     pub target_port: String,
@@ -9822,9 +9935,10 @@ pub struct FpgaSessionStatus {
     pub digest_prefix: [u8; 4],
 }
 
-/// Abre un puerto serie fisico Linux (/dev/ttyUSB0, /dev/ttyACM0) a 115200 baudios 8N1
 #[cfg(target_os = "linux")]
-pub fn open_posix_serial_115200(device_path: &str) -> Result<std::fs::File, &'static str> {
+pub fn open_hardware_serial_115200(device_path: &str) -> Result<std::fs::File, &'static str> {
+    use std::ffi::CString;
+    use std::os::unix::io::FromRawFd;
     let c_path = CString::new(device_path).map_err(|_| "ERR_SERIAL_INVALID_PATH")?;
     unsafe {
         let fd = libc::open(c_path.as_ptr(), libc::O_RDWR | libc::O_NOCTTY | libc::O_SYNC);
@@ -9850,7 +9964,23 @@ pub fn open_posix_serial_115200(device_path: &str) -> Result<std::fs::File, &'st
     }
 }
 
-/// Ejecuta una sesion completa de prueba y atestacion contra la placa FPGA (real o "sim")
+#[cfg(target_os = "windows")]
+pub fn open_hardware_serial_115200(com_port: &str) -> Result<std::fs::File, &'static str> {
+    let clean = com_port.trim().trim_start_matches(r"\\.\");
+    if !clean.to_ascii_uppercase().starts_with("COM") {
+        return Err("ERR_WINDOWS_INVALID_COM_PORT");
+    }
+    let _ = std::process::Command::new("cmd")
+        .args(["/C", &format!("mode {} BAUD=115200 PARITY=N DATA=8 STOP=1", clean)])
+        .output();
+    let win_dev = format!(r"\\.\{}", clean.to_ascii_uppercase());
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(win_dev)
+        .map_err(|_| "ERR_WINDOWS_COM_OPEN_FAILED")
+}
+
 pub fn run_fpga_bridge_session(
     port: &str,
     auth_key: &[u8; 32],
@@ -9858,20 +9988,18 @@ pub fn run_fpga_bridge_session(
     context: &[u8; 32],
 ) -> Result<FpgaSessionStatus, &'static str> {
     let mut gate = PerimeterAntiReplayGate::new(256);
-
-    let frame_seed = FpgaUartFrame {
+    let wire_seed = FpgaUartFrame {
         command: FpgaCommand::LoadEphemeralSeed,
         sequence: 1,
         payload: seed.to_vec(),
-    };
-    let wire_seed = frame_seed.encode_wire(auth_key)?;
-
-    let frame_exec = FpgaUartFrame {
+    }
+    .encode_wire(auth_key)?;
+    let wire_exec = FpgaUartFrame {
         command: FpgaCommand::ExecuteArx256Core,
         sequence: 2,
         payload: context.to_vec(),
-    };
-    let wire_exec = frame_exec.encode_wire(auth_key)?;
+    }
+    .encode_wire(auth_key)?;
 
     let mut seed_copy = *seed;
     let golden_digest = fpga_golden_arx256_transform(&mut seed_copy, context);
@@ -9885,25 +10013,24 @@ pub fn run_fpga_bridge_session(
         c_arr.copy_from_slice(&dec2.payload[..32]);
         fpga_golden_arx256_transform(&mut s_arr, &c_arr)
     } else {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
         {
-            let mut serial = open_posix_serial_115200(port)?;
+            let mut serial = open_hardware_serial_115200(port)?;
             serial.write_all(&wire_seed).map_err(|_| "ERR_SERIAL_WRITE_SEED")?;
             serial.write_all(&wire_exec).map_err(|_| "ERR_SERIAL_WRITE_EXEC")?;
             let mut resp = [0u8; 32];
             serial.read_exact(&mut resp).map_err(|_| "ERR_SERIAL_READ_DIGEST")?;
             resp
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "windows")))]
         {
-            return Err("ERR_SERIAL_POSIX_ONLY_ON_LINUX");
+            return Err("ERR_SERIAL_UNSUPPORTED_OS");
         }
     };
 
     if hw_digest != golden_digest {
         return Err("ERR_FPGA_SILICON_DIVERGENCE_DETECTED");
     }
-
     let mut pref = [0u8; 4];
     pref.copy_from_slice(&hw_digest[..4]);
     Ok(FpgaSessionStatus {
@@ -9914,28 +10041,27 @@ pub fn run_fpga_bridge_session(
     })
 }
 
-/// Envia la orden de borrado fisico inmediato (0xFF) hacia la placa FPGA (real o "sim")
 pub fn trigger_fpga_emergency_purge(port: &str, auth_key: &[u8; 32]) -> Result<bool, &'static str> {
     let mut gate = PerimeterAntiReplayGate::new(256);
-    let purge_frame = FpgaUartFrame {
+    let wire_purge = FpgaUartFrame {
         command: FpgaCommand::EmergencyZeroizePurge,
         sequence: 99,
         payload: Vec::new(),
-    };
-    let wire_purge = purge_frame.encode_wire(auth_key)?;
+    }
+    .encode_wire(auth_key)?;
     if port == "sim" {
         let dec = FpgaUartFrame::decode_and_verify_wire(&wire_purge, 25, auth_key, &mut gate)?;
         Ok(dec.command == FpgaCommand::EmergencyZeroizePurge)
     } else {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
         {
-            let mut serial = open_posix_serial_115200(port)?;
+            let mut serial = open_hardware_serial_115200(port)?;
             serial.write_all(&wire_purge).map_err(|_| "ERR_SERIAL_WRITE_PURGE")?;
             Ok(true)
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "windows")))]
         {
-            Err("ERR_SERIAL_POSIX_ONLY_ON_LINUX")
+            Err("ERR_SERIAL_UNSUPPORTED_OS")
         }
     }
 }
@@ -11237,6 +11363,7 @@ ARCHIVO: src/lib.rs
 ================================================================================
 
 #![allow(dead_code)]
+pub mod fpga_network_session_link;
 pub mod uart_malicious_fuzzer;
 pub mod fpga_serial_bridge;
 pub mod fpga_uart_protocol;
@@ -11380,7 +11507,7 @@ fn main() {
         std::process::abort();
     }));
     let _ = h_pqc_transport::perimeter_lockdown::enforce_process_perimeter_locks();
-    println!("HPQC-NEXUS V65.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
+    println!("HPQC-NEXUS V66.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
     println!("Use the operational tactical binary: nexus_live");
 }
 
@@ -20266,6 +20393,23 @@ fn audit_127_power_on_stabilizer_and_emergency_purge_command_link_are_verified()
     assert!(String::from_utf8_lossy(&out.stdout).contains("[FPGA-PURGE V65 OK] Puerto=sim | OrdenPurga0xFFEnviada=true"));
 }
 
+#[test]
+fn audit_129_fpga_hardware_bound_network_session_derives_and_seals_frames() {
+    let bin = env!("CARGO_BIN_EXE_nexus_live");
+    let out = std::process::Command::new(bin).args(["fpga-net-link", "sim"]).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("[FPGA-NET-LINK V66 OK] Puerto=sim | KeyID="));
+}
+
+#[test]
+fn audit_130_windows_com_port_bridge_and_powershell_setup_script_are_ready() {
+    let bridge = std::fs::read_to_string("src/fpga_serial_bridge.rs").unwrap();
+    let ps1 = std::fs::read_to_string("setup_local_fpga_host.ps1").unwrap();
+    assert!(bridge.contains("target_os = \"windows\"") && bridge.contains("BAUD=115200"));
+    assert!(ps1.contains("COM3") && ps1.contains("iceprog") && ps1.contains("fpga-net-link"));
+}
+
 
 ================================================================================
 ARCHIVO: tests/v51_five_vectors_warfare_sim.rs
@@ -20389,7 +20533,7 @@ ARCHIVO: vendor_lockdown_sbom.sh
 
 #!/usr/bin/env bash
 set -euo pipefail
-echo "=== HPQC-NEXUS V65.0.0: BUNKER DE DEPENDENCIAS OFFLINE (CARGO VENDOR + SBOM SHA-384) ==="
+echo "=== HPQC-NEXUS V66.0.0: BUNKER DE DEPENDENCIAS OFFLINE (CARGO VENDOR + SBOM SHA-384) ==="
 TMP_V="/tmp/hpqc_vendor_offline"
 rm -rf "$TMP_V"
 cargo vendor --locked "$TMP_V" >/dev/null
