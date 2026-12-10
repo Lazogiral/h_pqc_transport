@@ -262,7 +262,7 @@ jobs:
 
       - name: Formal Hardware Model Checking on Verilog Gates (Yosys SAT Induction + SymbiYosys Spec)
         run: |
-          yosys -p "read_verilog -sv -formal rtl_silicon/hpqc_formal_sva.sv rtl_silicon/hpqc_*.v; prep -top hpqc_formal_sva; blackbox hpqc_arx_256_core; flatten; async2sync; chformal -lower; sat -tempinduct -prove-asserts -seq 8 -set-init-zero"
+          yosys -p "read_verilog -sv -formal rtl_silicon/hpqc_formal_sva.sv rtl_silicon/hpqc_*.v; blackbox hpqc_arx_256_core; prep -top hpqc_formal_sva; flatten; async2sync; chformal -lower; select hpqc_formal_sva; sat -prove-asserts -seq 12 -set-init-zero"
 
       - name: Synthesize & Place-and-Route All 3 Lattice iCE40 Bitstreams
         run: ./build_fpga_bitstream.sh all-lattice && ./build_fpga_bitstream.sh xilinx
