@@ -1,4 +1,4 @@
-HPQC-NEXUS V65.0.0 - COMPENDIO COMPLETO (168 ARCHIVOS)
+HPQC-NEXUS V65.0.0 - COMPENDIO COMPLETO (169 ARCHIVOS)
 ================================================================================
 
 01. .cargo/vendor_offline_config.toml
@@ -84,91 +84,92 @@ HPQC-NEXUS V65.0.0 - COMPENDIO COMPLETO (168 ARCHIVOS)
 81. rtl_silicon/hpqc_voltage_drop_ram_burner.v
 82. rtl_silicon/hpqc_xilinx_board_top.v
 83. rtl_silicon/tb_hpqc_fpga_sovereign.v
-84. src/anti_analysis_sentinel.rs
-85. src/anti_rollback_store.rs
-86. src/attestation.rs
-87. src/autonomous_pqc_rotator.rs
-88. src/bin/nexus_live.rs
-89. src/blackout_dtn_buffer.rs
-90. src/board_fingerprint_seal.rs
-91. src/chaos_em_quantum_v52.rs
-92. src/covert_mimicry.rs
-93. src/crypto_geofence_seal.rs
-94. src/crypto_shred_storage.rs
-95. src/dead_man_switch.rs
-96. src/domain_signer.rs
-97. src/duress_vault.rs
-98. src/entropy_mixer.rs
-99. src/ephemeral_file.rs
-100. src/escrow_recovery.rs
-101. src/fail_safe_policy.rs
-102. src/file_vault.rs
-103. src/fips_post.rs
-104. src/fips_provider.rs
-105. src/fpga_serial_bridge.rs
-106. src/fpga_uart_protocol.rs
-107. src/fragment_guard.rs
-108. src/guard_page_vault.rs
-109. src/handshake.rs
-110. src/hardware_hsm_provider.rs
-111. src/heterogeneous_hsm_quorum.rs
-112. src/honey_onion_decoy.rs
-113. src/human_factor_mfa.rs
-114. src/hybrid_downgrade_guard.rs
-115. src/isochronous.rs
-116. src/keystore.rs
-117. src/lib.rs
-118. src/logical_deadman_heartbeat.rs
-119. src/main.rs
-120. src/memory_guard.rs
-121. src/mesh_router.rs
-122. src/mpc_heterogeneous_isa.rs
-123. src/nvme_sanitize_purge.rs
-124. src/obfuscator.rs
-125. src/operator_presence.rs
-126. src/organic_ip_less_mesh.rs
-127. src/packet_ratchet.rs
-128. src/perimeter_lockdown.rs
-129. src/pqc_fhss_coordinator.rs
-130. src/ram_sentinel.rs
-131. src/red_black_bus_isolation.rs
-132. src/rekey.rs
-133. src/remote_tpm_attestation.rs
-134. src/resilient_snitch_quorum.rs
-135. src/revocation.rs
-136. src/rf_link_shield.rs
-137. src/sas_verify.rs
-138. src/shield.rs
-139. src/silent_fec_reed_solomon.rs
-140. src/silicon_torture_v49.rs
-141. src/silicon_traitor_shield.rs
-142. src/stateless_hash_sig.rs
-143. src/supreme_hardware_authority.rs
-144. src/swarm_mls_treekem.rs
-145. src/tactical_bridge.rs
-146. src/tactical_command.rs
-147. src/tempest_physical_compliance.rs
-148. src/tempest_shield.rs
-149. src/threshold_command.rs
-150. src/threshold_signature_tss.rs
-151. src/timed_pqc_mesh_tunnel.rs
-152. src/toolchain_ddc_verifier.rs
-153. src/tpm2_encrypted_session.rs
-154. src/tpm2_real_nv_counter.rs
-155. src/traffic_morphing.rs
-156. src/transport.rs
-157. src/tun_device.rs
-158. src/uart_malicious_fuzzer.rs
-159. src/ultra_quantum_armor.rs
-160. src/wire_handshake.rs
-161. tests/channel_interception_warfare.rs
-162. tests/laboratory_fault_injection_warfare.rs
-163. tests/lethal_leakage_audit.rs
-164. tests/red_black_torture_warfare.rs
-165. tests/red_team_warfare.rs
-166. tests/security_audit.rs
-167. tests/v51_five_vectors_warfare_sim.rs
-168. vendor_lockdown_sbom.sh
+84. setup_local_fpga_host.sh
+85. src/anti_analysis_sentinel.rs
+86. src/anti_rollback_store.rs
+87. src/attestation.rs
+88. src/autonomous_pqc_rotator.rs
+89. src/bin/nexus_live.rs
+90. src/blackout_dtn_buffer.rs
+91. src/board_fingerprint_seal.rs
+92. src/chaos_em_quantum_v52.rs
+93. src/covert_mimicry.rs
+94. src/crypto_geofence_seal.rs
+95. src/crypto_shred_storage.rs
+96. src/dead_man_switch.rs
+97. src/domain_signer.rs
+98. src/duress_vault.rs
+99. src/entropy_mixer.rs
+100. src/ephemeral_file.rs
+101. src/escrow_recovery.rs
+102. src/fail_safe_policy.rs
+103. src/file_vault.rs
+104. src/fips_post.rs
+105. src/fips_provider.rs
+106. src/fpga_serial_bridge.rs
+107. src/fpga_uart_protocol.rs
+108. src/fragment_guard.rs
+109. src/guard_page_vault.rs
+110. src/handshake.rs
+111. src/hardware_hsm_provider.rs
+112. src/heterogeneous_hsm_quorum.rs
+113. src/honey_onion_decoy.rs
+114. src/human_factor_mfa.rs
+115. src/hybrid_downgrade_guard.rs
+116. src/isochronous.rs
+117. src/keystore.rs
+118. src/lib.rs
+119. src/logical_deadman_heartbeat.rs
+120. src/main.rs
+121. src/memory_guard.rs
+122. src/mesh_router.rs
+123. src/mpc_heterogeneous_isa.rs
+124. src/nvme_sanitize_purge.rs
+125. src/obfuscator.rs
+126. src/operator_presence.rs
+127. src/organic_ip_less_mesh.rs
+128. src/packet_ratchet.rs
+129. src/perimeter_lockdown.rs
+130. src/pqc_fhss_coordinator.rs
+131. src/ram_sentinel.rs
+132. src/red_black_bus_isolation.rs
+133. src/rekey.rs
+134. src/remote_tpm_attestation.rs
+135. src/resilient_snitch_quorum.rs
+136. src/revocation.rs
+137. src/rf_link_shield.rs
+138. src/sas_verify.rs
+139. src/shield.rs
+140. src/silent_fec_reed_solomon.rs
+141. src/silicon_torture_v49.rs
+142. src/silicon_traitor_shield.rs
+143. src/stateless_hash_sig.rs
+144. src/supreme_hardware_authority.rs
+145. src/swarm_mls_treekem.rs
+146. src/tactical_bridge.rs
+147. src/tactical_command.rs
+148. src/tempest_physical_compliance.rs
+149. src/tempest_shield.rs
+150. src/threshold_command.rs
+151. src/threshold_signature_tss.rs
+152. src/timed_pqc_mesh_tunnel.rs
+153. src/toolchain_ddc_verifier.rs
+154. src/tpm2_encrypted_session.rs
+155. src/tpm2_real_nv_counter.rs
+156. src/traffic_morphing.rs
+157. src/transport.rs
+158. src/tun_device.rs
+159. src/uart_malicious_fuzzer.rs
+160. src/ultra_quantum_armor.rs
+161. src/wire_handshake.rs
+162. tests/channel_interception_warfare.rs
+163. tests/laboratory_fault_injection_warfare.rs
+164. tests/lethal_leakage_audit.rs
+165. tests/red_black_torture_warfare.rs
+166. tests/red_team_warfare.rs
+167. tests/security_audit.rs
+168. tests/v51_five_vectors_warfare_sim.rs
+169. vendor_lockdown_sbom.sh
 
 ================================================================================
 ARCHIVO: .cargo/vendor_offline_config.toml
@@ -475,6 +476,12 @@ El borrado instantáneo de memoria (`vdd_critical_drop_n`) es **activo en bajo (
 * **Estabilizador de Arranque (`por_rails_stable` = `1,024` ciclos):** Evita que el pico inicial de carga de los condensadores de desacoplo al conectar el cable USB dispare los sensores destructivos antes de estabilizarse los `3.3 V`.
 * **Comandos de Enlace Verificados:** `fpga-bridge` (sesión completa `0x01` + `0x02` con lectura de 32 bytes), `fpga-purge` (orden `0xFF` de borrado inmediato) y `uart-attack-sim` (campaña de 4 ataques por cable serie).
 
+---
+
+## 7. Control de Picos de Encendido (`POR`) y Enlace Completo de Comandos (`V65.0.0`)
+* **Estabilizador de Arranque (`por_rails_stable` = `1,024` ciclos):** Evita que el pico inicial de carga de los condensadores de desacoplo al conectar el cable USB dispare los sensores destructivos antes de estabilizarse los `3.3 V`.
+* **Comandos de Enlace Verificados:** `fpga-bridge` (sesión completa `0x01` + `0x02` con lectura de 32 bytes), `fpga-purge` (orden `0xFF` de borrado inmediato) y `uart-attack-sim` (campaña de 4 ataques por cable serie).
+
 
 ================================================================================
 ARCHIVO: PROTOCOL_SPECIFICATION_RFC.md
@@ -680,7 +687,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "h_pqc_transport",
-    "version": "64.0.0",
+    "version": "65.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -695,7 +702,7 @@ ARCHIVO: SBOM_LOCK_SHA384.json
   },
   {
     "nombre": "hpqc-core",
-    "version": "64.0.0",
+    "version": "65.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -6975,6 +6982,37 @@ module tb_hpqc_fpga_sovereign;
         $finish;
     end
 endmodule
+
+
+================================================================================
+ARCHIVO: setup_local_fpga_host.sh
+================================================================================
+
+#!/usr/bin/env bash
+set -euo pipefail
+PLACA="${1:-icebreaker}"
+PUERTO_UART="${2:-/dev/ttyUSB1}"
+
+echo "=== HPQC-NEXUS V65.0.0: PREPARACION DE ESTACION LOCAL PARA PLACA FPGA ==="
+if command -v apt-get >/dev/null 2>&1; then
+  sudo apt-get update && sudo apt-get install -y fpga-icestorm yosys nextpnr-ice40
+fi
+
+if [ -d /etc/udev/rules.d ]; then
+  echo 'ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6010", MODE="0660", GROUP="plugdev", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/53-lattice-ftdi.rules >/dev/null
+  sudo udevadm control --reload-rules && sudo udevadm trigger || true
+  sudo usermod -aG dialout,plugdev "$USER" || true
+fi
+
+./build_fpga_bitstream.sh "$PLACA"
+BITSTREAM="target/fpga_bitstream/hpqc_${PLACA}.bin"
+if [ -f "$BITSTREAM" ] && command -v iceprog >/dev/null 2>&1; then
+  echo "[GRABANDO SILICIO] Ejecutando iceprog $BITSTREAM ..."
+  iceprog "$BITSTREAM"
+  cargo run --locked --release --bin nexus_live -- fpga-bridge "$PUERTO_UART"
+else
+  echo "[LISTO] Entorno local configurado. Conecta tu placa por USB y ejecuta: iceprog $BITSTREAM"
+fi
 
 
 ================================================================================

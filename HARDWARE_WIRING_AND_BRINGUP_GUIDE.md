@@ -116,3 +116,9 @@ El borrado instantáneo de memoria (`vdd_critical_drop_n`) es **activo en bajo (
 ## 7. Control de Picos de Encendido (`POR`) y Enlace Completo de Comandos (`V65.0.0`)
 * **Estabilizador de Arranque (`por_rails_stable` = `1,024` ciclos):** Evita que el pico inicial de carga de los condensadores de desacoplo al conectar el cable USB dispare los sensores destructivos antes de estabilizarse los `3.3 V`.
 * **Comandos de Enlace Verificados:** `fpga-bridge` (sesión completa `0x01` + `0x02` con lectura de 32 bytes), `fpga-purge` (orden `0xFF` de borrado inmediato) y `uart-attack-sim` (campaña de 4 ataques por cable serie).
+
+---
+
+## 7. Control de Picos de Encendido (`POR`) y Enlace Completo de Comandos (`V65.0.0`)
+* **Estabilizador de Arranque (`por_rails_stable` = `1,024` ciclos):** Evita que el pico inicial de carga de los condensadores de desacoplo al conectar el cable USB dispare los sensores destructivos antes de estabilizarse los `3.3 V`.
+* **Comandos de Enlace Verificados:** `fpga-bridge` (sesión completa `0x01` + `0x02` con lectura de 32 bytes), `fpga-purge` (orden `0xFF` de borrado inmediato) y `uart-attack-sim` (campaña de 4 ataques por cable serie).
