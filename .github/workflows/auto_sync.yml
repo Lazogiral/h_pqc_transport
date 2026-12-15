@@ -1,16 +1,21 @@
 name: Auto-Sync 1-Click
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["HPQC-NEXUS V70.0.0 Sovereign Multi-Domain Assurance Gate"]
+    types: [completed]
 
 permissions:
   contents: write
 
 jobs:
   sync:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ github.event.workflow_run.head_branch || github.ref_name }}
           fetch-depth: 10
       - run: python3 sync.py
       - run: |
