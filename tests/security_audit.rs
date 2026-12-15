@@ -2287,7 +2287,7 @@ fn audit_93_quorum_loss_2_of_3_chips_triggers_global_purge_and_shadow_state_dete
 #[test]
 fn audit_94_tss_2_of_3_threshold_signature_without_reconstructing_master_key() {
     use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
-    use h_pqc_transport::threshold_signature_tss::{aggregate_and_verify_tss_2_of_3, scalar_add_mod_l, TssSignerChipNode};
+    use h_pqc_transport::threshold_signature_tss::{aggregate_and_verify_tss_2_of_3, point_add_compressed, TssSignerChipNode};
 
     let (chips, group_pk) = TssSignerChipNode::generate_distributed_2_of_3_cluster();
     let msg = b"ORDEN_TACTICA_FIRMADA_SIN_RECONSTRUIR_CLAVE_MAESTRA";
@@ -2315,7 +2315,7 @@ fn audit_94_tss_2_of_3_threshold_signature_without_reconstructing_master_key() {
 #[test]
 fn audit_95_tss_rejects_traitor_chip_partial_signature_and_purges_ram() {
     use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
-    use h_pqc_transport::threshold_signature_tss::{aggregate_and_verify_tss_2_of_3, scalar_add_mod_l, TssSignerChipNode};
+    use h_pqc_transport::threshold_signature_tss::{aggregate_and_verify_tss_2_of_3, point_add_compressed, TssSignerChipNode};
 
     let (mut chips, group_pk) = TssSignerChipNode::generate_distributed_2_of_3_cluster();
     chips[2].traitor_corrupt_partial_sig = true; // El chip FPGA intenta falsificar su firma parcial
