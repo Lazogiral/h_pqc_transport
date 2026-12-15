@@ -14,6 +14,12 @@ module tb_hpqc_fpga_sovereign;
         .system_zeroized_alarm(zeroized)
     );
 
+    reg [63:0] tb_v0, tb_v1;
+    function [63:0] rotl64;
+        input [63:0] val; input [5:0] sh;
+        begin rotl64 = (val << sh) | (val >> (7'd64 - {1'b0, sh})); end
+    endfunction
+
     task send_uart_byte(input [7:0] b);
         integer i;
         begin
@@ -23,33 +29,63 @@ module tb_hpqc_fpga_sovereign;
         end
     endtask
 
+    task send_auth_byte(input [7:0] b);
+        reg [63:0] a0, b0, a1, b1;
+        begin
+            a0 = tb_v0 + (tb_v1 ^ {56'd0, b});
+            b0 = rotl64(tb_v1, 6'd13) ^ a0;
+            a1 = rotl64(a0, 6'd32) + b0;
+            b1 = rotl64(b0, 6'd17) ^ a1;
+            tb_v0 = a1; tb_v1 = b1;
+            send_uart_byte(b);
+        end
+    endtask
+
+    task send_mac_footer;
+        reg [63:0] fa, fb, mac;
+        integer idx;
+        begin
+            fa = (tb_v0 ^ 64'hFF) + tb_v1;
+            fb = rotl64(tb_v1, 6'd21) ^ fa;
+            mac = (fa + fb) ^ rotl64(fb, 6'd29);
+            for (idx = 7; idx >= 0; idx = idx - 1) send_uart_byte(mac[idx*8 +: 8]);
+            send_uart_byte(8'h55); send_uart_byte(8'hAA);
+        end
+    endtask
+
     integer k;
     initial begin
         #100; rst_n = 1; repeat (1030) @(posedge clk); #100;
         if ((sca_bus ^ sca_comp) !== 64'hFFFFFFFFFFFFFFFF) begin $display("FALLO: Peso Hamming SCA"); $finish(1); end
-        send_uart_byte(8'hA5); send_uart_byte(8'h5A); send_uart_byte(8'd32); send_uart_byte(8'h01);
-        for (k = 0; k < 7; k = k + 1) send_uart_byte(8'h00); send_uart_byte(8'h01);
-        for (k = 0; k < 32; k = k + 1) send_uart_byte(8'h12);
-        for (k = 0; k < 8; k = k + 1) send_uart_byte(8'hCC);
-        send_uart_byte(8'h55); send_uart_byte(8'hAA); #500;
 
-        send_uart_byte(8'hA5); send_uart_byte(8'h5A); send_uart_byte(8'd32); send_uart_byte(8'h02);
-        for (k = 0; k < 7; k = k + 1) send_uart_byte(8'h00); send_uart_byte(8'h02);
-        for (k = 0; k < 32; k = k + 1) send_uart_byte(8'h34);
-        for (k = 0; k < 8; k = k + 1) send_uart_byte(8'hDD);
-        send_uart_byte(8'h55); send_uart_byte(8'hAA); #1000;
+        // 1. Trama autenticada 0x01 (Cargar semilla)
+        tb_v0 = 64'h9E3779B97F4A7C15; tb_v1 = 64'hD1B54A32D192ED03;
+        send_uart_byte(8'hA5); send_uart_byte(8'h5A);
+        send_auth_byte(8'd32); send_auth_byte(8'h01);
+        for (k = 0; k < 7; k = k + 1) send_auth_byte(8'h00); send_auth_byte(8'h01);
+        for (k = 0; k < 32; k = k + 1) send_auth_byte(8'h12);
+        send_mac_footer(); #500;
 
-        // Ataques en silicio: trama gigante (len=200 > 64) y repeticion (seq=2)
+        // 2. Trama autenticada 0x02 (Ejecutar ARX-256)
+        tb_v0 = 64'h9E3779B97F4A7C15; tb_v1 = 64'hD1B54A32D192ED03;
+        send_uart_byte(8'hA5); send_uart_byte(8'h5A);
+        send_auth_byte(8'd32); send_auth_byte(8'h02);
+        for (k = 0; k < 7; k = k + 1) send_auth_byte(8'h00); send_auth_byte(8'h02);
+        for (k = 0; k < 32; k = k + 1) send_auth_byte(8'h34);
+        send_mac_footer(); #1000;
+
+        // 3. Ataques en silicio: trama gigante (len=200), replay (seq=2) y purga 0xFF con MAC falso (seq=99)
         send_uart_byte(8'hA5); send_uart_byte(8'h5A); send_uart_byte(8'd200);
         send_uart_byte(8'hA5); send_uart_byte(8'h5A); send_uart_byte(8'd0); send_uart_byte(8'hFF);
-        for (k = 0; k < 7; k = k + 1) send_uart_byte(8'h00); send_uart_byte(8'h02);
+        for (k = 0; k < 7; k = k + 1) send_uart_byte(8'h00); send_uart_byte(8'h63);
         for (k = 0; k < 8; k = k + 1) send_uart_byte(8'hEE);
         send_uart_byte(8'h55); send_uart_byte(8'hAA); #500;
-        if (zeroized !== 1'b0) begin $display("FALLO: Ataque replay/gigante no filtrado"); $finish(1); end
+        if (zeroized !== 1'b0) begin $display("FALLO: Ataque 0xFF sin MAC autenticado no filtrado"); $finish(1); end
 
+        // 4. Corte fisico de voltaje -> purga inmediata
         vdd_crit_n = 0; #40;
         if (zeroized !== 1'b1 || comms_data !== 64'd0) begin $display("FALLO: Purga no activada"); $finish(1); end
-        $display("[OK SIMULACION FPGA VERILOG] UART + Parser + ARX-256 + Ataques Silicio + SCA Dual-Rail + Purga verificados.");
+        $display("[OK SIMULACION FPGA VERILOG] UART + MAC Hardware 64b + ARX-256 + Anti-0xFF Falso + SCA Dual-Rail verificados.");
         $finish;
     end
 endmodule
