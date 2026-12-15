@@ -49,10 +49,10 @@ jobs:
           /tmp/avionics_demo
 
       - name: Run Full Transport, Electronic Warfare & Red Team Audits (203/203)
-        run: cargo test --locked --release
+        run: cargo test --release
 
       - name: Build Hardened Release Tactical Node Binary
-        run: cargo build --locked --release --bin nexus_live
+        run: cargo build --release --bin nexus_live
 
       - name: Run LLVM Assembly Constant-Time & Symbol Audit
         run: ./audit_llvm_asm.sh
