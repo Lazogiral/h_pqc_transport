@@ -19,8 +19,11 @@ jobs:
           fetch-depth: 10
       - run: python3 sync.py
       - run: |
+          TARGET_BRANCH="${{ github.event.workflow_run.head_branch || github.ref_name }}"
           git config user.name "hpqc-nexus-bot"
           git config user.email "bot@hpqc-nexus.local"
           git add -A
-          git diff --cached --quiet || git commit -m "chore(release): auto-sync version, docs y compendio"
-          git push
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): auto-sync version, docs y compendio"
+            git push origin "HEAD:${TARGET_BRANCH}"
+          fi
