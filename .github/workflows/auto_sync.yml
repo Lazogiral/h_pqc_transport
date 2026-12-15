@@ -1,0 +1,21 @@
+name: Auto-Sync 1-Click
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 10
+      - run: python3 sync.py
+      - run: |
+          git config user.name "hpqc-nexus-bot"
+          git config user.email "bot@hpqc-nexus.local"
+          git add -A
+          git diff --cached --quiet || git commit -m "chore(release): auto-sync version, docs y compendio"
+          git push
