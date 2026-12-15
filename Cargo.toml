@@ -1,21 +1,21 @@
 [package]
 name = "h_pqc_transport"
-version = "70.0.0"
+version = "71.0.0"
 edition = "2021"
-description = "HPQC-NEXUS V70.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
+description = "HPQC-NEXUS V71.0.0 Sovereign Post-Quantum Tactical Transport Protocol"
 
 [dependencies]
 ring = "0.17.8"
 pqcrypto-mlkem = "0.1.0"
 pqcrypto-mldsa = "0.1.1"
 pqcrypto-traits = "0.3.5"
-ed25519-dalek = { version = "2.1.1", features = ["rand_core", "pkcs8"] }
-curve25519-dalek = { version = "4.1.3", default-features = false, features = ["alloc", "zeroize"] }
+ed25519-dalek = { version = "71.0.0", features = ["rand_core", "pkcs8"] }
+curve25519-dalek = { version = "71.0.0", default-features = false, features = ["alloc", "zeroize"] }
 subtle = "2.5.0"
-zeroize = { version = "1.8.1", features = ["derive"] }
+zeroize = { version = "71.0.0", features = ["derive"] }
 rand_core = "0.6.4"
 argon2 = "0.5.3"
-tokio = { version = "1.41.1", features = ["full"] }
+tokio = { version = "71.0.0", features = ["full"] }
 libc = "0.2.164"
 
 [dev-dependencies]
