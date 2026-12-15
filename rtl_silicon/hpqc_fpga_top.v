@@ -44,7 +44,8 @@ module hpqc_fpga_top #(
 
     reg signed_auth_latch;
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n || global_zeroize) signed_auth_latch <= 1'b0;
+        if (!rst_n) signed_auth_latch <= 1'b0;
+        else if (global_zeroize) signed_auth_latch <= 1'b0;
         else if (frame_valid && (cmd_opcode == 8'h02)) signed_auth_latch <= 1'b1;
         else if (arx_done) signed_auth_latch <= 1'b0;
     end
