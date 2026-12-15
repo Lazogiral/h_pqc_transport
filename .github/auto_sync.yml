@@ -1,0 +1,62 @@
+name: Auto-Sync Version & Docs
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/auto_sync.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apply-patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Ejecutar sincronizacion automatica V71.0.0
+        run: |
+          python3 - << 'PYEOF'
+          import pathlib
+
+          # 1. Actualizar versiones en Cargo.toml y docs
+          targets = [
+              "Cargo.toml",
+              "crates/hpqc-core/Cargo.toml",
+              "README.md",
+              "PROTOCOL_SPECIFICATION_RFC.md",
+              "SECURITY_ASSURANCE_DOSSIER.md",
+              "FIPS_140_3_SECURITY_POLICY.md",
+              "COMMON_CRITERIA_SECURITY_TARGET.md",
+              "lakefile.lean",
+          ]
+          for path_str in targets:
+              p = pathlib.Path(path_str)
+              if p.exists():
+                  txt = p.read_text(encoding="utf-8")
+                  txt = txt.replace('version = "70.0.0"', 'version = "71.0.0"')
+                  txt = txt.replace('v!"70.0.0"', 'v!"71.0.0"')
+                  txt = txt.replace("V70.0.0", "V71.0.0")
+                  p.write_text(txt, encoding="utf-8")
+
+          # 2. Añadir seccion de mejoras V71.0.0 en README.md
+          readme = pathlib.Path("README.md")
+          r_txt = readme.read_text(encoding="utf-8")
+          if "V71.0.0" in r_txt and "Edwards25519" not in r_txt:
+              nota_v71 = (
+                  "\n## Endurecimiento Criptográfico Implementado (`V71.0.0`)\n"
+                  "* **TSS 2-de-3 sobre Edwards25519 Real (`src/threshold_signature_tss.rs`):** Multiplicación escalar en curva elíptica con `curve25519-dalek`.\n"
+                  "* **Cifrado Autenticado AES-256-GCM en TME y Enlace FPGA (`tme_ram_encryption.rs` & `fpga_network_session_link.rs`).**\n"
+                  "* **Firmas Basadas en Hash Merkle-WOTS+ SHA-384 (`src/stateless_hash_sig.rs`).**\n"
+                  "* **Guardias Anti-Downgrade Activas (`src/wire_handshake.rs`).**\n"
+              )
+              r_txt = r_txt.replace("## Evidencia Técnica", nota_v71 + "\n## Evidencia Técnica")
+              readme.write_text(r_txt, encoding="utf-8")
+          PYEOF
+
+      - name: Commit y Push automatico
+        run: |
+          git config user.name "hpqc-nexus-bot"
+          git config user.email "bot@hpqc-nexus.local"
+          git add -A
+          git diff --cached --quiet || git commit -m "chore(v71): sincronizacion automatica de version y documentacion V71.0.0"
+          git push
