@@ -759,7 +759,7 @@ async fn main() {
             use h_pqc_transport::fpga_network_session_link::HardwareBoundNetworkSession;
             let port = args.get(2).map(|s| s.as_str()).unwrap_or("sim");
             let sess = HardwareBoundNetworkSession::establish_with_fpga(port, &[0x66u8; 32], &[0x12u8; 32], &[0x34u8; 32]).unwrap();
-            let sealed = sess.seal_network_frame(b"ORDEN_TACTICA_RED_V66");
+            let sealed = sess.seal_network_frame(b"ORDEN_TACTICA_RED_V66").unwrap();
             println!(
                 "[FPGA-NET-LINK V66 OK] Puerto={} | KeyID={:02x}{:02x}{:02x}{:02x} | BytesSellados={}",
                 sess.port_used, sess.session_key_id[0], sess.session_key_id[1], sess.session_key_id[2], sess.session_key_id[3], sealed.len()
@@ -884,7 +884,7 @@ async fn main() {
             let (chips, group_pk) = TssSignerChipNode::generate_distributed_2_of_3_cluster();
             let (k1, r1) = chips[0].commit_ephemeral_nonce();
             let (k2, r2) = chips[1].commit_ephemeral_nonce();
-            let group_r = scalar_add_mod_l(&r1, &r2);
+            let group_r = point_add_compressed(&r1, &r2).unwrap();
             let p1 = chips[0].sign_partial_share(k1, r1, &group_r, chips[1].signer_id, &lockstep);
             let p2 = chips[1].sign_partial_share(k2, r2, &group_r, chips[0].signer_id, &lockstep);
             let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, &lockstep, &mut centinela).unwrap();

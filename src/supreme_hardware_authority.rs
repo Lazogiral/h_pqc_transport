@@ -11,7 +11,7 @@ use crate::mpc_heterogeneous_isa::{execute_heterogeneous_dual_isa_lockstep, IsaA
 use crate::ram_sentinel::ColdBootRamSentinel;
 use crate::silicon_torture_v49::execute_under_multicore_em_white_noise;
 use crate::threshold_signature_tss::{
-    aggregate_and_verify_tss_2_of_3, scalar_add_mod_l, TssSignerChipNode,
+    aggregate_and_verify_tss_2_of_3, point_add_compressed, TssSignerChipNode,
 };
 use crate::timed_pqc_mesh_tunnel::{establish_timed_pqc_mesh_hop, BusProbeNanosecondSentry};
 use std::time::Duration;
@@ -41,7 +41,7 @@ pub fn execute_supreme_sovereign_mission_cycle(
         let (chips, group_pk) = TssSignerChipNode::generate_distributed_2_of_3_cluster();
         let (k1, r1) = chips[0].commit_ephemeral_nonce();
         let (k2, r2) = chips[1].commit_ephemeral_nonce();
-        let group_r = scalar_add_mod_l(&r1, &r2);
+        let group_r = point_add_compressed(&r1, &r2)?;
         let p1 = chips[0].sign_partial_share(k1, r1, &group_r, chips[1].signer_id, &verified_block);
         let p2 = chips[1].sign_partial_share(k2, r2, &group_r, chips[0].signer_id, &verified_block);
         let sig = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, &verified_block, sentinel)?;

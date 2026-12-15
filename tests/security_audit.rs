@@ -2296,7 +2296,7 @@ fn audit_94_tss_2_of_3_threshold_signature_without_reconstructing_master_key() {
     // Subconjunto {RISC-V (1), ARM (2)} firma sin que exista la clave maestra en ningun chip
     let (k1, r1) = chips[0].commit_ephemeral_nonce();
     let (k2, r2) = chips[1].commit_ephemeral_nonce();
-    let group_r = scalar_add_mod_l(&r1, &r2);
+    let group_r = point_add_compressed(&r1, &r2).unwrap();
 
     let p1 = chips[0].sign_partial_share(k1, r1, &group_r, chips[1].signer_id, msg);
     let p2 = chips[1].sign_partial_share(k2, r2, &group_r, chips[0].signer_id, msg);
@@ -2306,7 +2306,7 @@ fn audit_94_tss_2_of_3_threshold_signature_without_reconstructing_master_key() {
     // Subconjunto alternativo {ARM (2), FPGA (3)} tambien produce firma valida contra la misma PK
     let (k2b, r2b) = chips[1].commit_ephemeral_nonce();
     let (k3, r3) = chips[2].commit_ephemeral_nonce();
-    let group_r_23 = scalar_add_mod_l(&r2b, &r3);
+    let group_r_23 = point_add_compressed(&r2b, &r3).unwrap();
     let p2b = chips[1].sign_partial_share(k2b, r2b, &group_r_23, chips[2].signer_id, msg);
     let p3 = chips[2].sign_partial_share(k3, r3, &group_r_23, chips[1].signer_id, msg);
     assert!(aggregate_and_verify_tss_2_of_3([&p2b, &p3], &group_pk, msg, &mut centinela).is_ok());
@@ -2323,7 +2323,7 @@ fn audit_95_tss_rejects_traitor_chip_partial_signature_and_purges_ram() {
 
     let (k1, r1) = chips[0].commit_ephemeral_nonce();
     let (k3, r3) = chips[2].commit_ephemeral_nonce();
-    let group_r = scalar_add_mod_l(&r1, &r3);
+    let group_r = point_add_compressed(&r1, &r3).unwrap();
     let p1 = chips[0].sign_partial_share(k1, r1, &group_r, chips[2].signer_id, b"COMANDO");
     let p3 = chips[2].sign_partial_share(k3, r3, &group_r, chips[0].signer_id, b"COMANDO");
 
@@ -2567,7 +2567,7 @@ fn audit_111_stateless_merkle_hash_signature_verifies_without_state_counter() {
     let mut sig = signer.sign_stateless(msg).unwrap();
     assert!(StatelessMerkleHashSigner::verify_stateless(&signer.merkle_root, msg, &sig));
 
-    sig.leaf_preimage[7] ^= 0x01;
+    sig.wots_sig[0][7] ^= 0x01;
     assert!(!StatelessMerkleHashSigner::verify_stateless(&signer.merkle_root, msg, &sig));
 }
 
