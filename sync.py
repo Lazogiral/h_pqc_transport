@@ -29,8 +29,9 @@ for f in targets:
     p = pathlib.Path(f)
     if p.exists():
         txt = p.read_text(encoding="utf-8")
-        txt = re.sub(r'version = "\d+\.\d+\.\d+"', f'version = "{new_num}"', txt)
-        txt = re.sub(r'v!"\d+\.\d+\.\d+"', f'v!"{new_num}"', txt)
+        # count=1 asegura que SOLO cambie la version de [package] y no las dependencias
+        txt = re.sub(r'version = "\d+\.\d+\.\d+"', f'version = "{new_num}"', txt, count=1)
+        txt = re.sub(r'v!"\d+\.\d+\.\d+"', f'v!"{new_num}"', txt, count=1)
         txt = re.sub(r'V\d+\.\d+\.\d+', new_v, txt)
         p.write_text(txt, encoding="utf-8")
 
