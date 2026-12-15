@@ -1,4 +1,4 @@
-name: Auto-Sync Version & Docs
+name: Auto-Sync Version, Detailed Docs & Full Compendium
 on:
   workflow_dispatch:
   push:
@@ -9,17 +9,17 @@ permissions:
   contents: write
 
 jobs:
-  apply-patch:
+  sync-v71-full:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Ejecutar sincronizacion automatica V71.0.0
+      - name: Actualizar Documentacion Tecnica y Generar Compendio V71.0.0
         run: |
           python3 - << 'PYEOF'
-          import pathlib
+          import pathlib, os
 
-          # 1. Actualizar versiones en Cargo.toml y docs
-          targets = [
+          # 1. Subir version global V70.0.0 -> V71.0.0 en archivos clave
+          version_files = [
               "Cargo.toml",
               "crates/hpqc-core/Cargo.toml",
               "README.md",
@@ -27,10 +27,15 @@ jobs:
               "SECURITY_ASSURANCE_DOSSIER.md",
               "FIPS_140_3_SECURITY_POLICY.md",
               "COMMON_CRITERIA_SECURITY_TARGET.md",
+              "TACTICAL_FIELD_MANUAL.md",
+              "HARDWARE_WIRING_AND_BRINGUP_GUIDE.md",
+              "TEMPEST_HARDWARE_BLUEPRINT.md",
+              "CATALOGO_FORMULAS_TEOREMAS.md",
               "lakefile.lean",
+              "src/main.rs",
           ]
-          for path_str in targets:
-              p = pathlib.Path(path_str)
+          for f in version_files:
+              p = pathlib.Path(f)
               if p.exists():
                   txt = p.read_text(encoding="utf-8")
                   txt = txt.replace('version = "70.0.0"', 'version = "71.0.0"')
@@ -38,25 +43,87 @@ jobs:
                   txt = txt.replace("V70.0.0", "V71.0.0")
                   p.write_text(txt, encoding="utf-8")
 
-          # 2. Añadir seccion de mejoras V71.0.0 en README.md
-          readme = pathlib.Path("README.md")
-          r_txt = readme.read_text(encoding="utf-8")
-          if "V71.0.0" in r_txt and "Edwards25519" not in r_txt:
-              nota_v71 = (
-                  "\n## Endurecimiento Criptográfico Implementado (`V71.0.0`)\n"
-                  "* **TSS 2-de-3 sobre Edwards25519 Real (`src/threshold_signature_tss.rs`):** Multiplicación escalar en curva elíptica con `curve25519-dalek`.\n"
-                  "* **Cifrado Autenticado AES-256-GCM en TME y Enlace FPGA (`tme_ram_encryption.rs` & `fpga_network_session_link.rs`).**\n"
-                  "* **Firmas Basadas en Hash Merkle-WOTS+ SHA-384 (`src/stateless_hash_sig.rs`).**\n"
-                  "* **Guardias Anti-Downgrade Activas (`src/wire_handshake.rs`).**\n"
-              )
-              r_txt = r_txt.replace("## Evidencia Técnica", nota_v71 + "\n## Evidencia Técnica")
-              readme.write_text(r_txt, encoding="utf-8")
+          # 2. Actualizar PROTOCOL_SPECIFICATION_RFC.md con explicacion detallada V71.0.0
+          rfc = pathlib.Path("PROTOCOL_SPECIFICATION_RFC.md")
+          if rfc.exists():
+              rfc_txt = rfc.read_text(encoding="utf-8")
+              if "## 3. Endurecimiento Criptográfico" not in rfc_txt:
+                  rfc_txt += """
+
+          ## 3. Endurecimiento Criptográfico y Primitivas Auditadas (`HPQC-NEXUS V71.0.0`)
+          * **Sustitución de XOR Estático por AES-256-GCM en Enlace FPGA (`src/fpga_network_session_link.rs`):** Cada trama de red vinculada al hardware FPGA se cifra con `AES-256-GCM`, empleando un *nonce* aleatorio de 96 bits por paquete y vinculación criptográfica AAD al `session_key_id`, eliminando la exposición a ataques de reutilización de flujo (*crib-dragging*) y *bit-flipping*.
+          * **Cifrado Autenticado AES-256-GCM en Memoria TME (`crates/hpqc-core/src/tme_ram_encryption.rs`):** Cada línea de caché de 32 bytes se cifra y autentica mediante `AES-256-GCM` con etiquetas de 128 bits ligadas a la dirección física (`phys_addr`), reemplazando el esquema anterior basado en XOR lineal y FNV-1a.
+          * **Firmas de Umbral TSS 2-de-3 sobre Curva Elíptica Edwards25519 (`src/threshold_signature_tss.rs`):** Los compromisos de clave de grupo ($A_0 = a_0 \\cdot B$) y nonces ($R_i = k_i \\cdot B$) operan sobre puntos comprimidos reales de Edwards25519 (`curve25519-dalek`), garantizando seguridad frente al Problema del Logaritmo Discreto (DLP).
+          * **Firmas Post-Cuánticas Sin Estado Merkle-WOTS+ SHA-384 (`src/stateless_hash_sig.rs`):** Implementación auténtica de árbol de Merkle binario de 64 hojas con 32 cadenas Winternitz de 16 pasos vinculadas al digest `SHA-384` y sal aleatoria del mensaje, corrigiendo la desvinculación previa.
+          * **Guardias Anti-Downgrade en Handshake (`src/wire_handshake.rs`):** Validación obligatoria de longitudes exactas y claves no nulas para `X25519 + ML-KEM-1024` y `Ed25519 + ML-DSA-87` antes de derivar secretos de sesión.
+          """
+                  rfc.write_text(rfc_txt, encoding="utf-8")
+
+          # 3. Actualizar FIPS_140_3_SECURITY_POLICY.md, COMMON_CRITERIA_SECURITY_TARGET.md y SECURITY_ASSURANCE_DOSSIER.md
+          fips = pathlib.Path("FIPS_140_3_SECURITY_POLICY.md")
+          if fips.exists():
+              ftxt = fips.read_text(encoding="utf-8")
+              if "Edwards25519" not in ftxt:
+                  ftxt += "\n* **Actualización V71.0.0:** Cifrado de memoria TME y enlace FPGA migrados a `AES-256-GCM` autenticado; firmas de umbral TSS sobre puntos `Edwards25519` y firmas basadas en hash `Merkle-WOTS+ SHA-384`.\n"
+                  fips.write_text(ftxt, encoding="utf-8")
+
+          cc = pathlib.Path("COMMON_CRITERIA_SECURITY_TARGET.md")
+          if cc.exists():
+              ctxt = cc.read_text(encoding="utf-8")
+              if "Edwards25519" not in ctxt:
+                  ctxt += "\n* **Refuerzo Criptográfico V71.0.0:** Eliminación de primitivas XOR/FNV-1a artesanales en TME y enlace FPGA (`AES-256-GCM`), implementación de firmas de umbral sobre puntos `Edwards25519`, firmas `Merkle-WOTS+ SHA-384` vinculadas al mensaje y validación estricta anti-downgrade en el handshake de red.\n"
+                  cc.write_text(ctxt, encoding="utf-8")
+
+          dossier = pathlib.Path("SECURITY_ASSURANCE_DOSSIER.md")
+          if dossier.exists():
+              dtxt = dossier.read_text(encoding="utf-8")
+              if "V71.0.0" in dtxt and "Edwards25519" not in dtxt:
+                  dtxt += "\n## Registro de Auditoría y Remediación (`V71.0.0`)\n* **Cifrado de Red FPGA y Memoria TME:** Migrados de flujo XOR simple a `AES-256-GCM` autenticado.\n* **TSS 2-de-3:** Migrado de aritmética modular simple a puntos reales `Edwards25519`.\n* **Merkle-WOTS+ SHA-384:** Cadenas Winternitz vinculadas al mensaje mediante sal aleatoria y digest `SHA-384`.\n* **Handshake Anti-Downgrade:** Guardias de longitud y entropía mínima conectadas en `wire_handshake.rs`.\n"
+                  dossier.write_text(dtxt, encoding="utf-8")
+
+          # 4. Generar el Compendio Completo HPQC_NEXUS_V71_CODIGO_COMPLETO.txt
+          ignore_dirs = {".git", "target", ".lake", "vendor_offline_crates", "recibidos"}
+          all_files = []
+          for root, dirs, files in os.walk("."):
+              dirs[:] = [d for d in sorted(dirs) if d not in ignore_dirs]
+              for fname in sorted(files):
+                  if fname.startswith("HPQC_NEXUS_V") and fname.endswith("_CODIGO_COMPLETO.txt"):
+                      continue
+                  if fname.endswith((".bin", ".enc", ".hpqc_id", ".tmp")):
+                      continue
+                  rel = os.path.relpath(os.path.join(root, fname), ".")
+                  all_files.append(rel)
+
+          all_files.sort()
+          out_lines = [
+              f"HPQC-NEXUS V71.0.0 (ENDURECIDO) - COMPENDIO COMPLETO ({len(all_files)} ARCHIVOS)",
+              "=" * 80,
+              ""
+          ]
+          for idx, rel in enumerate(all_files, 1):
+              out_lines.append(f"{idx:03d}. {rel}")
+          out_lines.append("")
+
+          for rel in all_files:
+              out_lines.append("=" * 80)
+              out_lines.append(f"ARCHIVO: {rel}")
+              out_lines.append("=" * 80)
+              out_lines.append("")
+              try:
+                  content = pathlib.Path(rel).read_text(encoding="utf-8")
+              except Exception:
+                  content = "[ARCHIVO BINARIO O NO UTF-8]"
+              out_lines.append(content)
+              out_lines.append("")
+
+          pathlib.Path("HPQC_NEXUS_V71_CODIGO_COMPLETO.txt").write_text("\n".join(out_lines), encoding="utf-8")
+          print(f"[OK] Compendio HPQC_NEXUS_V71_CODIGO_COMPLETO.txt generado con {len(all_files)} archivos.")
           PYEOF
 
-      - name: Commit y Push automatico
+      - name: Commit y Push automatico V71.0.0
         run: |
           git config user.name "hpqc-nexus-bot"
           git config user.email "bot@hpqc-nexus.local"
           git add -A
-          git diff --cached --quiet || git commit -m "chore(v71): sincronizacion automatica de version y documentacion V71.0.0"
+          git diff --cached --quiet || git commit -m "release(v71.0.0): documentacion sincronizada y compendio completo V71.0.0"
           git push
