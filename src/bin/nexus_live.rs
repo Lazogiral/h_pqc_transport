@@ -861,7 +861,7 @@ async fn main() {
             use h_pqc_transport::mpc_heterogeneous_isa::{execute_heterogeneous_dual_isa_lockstep, IsaArchitecture};
             use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
             use h_pqc_transport::threshold_signature_tss::{
-                aggregate_and_verify_tss_2_of_3, scalar_add_mod_l, TssSignerChipNode,
+                aggregate_and_verify_tss_2_of_3, point_add_compressed, TssSignerChipNode,
             };
             use h_pqc_transport::timed_pqc_mesh_tunnel::{
                 establish_timed_pqc_mesh_hop, BusProbeNanosecondSentry,
