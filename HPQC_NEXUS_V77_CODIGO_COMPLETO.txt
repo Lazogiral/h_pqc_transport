@@ -1,4 +1,4 @@
-HPQC-NEXUS V77.0.0 - COMPENDIO COMPLETO (182 ARCHIVOS)
+HPQC-NEXUS V77.0.0 - COMPENDIO COMPLETO (182 ARCHIVOS | 140 TEOREMAS LEAN | 202 TESTS RUST)
 ================================================================================
 
 001. .cargo/vendor_offline_config.toml
@@ -188,6 +188,11 @@ HPQC-NEXUS V77.0.0 - COMPENDIO COMPLETO (182 ARCHIVOS)
 ARCHIVO: .cargo/vendor_offline_config.toml
 ================================================================================
 
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor_offline_crates"
 
 
 ================================================================================
@@ -538,12 +543,12 @@ ARCHIVO: COMMON_CRITERIA_SECURITY_TARGET.md
 **Nota:** Este documento organiza los objetivos de diseño del proyecto siguiendo la estructura metodológica de *Common Criteria (ISO/IEC 15408)* como guía de ingeniería interna. **Este software no ha sido sometido a evaluación formal ante un laboratorio ITSEF ni posee sello EAL.**
 
 ## 1. Objeto de Evaluación (TOE)
-* **Componentes:** Librería embebida `crates/hpqc-core` (`#![no_std]`, `#![deny(unsafe_code)]`), transporte y orquestador anti-silicio `h_pqc_transport`, especificaciones formales en `lean_proofs/HpqcNexusSpec.lean` (`146` teoremas) y modelos RTL Verilog en `rtl_silicon/`.
+* **Componentes:** Librería embebida `crates/hpqc-core` (`#![no_std]`, `#![deny(unsafe_code)]`), transporte y orquestador anti-silicio `h_pqc_transport`, especificaciones formales en `lean_proofs/HpqcNexusSpec.lean` (`140` teoremas) y modelos RTL Verilog en `rtl_silicon/`.
 
 ## 2. Objetivos Funcionales Implementados y Probados
 * **Acuerdo de Claves y Firmas Híbridas:** Combinación `X25519 + ML-KEM-1024` y `Ed25519 + ML-DSA-87 + WOTS-SHA384` (`audit_01`, `audit_11`, `audit_47`, `red_team_03`).
 * **Control Plane Anti-Silicio, MPC y Redundancia Dual-ISA:** Borrado selectivo por caída de voltaje y disparadores firmados (`voltage_drop_cold_boot.rs`), histéresis 3-de-5 (`resilient_snitch_quorum.rs`), evaluación distribuida MPC 3-partes y lockstep RISC-V vs ARM (`mpc_heterogeneous_isa.rs`), Shamir 2-de-3 multi-marca con pre-blinding SW (`silicon_traitor_shield.rs`).
-* **Verificación Formal Interna:** `146` teoremas demostrados en Lean 4, verificación simbólica Kani y modelos ProVerif/Verifpal.
+* **Verificación Formal Interna:** `140` teoremas demostrados en Lean 4, verificación simbólica Kani y modelos ProVerif/Verifpal.
 
 
 ### Registro Automático de Cambios (`V77.0.0`)
@@ -1811,7 +1816,7 @@ ARCHIVO: README.md
   * **10 módulos Verilog sintetizables puros:** Controlador UART (`hpqc_uart_rx_tx.v`), analizador determinista con temporizador físico y límite de `64` bytes (`hpqc_frame_parser_fsm.v`), núcleo criptográfico `ARX-256` segmentado (`hpqc_arx_256_core.v`), ecualizador de energía Dual-Rail de peso de Hamming constante (`hpqc_sca_power_equalizer.v`), diodo de datos unidireccional (`hpqc_data_diode.v`), canario fotónico/térmico (`hpqc_photonic_canary_efuse.v`), detector de caída de voltaje en 1 ciclo de reloj (`hpqc_voltage_drop_ram_burner.v`), módulo superior (`hpqc_fpga_top.v`), envoltorio físico de 11 pines (`hpqc_icebreaker_board_top.v`) y banco de pruebas (`tb_hpqc_fpga_sovereign.v`).
   * **3 *Bitstreams* Reales Listos para Grabar (`Yosys + nextpnr-ice40 + icepack`):** Generados y verificados automáticamente en CI para **Lattice iCEBreaker (`hpqc_icebreaker.bin`)**, **Lattice UPduino v3.1 (`hpqc_upduino3.bin`)** y **Lattice iCE40HX8K (`hpqc_hx8k.bin`)**, más soporte `.xdc` para **Xilinx Artix-7**.
 * **Verificación Formal en Lean 4 (`lean_proofs/HpqcNexusSpec.lean`):**
-  * **154/154 teoremas formales demostrados** sin `sorry` bajo Lean 4 `v4.14.0`.
+  * **140/140 teoremas formales demostrados** sin `sorry` bajo Lean 4 `v4.14.0`.
 
 
 ### Registro Automático de Cambios (`V77.0.0`)
@@ -2390,8 +2395,8 @@ ARCHIVO: SECURITY_ASSURANCE_DOSSIER.md
 **Aviso:** Este documento recoge las pruebas internas, simulaciones RTL, síntesis de bitstreams FPGA, verificaciones de GitHub Actions y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V77.0.0`. **No constituye ni sustituye una evaluación oficial emitida por una autoridad externa acreditada.**
 
 ## Resumen de Baterías Verificadas en Local y CI
-* **Suite Automatizada Total:** `203/203` pruebas en verde (`workspace` + `hpqc-core`).
-* **Demostraciones Formales en Lean 4:** `146/146` teoremas verificados mecánicamente en `leanprover/lean-action@v1`.
+* **Suite Automatizada Total:** `202/202` pruebas en verde (`workspace` + `hpqc-core`).
+* **Demostraciones Formales en Lean 4:** `140/140` teoremas verificados mecánicamente en `leanprover/lean-action@v1`.
 * **Simulación y Síntesis Real de FPGA:** `Icarus Verilog` (`tb_hpqc_fpga_sovereign.v`) + síntesis y ruteo real con `Yosys + nextpnr-ice40 + icepack` generando los 3 binarios listos para grabar (`hpqc_icebreaker.bin`, `hpqc_upduino3.bin`, `hpqc_hx8k.bin`).
 * **Control de Cadena de Suministro:** `110` crates congelados en `SBOM_LOCK_SHA384.json` + verificación *Diverse Double-Compiling* (`toolchain_ddc_verifier.rs`).
 
@@ -2419,7 +2424,7 @@ ARCHIVO: TACTICAL_FIELD_MANUAL.md
 
 ## Síntesis de Bitstreams FPGA y Auditoría Local
 * `./build_fpga_bitstream.sh [all-lattice|icebreaker|upduino|hx8k|xilinx]`: Compila y rutea los archivos `.bin` listos para flashear con `iceprog`.
-* `cargo test --locked --workspace`: Ejecuta las `195` pruebas automatizadas del espacio de trabajo.
+* `cargo test --locked --workspace`: Ejecuta las `202` pruebas automatizadas del espacio de trabajo.
 
 
 ================================================================================
@@ -11078,12 +11083,16 @@ async fn main() {
                     println!("[ORDEN FIRMADA ML-DSA-87] Mision #{} Seq #{} encolada.", m_id, outbound_cmd_seq);
                     continue;
                 }
-                if let Some(file_path) = trimmed.strip_prefix("/enviar ") {
+                    if let Some(file_path) = trimmed.strip_prefix("/enviar ") {
                     let path = Path::new(file_path.trim());
                     let Ok(bytes) = fs::read(path) else {
                         println!("[ERROR] No se pudo leer el archivo: {}", file_path);
                         continue;
                     };
+                    if bytes.len() > 2 * 1024 * 1024 {
+                        println!("[ERROR] Archivo excede limite tactico de 2 MiB en flujo isocrono.");
+                        continue;
+                    }
                     let fname = path.file_name().unwrap().to_string_lossy().to_string();
                     let mut start_msg = vec![CTRL_APP_DATA, APP_FILE_START];
                     start_msg.extend_from_slice(fname.as_bytes());
@@ -13043,15 +13052,25 @@ pub fn run_fpga_bridge_session(
     context: &[u8; 32],
 ) -> Result<FpgaSessionStatus, &'static str> {
     let mut gate = PerimeterAntiReplayGate::new(256);
+
+    // 0. Provisión inicial volátil de llave MAC de 128 bits (0x00) hacia registros flip-flop de la FPGA
+    let wire_prov = FpgaUartFrame {
+        command: FpgaCommand::ProvisionSessionMacKey,
+        sequence: 1,
+        payload: auth_key[..16].to_vec(),
+    }
+    .encode_wire(auth_key)?;
+
     let wire_seed = FpgaUartFrame {
         command: FpgaCommand::LoadEphemeralSeed,
-        sequence: 1,
+        sequence: 2,
         payload: seed.to_vec(),
     }
     .encode_wire(auth_key)?;
+
     let wire_exec = FpgaUartFrame {
         command: FpgaCommand::ExecuteArx256Core,
-        sequence: 2,
+        sequence: 3,
         payload: context.to_vec(),
     }
     .encode_wire(auth_key)?;
@@ -13060,6 +13079,8 @@ pub fn run_fpga_bridge_session(
     let golden_digest = fpga_golden_arx256_transform(&mut seed_copy, context);
 
     let hw_digest = if port == "sim" {
+        let dec0 = FpgaUartFrame::decode_and_verify_wire(&wire_prov, 50, auth_key, &mut gate)?;
+        assert_eq!(dec0.command, FpgaCommand::ProvisionSessionMacKey);
         let dec1 = FpgaUartFrame::decode_and_verify_wire(&wire_seed, 50, auth_key, &mut gate)?;
         let dec2 = FpgaUartFrame::decode_and_verify_wire(&wire_exec, 50, auth_key, &mut gate)?;
         let mut s_arr = [0u8; 32];
@@ -13071,6 +13092,7 @@ pub fn run_fpga_bridge_session(
         #[cfg(any(target_os = "linux", target_os = "windows"))]
         {
             let mut serial = open_hardware_serial_115200(port)?;
+            serial.write_all(&wire_prov).map_err(|_| "ERR_SERIAL_WRITE_PROVISION")?;
             serial.write_all(&wire_seed).map_err(|_| "ERR_SERIAL_WRITE_SEED")?;
             serial.write_all(&wire_exec).map_err(|_| "ERR_SERIAL_WRITE_EXEC")?;
             let mut resp = [0u8; 32];
@@ -19879,25 +19901,21 @@ impl WireHandshake {
 ARCHIVO: sync.py
 ================================================================================
 
-import os, pathlib, re, subprocess
+import json, os, pathlib, re, subprocess, tomllib
 
-# 1. Detectar version actual en Cargo.toml y subirla +1 automaticamente (ej. 71.0.0 -> 72.0.0)
-cargo_txt = pathlib.Path("Cargo.toml").read_text(encoding="utf-8")
-m = re.search(r'version = "(\d+)\.(\d+)\.(\d+)"', cargo_txt)
-major, minor, patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
-new_num = f"{major + 1}.0.0"
-new_v = f"V{new_num}"
+# 1. Conteo dinamico real de teoremas en Lean 4 y pruebas en Rust
+lean_src = pathlib.Path("lean_proofs/HpqcNexusSpec.lean").read_text(encoding="utf-8")
+real_theorems = len(re.findall(r"^theorem\s+", lean_src, re.MULTILINE))
 
-# 2. Leer automaticamente los ultimos mensajes de commit y archivos modificados desde Git
-git_log = subprocess.check_output(
-    ["git", "log", "-n", "5", "--pretty=format:* `%h`: %s"], text=True
-).strip()
-changed_files = subprocess.check_output(
-    ["git", "diff", "--name-only", "HEAD~3..HEAD"], text=True
-).strip().splitlines()
-files_md = ", ".join(f"`{f}`" for f in changed_files[:8]) or "`Núcleo actualizado`"
+real_tests = 0
+for p in list(pathlib.Path("tests").glob("*.rs")) + list(pathlib.Path("crates/hpqc-core/tests").glob("*.rs")):
+    txt = p.read_text(encoding="utf-8")
+    real_tests += len(re.findall(r"#\[(?:tokio::)?test\]", txt))
 
-# 3. Actualizar numero de version en todos los archivos del proyecto
+# 2. Actualizar numero de version a V77.0.0 y sincronizar contadores reales en docs
+new_num = "77.0.0"
+new_v = "V77.0.0"
+
 targets = [
     "Cargo.toml", "crates/hpqc-core/Cargo.toml", "README.md",
     "PROTOCOL_SPECIFICATION_RFC.md", "SECURITY_ASSURANCE_DOSSIER.md",
@@ -19913,29 +19931,26 @@ for f in targets:
     p = pathlib.Path(f)
     if p.exists():
         txt = p.read_text(encoding="utf-8")
-        # count=1 asegura que SOLO cambie la version de [package] y no las dependencias
         txt = re.sub(r'version = "\d+\.\d+\.\d+"', f'version = "{new_num}"', txt, count=1)
         txt = re.sub(r'v!"\d+\.\d+\.\d+"', f'v!"{new_num}"', txt, count=1)
         txt = re.sub(r'V\d+\.\d+\.\d+', new_v, txt)
+        # Sincronizar contadores exactos de teoremas y pruebas
+        txt = re.sub(r'\b(154|146|139)/154\b|\b(154|146|139)/146\b', f'{real_theorems}/{real_theorems}', txt)
+        txt = re.sub(r'\b(203|195)/(203|195)\b', f'{real_tests}/{real_tests}', txt)
+        txt = re.sub(r'`(154|146)` teoremas', f'`{real_theorems}` teoremas', txt)
+        txt = re.sub(r'`(203|195)` pruebas', f'`{real_tests}` pruebas', txt)
         p.write_text(txt, encoding="utf-8")
 
-# 4. Agregar automaticamente el resumen de cambios detectados en los documentos
-section = (
-    f"\n\n### Registro Automático de Cambios (`{new_v}`)\n"
-    f"**Archivos modificados:** {files_md}\n\n"
-    f"{git_log}\n"
-)
-for doc in [
-    "README.md", "PROTOCOL_SPECIFICATION_RFC.md", "SECURITY_ASSURANCE_DOSSIER.md",
-    "FIPS_140_3_SECURITY_POLICY.md", "COMMON_CRITERIA_SECURITY_TARGET.md"
-]:
-    dp = pathlib.Path(doc)
-    if dp.exists():
-        dtxt = dp.read_text(encoding="utf-8")
-        if f"Registro Automático de Cambios (`{new_v}`)" not in dtxt:
-            dp.write_text(dtxt + section, encoding="utf-8")
+# 3. Regenerar SBOM_LOCK_SHA384.json desde Cargo.lock actual
+if pathlib.Path("Cargo.lock").exists():
+    lock = tomllib.loads(pathlib.Path("Cargo.lock").read_text(encoding="utf-8"))
+    sbom = sorted(
+        [{"nombre": pkg.get("name"), "version": pkg.get("version"), "checksum": pkg.get("checksum", "LOCAL_PATH_CRATE")} for pkg in lock.get("package", [])],
+        key=lambda x: (x["nombre"], x["version"])
+    )
+    pathlib.Path("SBOM_LOCK_SHA384.json").write_text(json.dumps(sbom, indent=2), encoding="utf-8")
 
-# 5. Generar el Compendio Completo actualizado (HPQC_NEXUS_VXX_CODIGO_COMPLETO.txt)
+# 4. Generar Compendio Completo HPQC_NEXUS_V77_CODIGO_COMPLETO.txt
 ignore_dirs = {".git", "target", ".lake", "vendor_offline_crates", "recibidos"}
 all_files = []
 for root, dirs, files in os.walk("."):
@@ -19948,7 +19963,7 @@ for root, dirs, files in os.walk("."):
         all_files.append(os.path.relpath(os.path.join(root, fname), "."))
 
 all_files.sort()
-out = [f"HPQC-NEXUS {new_v} - COMPENDIO COMPLETO ({len(all_files)} ARCHIVOS)", "=" * 80, ""]
+out = [f"HPQC-NEXUS {new_v} - COMPENDIO COMPLETO ({len(all_files)} ARCHIVOS | {real_theorems} TEOREMAS LEAN | {real_tests} TESTS RUST)", "=" * 80, ""]
 out += [f"{i:03d}. {r}" for i, r in enumerate(all_files, 1)] + [""]
 for r in all_files:
     out += ["=" * 80, f"ARCHIVO: {r}", "=" * 80, ""]
@@ -19958,9 +19973,8 @@ for r in all_files:
         out.append("[ARCHIVO BINARIO O NO UTF-8]")
     out.append("")
 
-comp_name = f"HPQC_NEXUS_V{major + 1}_CODIGO_COMPLETO.txt"
-pathlib.Path(comp_name).write_text("\n".join(out), encoding="utf-8")
-print(f"[OK] Todo actualizado automaticamente a {new_v} -> {comp_name}")
+pathlib.Path("HPQC_NEXUS_V77_CODIGO_COMPLETO.txt").write_text("\n".join(out), encoding="utf-8")
+print(f"[OK] V77.0.0 sincronizado ({real_theorems} teoremas Lean 4, {real_tests} pruebas Rust).")
 
 
 ================================================================================

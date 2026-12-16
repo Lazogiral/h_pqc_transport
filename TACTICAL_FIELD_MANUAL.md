@@ -7,4 +7,4 @@
 
 ## Síntesis de Bitstreams FPGA y Auditoría Local
 * `./build_fpga_bitstream.sh [all-lattice|icebreaker|upduino|hx8k|xilinx]`: Compila y rutea los archivos `.bin` listos para flashear con `iceprog`.
-* `cargo test --locked --workspace`: Ejecuta las `195` pruebas automatizadas del espacio de trabajo.
+* `cargo test --locked --workspace`: Ejecuta las `202` pruebas automatizadas del espacio de trabajo.
