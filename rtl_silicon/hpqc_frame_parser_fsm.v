@@ -10,6 +10,7 @@ module hpqc_frame_parser_fsm #(
     output reg  [7:0]   cmd_out,
     output reg  [63:0]  seq_out,
     output reg  [255:0] payload_256_out,
+    output wire         key_provisioned_out,
     output reg          parser_alarm_drop
 );
     reg [3:0]   state;
@@ -27,6 +28,8 @@ module hpqc_frame_parser_fsm #(
     reg [63:0]  recv_mac;
     reg [127:0] session_mac_key;
     reg         key_provisioned;
+
+    assign key_provisioned_out = key_provisioned;
 
     function [63:0] rotl64;
         input [63:0] val;
@@ -126,7 +129,10 @@ module hpqc_frame_parser_fsm #(
                     4'd7: if (rx_byte == 8'h55) state <= 4'd8;
                           else begin parser_alarm_drop <= 1'b1; state <= 4'd0; end
                     4'd8: begin
-                        if (rx_byte == 8'hAA && !key_provisioned && (cmd_out == 8'h00) && (declared_len == 8'd16)) begin
+                        if (rx_byte == 8'hAA && (cmd_out == 8'h03) && (declared_len == 8'd0)) begin
+                            seq_out <= seq_acc;
+                            frame_valid <= 1'b1;
+                        end else if (rx_byte == 8'hAA && !key_provisioned && (cmd_out == 8'h00) && (declared_len == 8'd16)) begin
                             session_mac_key <= payload_buf[127:0];
                             key_provisioned <= 1'b1;
                             seq_initialized <= 1'b1;

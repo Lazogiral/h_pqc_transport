@@ -1,5 +1,5 @@
 //! Puente Serie USB-UART Agnostico al Hardware y Multi-OS (Linux /dev/ttyUSB* y Windows COM*)
-//! HPQC-NEXUS V66.0.0 - Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo "sim".
+//! HPQC-NEXUS V80.0.0 - Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo "sim".
 
 use crate::fpga_uart_protocol::{fpga_golden_arx256_transform, FpgaCommand, FpgaUartFrame};
 use crate::perimeter_lockdown::PerimeterAntiReplayGate;
@@ -66,24 +66,31 @@ pub fn run_fpga_bridge_session(
 ) -> Result<FpgaSessionStatus, &'static str> {
     let mut gate = PerimeterAntiReplayGate::new(256);
 
-    // 0. Provisión inicial volátil de llave MAC de 128 bits (0x00) hacia registros flip-flop de la FPGA
+    // Consulta de estado 0x03 (VerifyAntiReplaySeq / QueryProvisionState)
+    let wire_probe = FpgaUartFrame {
+        command: FpgaCommand::VerifyAntiReplaySeq,
+        sequence: 1,
+        payload: Vec::new(),
+    }
+    .encode_wire(auth_key)?;
+
     let wire_prov = FpgaUartFrame {
         command: FpgaCommand::ProvisionSessionMacKey,
-        sequence: 1,
+        sequence: 2,
         payload: auth_key[..16].to_vec(),
     }
     .encode_wire(auth_key)?;
 
     let wire_seed = FpgaUartFrame {
         command: FpgaCommand::LoadEphemeralSeed,
-        sequence: 2,
+        sequence: 3,
         payload: seed.to_vec(),
     }
     .encode_wire(auth_key)?;
 
     let wire_exec = FpgaUartFrame {
         command: FpgaCommand::ExecuteArx256Core,
-        sequence: 3,
+        sequence: 4,
         payload: context.to_vec(),
     }
     .encode_wire(auth_key)?;
@@ -92,6 +99,8 @@ pub fn run_fpga_bridge_session(
     let golden_digest = fpga_golden_arx256_transform(&mut seed_copy, context);
 
     let hw_digest = if port == "sim" {
+        let dec_p = FpgaUartFrame::decode_and_verify_wire(&wire_probe, 50, auth_key, &mut gate)?;
+        assert_eq!(dec_p.command, FpgaCommand::VerifyAntiReplaySeq);
         let dec0 = FpgaUartFrame::decode_and_verify_wire(&wire_prov, 50, auth_key, &mut gate)?;
         assert_eq!(dec0.command, FpgaCommand::ProvisionSessionMacKey);
         let dec1 = FpgaUartFrame::decode_and_verify_wire(&wire_seed, 50, auth_key, &mut gate)?;
@@ -105,9 +114,17 @@ pub fn run_fpga_bridge_session(
         #[cfg(any(target_os = "linux", target_os = "windows"))]
         {
             let mut serial = open_hardware_serial_115200(port)?;
-            serial.write_all(&wire_prov).map_err(|_| "ERR_SERIAL_WRITE_PROVISION")?;
+            // 1. Consultar si la FPGA ya tiene clave MAC cargada (0xA1 = lista, 0x00 = sin clave)
+            serial.write_all(&wire_probe).map_err(|_| "ERR_SERIAL_WRITE_PROBE")?;
             let _ = serial.flush();
-            std::thread::sleep(std::time::Duration::from_millis(2));
+            let mut state_byte = [0u8; 1];
+            serial.read_exact(&mut state_byte).map_err(|_| "ERR_SERIAL_READ_STATE")?;
+
+            if state_byte[0] != 0xA1 {
+                serial.write_all(&wire_prov).map_err(|_| "ERR_SERIAL_WRITE_PROVISION")?;
+                let _ = serial.flush();
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
 
             serial.write_all(&wire_seed).map_err(|_| "ERR_SERIAL_WRITE_SEED")?;
             let _ = serial.flush();
@@ -155,6 +172,7 @@ pub fn trigger_fpga_emergency_purge(port: &str, auth_key: &[u8; 32]) -> Result<b
         {
             let mut serial = open_hardware_serial_115200(port)?;
             serial.write_all(&wire_purge).map_err(|_| "ERR_SERIAL_WRITE_PURGE")?;
+            let _ = serial.flush();
             Ok(true)
         }
         #[cfg(not(any(target_os = "linux", target_os = "windows")))]
