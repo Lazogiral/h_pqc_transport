@@ -89,5 +89,5 @@ jobs:
       - name: Upload Ready-to-Flash Lattice FPGA Bitstreams Artifact
         uses: actions/upload-artifact@v6
         with:
-          name: hpqc-nexus-v63-lattice-bitstreams
+          name: hpqc-nexus-lattice-bitstreams
           path: target/fpga_bitstream/*.bin

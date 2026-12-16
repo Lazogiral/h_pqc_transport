@@ -237,18 +237,23 @@ async fn main() {
         return;
     }
 
-    if mode.is_empty() {
-        eprintln!("Uso Tactico HPQC-NEXUS V7.1:");
-        eprintln!("  1) Generar TRANSEC Key: nexus_live gen-transec");
-        eprintln!("  2) Generar identidad:   nexus_live init <archivo.hpqc_id> <clave>");
-        eprintln!("  3) Modo Servidor:       nexus_live server <bind_ip:port> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
-        eprintln!("  4) Modo Cliente:        nexus_live client <server_ip:port> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
-        eprintln!("  5) Salto Puertos Srv:   nexus_live hop-server <bind_ip> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
-        eprintln!("  6) Salto Puertos Cli:   nexus_live hop-client <server_ip> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
-        eprintln!("  7) Boveda Coaccion:     nexus_live duress-init <archivo.vault> <clave_real> <clave_coaccion>");
-        eprintln!("  8) Dron Rele Malla:     nexus_live mesh-relay <bind_ip:port> <mi.hpqc_id> <clave> <dest_node_id_hex> <next_hop_ip:port> <transec_psk>");
-        return;
-    }
+      if mode.is_empty() {
+      eprintln!("Uso Tactico HPQC-NEXUS V79.0.0:");
+      eprintln!("  1) Generar TRANSEC Key: nexus_live gen-transec");
+      eprintln!("  2) Generar identidad:   nexus_live init <archivo.hpqc_id> <clave>");
+      eprintln!("  3) Modo Servidor:       nexus_live server <bind_ip:port> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
+      eprintln!("  4) Modo Cliente:        nexus_live client <server_ip:port> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
+      eprintln!("  5) Salto Puertos Srv:   nexus_live hop-server <bind_ip> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
+      eprintln!("  6) Salto Puertos Cli:   nexus_live hop-client <server_ip> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
+      eprintln!("  7) Boveda Coaccion:     nexus_live duress-init <archivo.vault> <clave_real> <clave_coaccion>");
+      eprintln!("  8) Dron Rele Malla:     nexus_live mesh-relay <bind_ip:port> <mi.hpqc_id> <clave> <dest_node_id_hex> <next_hop_ip:port> <transec_psk>");
+      eprintln!("  9) Puente FPGA UART:    nexus_live fpga-bridge <sim|/dev/ttyUSB1|COM3>");
+      eprintln!(" 10) Enlace Red FPGA:     nexus_live fpga-net-link <sim|/dev/ttyUSB1|COM3>");
+      eprintln!(" 11) Purga FPGA 0xFF:     nexus_live fpga-purge <sim|/dev/ttyUSB1|COM3>");
+      eprintln!(" 12) Fuzzer UART Attack:  nexus_live uart-attack-sim <sim|/dev/ttyUSB1|COM3>");
+      eprintln!(" 13) Demos Tacticos:      nexus_live [firma-tss|demo-v46|demo-v48|demo-v50|demo-v52|demo-v54]");
+      return;
+  }
 
     match mode {
         "gen-transec" => {
@@ -477,7 +482,6 @@ async fn main() {
             println!("\n[CANAL ACTIVO] Escribe un mensaje y presiona ENTER, o usa: /enviar <ruta_archivo>\n");
 
             // TAREA 2: Receptor con desenmascarado TRANSEC, Rekeying automático y validación SHA-384
-            let _local_mesh_rx = TacticalMeshRouter::new(local_id.node_id());
 
             let tun_ifname: Option<String> = args.windows(2).find(|w| w[0] == "--tun").map(|w| w[1].clone());
             let tun_dev: Option<Arc<std::sync::Mutex<TacticalTunInterface>>> = tun_ifname.map(|name| {

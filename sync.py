@@ -9,9 +9,9 @@ for p in list(pathlib.Path("tests").glob("*.rs")) + list(pathlib.Path("crates/hp
     txt = p.read_text(encoding="utf-8")
     real_tests += len(re.findall(r"#\[(?:tokio::)?test\]", txt))
 
-# 2. Actualizar numero de version a V78.0.0 y sincronizar contadores reales en docs
-new_num = "78.0.0"
-new_v = "V78.0.0"
+# 2. Actualizar numero de version a V79.0.0 y sincronizar contadores reales en docs
+new_num = "79.0.0"
+new_v = "V79.0.0"
 
 targets = [
     "Cargo.toml", "crates/hpqc-core/Cargo.toml", "README.md",
@@ -37,8 +37,11 @@ for f in targets:
         txt = re.sub(r'`(154|146|140|139)` teoremas', f'`{real_theorems}` teoremas', txt)
         txt = re.sub(r'`(203|202|195)` pruebas', f'`{real_tests}` pruebas', txt)
         txt = re.sub(r'\b(154|146|140|139) fórmulas matemáticas', f'{real_theorems} fórmulas matemáticas', txt)
-        txt = re.sub(r'Verify All (154|146|140|139) Formal Theorems', f'Verify All {real_theorems} Formal Theorems', txt)
+        txt = re.sub(r'Los \d+ Teoremas Formales en Lean 4', f'Los {real_theorems} Teoremas Formales en Lean 4', txt)
+        txt = re.sub(r'\*\*195 Pruebas Automatizadas en Verde', f'**{real_tests} Pruebas Automatizadas en Verde', txt)
         txt = re.sub(r'\b(203|202|195) tests\b', f'{real_tests} tests', txt)
+        # Limpiar filas tautologicas obsoletas en CATALOGO_FORMULAS_TEOREMAS.md
+        txt = re.sub(r'\| \*\*(129|13[0-9]|14[0-9]|150)\*\* \| `v67_formal_invariant_closure_\d+` \|[^\n]+\n', '', txt)
         p.write_text(txt, encoding="utf-8")
 
 # 3. Regenerar SBOM_LOCK_SHA384.json desde Cargo.lock actual
@@ -50,7 +53,7 @@ if pathlib.Path("Cargo.lock").exists():
     )
     pathlib.Path("SBOM_LOCK_SHA384.json").write_text(json.dumps(sbom, indent=2), encoding="utf-8")
 
-# 4. Generar Compendio Completo HPQC_NEXUS_V78_CODIGO_COMPLETO.txt
+# 4. Generar Compendio Completo HPQC_NEXUS_V79_CODIGO_COMPLETO.txt
 ignore_dirs = {".git", "target", ".lake", "vendor_offline_crates", "recibidos"}
 all_files = []
 for root, dirs, files in os.walk("."):
@@ -73,5 +76,5 @@ for r in all_files:
         out.append("[ARCHIVO BINARIO O NO UTF-8]")
     out.append("")
 
-pathlib.Path("HPQC_NEXUS_V78_CODIGO_COMPLETO.txt").write_text("\n".join(out), encoding="utf-8")
-print(f"[OK] V78.0.0 sincronizado ({real_theorems} teoremas Lean 4, {real_tests} pruebas Rust).")
+pathlib.Path("HPQC_NEXUS_V79_CODIGO_COMPLETO.txt").write_text("\n".join(out), encoding="utf-8")
+print(f"[OK] V79.0.0 sincronizado ({real_theorems} teoremas Lean 4, {real_tests} pruebas Rust).")
