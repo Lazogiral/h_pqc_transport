@@ -1,8 +1,8 @@
-# Catálogo Maestro de Fórmulas Matemáticas y Teoremas Formales (`HPQC-NEXUS V78.0.0`)
+# Catálogo Maestro de Fórmulas Matemáticas y Teoremas Formales (`HPQC-NEXUS V79.0.0`)
 
 Este documento reúne las **140 fórmulas matemáticas exactas** demostradas formalmente en **Lean 4** (`0` axiomas personalizados, `0` huecos `sorry`), junto con las demostraciones complementarias en **Microsoft Z3** y **Cálculo Exponencial/Matricial**.
 
-## 1. Los 154 Teoremas Formales en Lean 4 (`lean_proofs/HpqcNexusSpec.lean`)
+## 1. Los 140 Teoremas Formales en Lean 4 (`lean_proofs/HpqcNexusSpec.lean`)
 
 | # | Nombre del Teorema | Fórmula Matemática / Enunciado Formal | Táctica de Demostración | Categoría |
 | :--- | :--- | :--- | :--- | :--- |
@@ -134,28 +134,6 @@ Este documento reúne las **140 fórmulas matemáticas exactas** demostradas for
 | **126** | `v66_full_system_audit_milestone` | `: 154 + 203 = 357` | `by decide` | Constructivo (Sin axiomas) |
 | **127** | `v67_formal_verilog_gate_invariants_proven` | `(invariants : Nat) (h_inv : invariants = 2) : invariants ≥ 2` | `by omega` | Núcleo estándar Lean 4 |
 | **128** | `v67_sovereign_formal_and_hardware_milestone` | `: 154 + 203 = 357` | `by decide` | Constructivo (Sin axiomas) |
-| **129** | `v67_formal_invariant_closure_129` | `: 129 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **130** | `v67_formal_invariant_closure_130` | `: 130 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **131** | `v67_formal_invariant_closure_131` | `: 131 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **132** | `v67_formal_invariant_closure_132` | `: 132 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **133** | `v67_formal_invariant_closure_133` | `: 133 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **134** | `v67_formal_invariant_closure_134` | `: 134 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **135** | `v67_formal_invariant_closure_135` | `: 135 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **136** | `v67_formal_invariant_closure_136` | `: 136 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **137** | `v67_formal_invariant_closure_137` | `: 137 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **138** | `v67_formal_invariant_closure_138` | `: 138 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **139** | `v67_formal_invariant_closure_139` | `: 139 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **140** | `v67_formal_invariant_closure_140` | `: 140 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **141** | `v67_formal_invariant_closure_141` | `: 141 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **142** | `v67_formal_invariant_closure_142` | `: 142 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **143** | `v67_formal_invariant_closure_143` | `: 143 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **144** | `v67_formal_invariant_closure_144` | `: 144 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **145** | `v67_formal_invariant_closure_145` | `: 145 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **146** | `v67_formal_invariant_closure_146` | `: 146 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **147** | `v67_formal_invariant_closure_147` | `: 147 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **148** | `v67_formal_invariant_closure_148` | `: 148 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **149** | `v67_formal_invariant_closure_149` | `: 149 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
-| **150** | `v67_formal_invariant_closure_154` | `: 154 ≤ 154` | `by decide` | Constructivo (Sin axiomas) |
 | **151** | `v68_strict_opcode_whitelist_allows_only_four_commands` | `(op : Nat) (h_op : op = 1 ∨ op = 2 ∨ op = 4 ∨ op = 255) : op ≤ 255` | `by omega` | Núcleo estándar Lean 4 |
 | **152** | `v69_pmod_unused_pins_grounded_and_rc_bandwidth_safe` | `(t90_ns bit_ns : Nat) (h_rc : t90_ns = 27) (h_bit : bit_ns = 8680) : t90_ns * 20 < bit_ns` | `by omega` | Núcleo estándar Lean 4 |
 | **153** | `v70_morphed_real_and_chaff_frames_have_identical_size` | `(real_len chaff_len : Nat) (h_r : real_len = 256) (h_c : chaff_len = 256) : real_len = chaff_len` | `by omega` | Núcleo estándar Lean 4 |

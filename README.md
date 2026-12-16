@@ -1,9 +1,9 @@
-# HPQC-NEXUS V78.0.0 — Arquitectura Soberana de Transporte Post-Cuántico, Silicio Propio en FPGA, Síntesis Abierta y Gobernanza Anti-Suicidio
+# HPQC-NEXUS V79.0.0 — Arquitectura Soberana de Transporte Post-Cuántico, Silicio Propio en FPGA, Síntesis Abierta y Gobernanza Anti-Suicidio
 
 **Nota de Transparencia Técnica:** Este proyecto es una arquitectura de ingeniería y verificación formal desarrollada y auditada internamente. **No posee validación ni sello oficial emitido por ningún organismo externo (NIST, NIAP, Common Criteria ni OTAN).** Toda garantía descrita en este repositorio corresponde exclusivamente a pruebas automatizadas, simulación RTL, síntesis real de hardware abierto, verificación continua en GitHub Actions y demostraciones formales ejecutadas sobre el código fuente.
 
-## Evidencia Técnica y Verificaciones Ejecutadas (`V78.0.0` — 3/3 Pipelines en Verde en CI)
-* **195 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
+## Evidencia Técnica y Verificaciones Ejecutadas (`V79.0.0` — 3/3 Pipelines en Verde en CI)
+* **202 Pruebas Automatizadas en Verde (`cargo test --locked --workspace`):**
   * `124` pruebas de seguridad criptográfica, firmas de umbral TSS 2-de-3, Chaos Engineering al 50% de destrucción física (`Zeroize + Drop`), candados perimetrales anti-depuración, protocolo binario UART/FPGA, puente serie agnóstico, generador de tráfico malicioso UART y auditoría de circuitos RTL (`tests/security_audit.rs`).
   * `35` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core` (`crates/hpqc-core/tests/chaos_and_fault_audit.rs`).
   * `33` pruebas distribuidas en 6 suites de guerra electrónica, inyección de fallos en laboratorio, fugas laterales (*Welch t-test*), interceptación de canal y simulación de los 5 vectores físicos.
@@ -14,7 +14,7 @@
   * **140/140 teoremas formales demostrados** sin `sorry` bajo Lean 4 `v4.14.0`.
 
 
-### Registro Automático de Cambios (`V78.0.0`)
+### Registro Automático de Cambios (`V79.0.0`)
 **Archivos modificados:** `.github/workflows/auto_sync.yml`, `rtl_silicon/hpqc_fpga_top.v`
 
 * `8e9fda0`: fix(rtl): separar reset asincrono rst_n de global_zeroize para sintesis Yosys
