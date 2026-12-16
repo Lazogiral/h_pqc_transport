@@ -1,6 +1,6 @@
-# Dossier Técnico de Pruebas, Hardware FPGA y Verificación Formal (`HPQC-NEXUS V76.0.0`)
+# Dossier Técnico de Pruebas, Hardware FPGA y Verificación Formal (`HPQC-NEXUS V77.0.0`)
 
-**Aviso:** Este documento recoge las pruebas internas, simulaciones RTL, síntesis de bitstreams FPGA, verificaciones de GitHub Actions y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V76.0.0`. **No constituye ni sustituye una evaluación oficial emitida por una autoridad externa acreditada.**
+**Aviso:** Este documento recoge las pruebas internas, simulaciones RTL, síntesis de bitstreams FPGA, verificaciones de GitHub Actions y demostraciones matemáticas ejecutadas sobre `HPQC-NEXUS V77.0.0`. **No constituye ni sustituye una evaluación oficial emitida por una autoridad externa acreditada.**
 
 ## Resumen de Baterías Verificadas en Local y CI
 * **Suite Automatizada Total:** `203/203` pruebas en verde (`workspace` + `hpqc-core`).
@@ -9,7 +9,7 @@
 * **Control de Cadena de Suministro:** `110` crates congelados en `SBOM_LOCK_SHA384.json` + verificación *Diverse Double-Compiling* (`toolchain_ddc_verifier.rs`).
 
 
-### Registro Automático de Cambios (`V76.0.0`)
+### Registro Automático de Cambios (`V77.0.0`)
 **Archivos modificados:** `.github/workflows/auto_sync.yml`, `rtl_silicon/hpqc_fpga_top.v`
 
 * `8e9fda0`: fix(rtl): separar reset asincrono rst_n de global_zeroize para sintesis Yosys
