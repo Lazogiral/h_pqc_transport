@@ -42,18 +42,19 @@ impl FpgaCommand {
 }
 
 /// Replica exacta bit a bit del acumulador MAC hardware ARX-64 en Verilog (`hpqc_frame_parser_fsm.v`)
+/// Orden Little-Endian alineado con `payload_buf[(byte_idx * 8) +: 8]` en silicio:
+/// - auth_key[0..8]  -> session_mac_key[63:0]   -> mac_v1
+/// - auth_key[8..16] -> session_mac_key[127:64] -> mac_v0
 pub fn compute_fpga_hardware_arx64_mac(auth_key: &[u8; 32], header_and_payload: &[u8]) -> [u8; 8] {
-    let mut v0 = u64::from_be_bytes(auth_key[0..8].try_into().unwrap());
-    let mut v1 = u64::from_be_bytes(auth_key[8..16].try_into().unwrap());
+    let mut v1 = u64::from_le_bytes(auth_key[0..8].try_into().unwrap());
+    let mut v0 = u64::from_le_bytes(auth_key[8..16].try_into().unwrap());
 
     for &b in header_and_payload {
         let a0 = v0.wrapping_add(v1 ^ (b as u64));
         let b0 = v1.rotate_left(13) ^ a0;
-        let a1 = a0.wrapping_add(b0); // rotl64(a0, 32) se alinea abajo
-        let a1_rot = a0.rotate_left(32).wrapping_add(b0);
-        let _ = a1;
-        let b1 = b0.rotate_left(17) ^ a1_rot;
-        v0 = a1_rot;
+        let a1 = a0.rotate_left(32).wrapping_add(b0);
+        let b1 = b0.rotate_left(17) ^ a1;
+        v0 = a1;
         v1 = b1;
     }
 

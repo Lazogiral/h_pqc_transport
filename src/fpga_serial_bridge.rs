@@ -106,8 +106,16 @@ pub fn run_fpga_bridge_session(
         {
             let mut serial = open_hardware_serial_115200(port)?;
             serial.write_all(&wire_prov).map_err(|_| "ERR_SERIAL_WRITE_PROVISION")?;
+            let _ = serial.flush();
+            std::thread::sleep(std::time::Duration::from_millis(2));
+
             serial.write_all(&wire_seed).map_err(|_| "ERR_SERIAL_WRITE_SEED")?;
+            let _ = serial.flush();
+            std::thread::sleep(std::time::Duration::from_millis(2));
+
             serial.write_all(&wire_exec).map_err(|_| "ERR_SERIAL_WRITE_EXEC")?;
+            let _ = serial.flush();
+
             let mut resp = [0u8; 32];
             serial.read_exact(&mut resp).map_err(|_| "ERR_SERIAL_READ_DIGEST")?;
             resp
