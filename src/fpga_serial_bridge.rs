@@ -65,15 +65,25 @@ pub fn run_fpga_bridge_session(
     context: &[u8; 32],
 ) -> Result<FpgaSessionStatus, &'static str> {
     let mut gate = PerimeterAntiReplayGate::new(256);
+
+    // 0. Provisión inicial volátil de llave MAC de 128 bits (0x00) hacia registros flip-flop de la FPGA
+    let wire_prov = FpgaUartFrame {
+        command: FpgaCommand::ProvisionSessionMacKey,
+        sequence: 1,
+        payload: auth_key[..16].to_vec(),
+    }
+    .encode_wire(auth_key)?;
+
     let wire_seed = FpgaUartFrame {
         command: FpgaCommand::LoadEphemeralSeed,
-        sequence: 1,
+        sequence: 2,
         payload: seed.to_vec(),
     }
     .encode_wire(auth_key)?;
+
     let wire_exec = FpgaUartFrame {
         command: FpgaCommand::ExecuteArx256Core,
-        sequence: 2,
+        sequence: 3,
         payload: context.to_vec(),
     }
     .encode_wire(auth_key)?;
@@ -82,6 +92,8 @@ pub fn run_fpga_bridge_session(
     let golden_digest = fpga_golden_arx256_transform(&mut seed_copy, context);
 
     let hw_digest = if port == "sim" {
+        let dec0 = FpgaUartFrame::decode_and_verify_wire(&wire_prov, 50, auth_key, &mut gate)?;
+        assert_eq!(dec0.command, FpgaCommand::ProvisionSessionMacKey);
         let dec1 = FpgaUartFrame::decode_and_verify_wire(&wire_seed, 50, auth_key, &mut gate)?;
         let dec2 = FpgaUartFrame::decode_and_verify_wire(&wire_exec, 50, auth_key, &mut gate)?;
         let mut s_arr = [0u8; 32];
@@ -93,6 +105,7 @@ pub fn run_fpga_bridge_session(
         #[cfg(any(target_os = "linux", target_os = "windows"))]
         {
             let mut serial = open_hardware_serial_115200(port)?;
+            serial.write_all(&wire_prov).map_err(|_| "ERR_SERIAL_WRITE_PROVISION")?;
             serial.write_all(&wire_seed).map_err(|_| "ERR_SERIAL_WRITE_SEED")?;
             serial.write_all(&wire_exec).map_err(|_| "ERR_SERIAL_WRITE_EXEC")?;
             let mut resp = [0u8; 32];

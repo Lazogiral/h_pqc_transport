@@ -698,12 +698,16 @@ async fn main() {
                     println!("[ORDEN FIRMADA ML-DSA-87] Mision #{} Seq #{} encolada.", m_id, outbound_cmd_seq);
                     continue;
                 }
-                if let Some(file_path) = trimmed.strip_prefix("/enviar ") {
+                    if let Some(file_path) = trimmed.strip_prefix("/enviar ") {
                     let path = Path::new(file_path.trim());
                     let Ok(bytes) = fs::read(path) else {
                         println!("[ERROR] No se pudo leer el archivo: {}", file_path);
                         continue;
                     };
+                    if bytes.len() > 2 * 1024 * 1024 {
+                        println!("[ERROR] Archivo excede limite tactico de 2 MiB en flujo isocrono.");
+                        continue;
+                    }
                     let fname = path.file_name().unwrap().to_string_lossy().to_string();
                     let mut start_msg = vec![CTRL_APP_DATA, APP_FILE_START];
                     start_msg.extend_from_slice(fname.as_bytes());
