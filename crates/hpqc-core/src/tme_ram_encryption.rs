@@ -68,19 +68,27 @@ impl TmeMemoryController {
         Ok(buf)
     }
 
-    #[inline(never)]
+        #[inline(never)]
     pub fn store_encrypted_to_ram(&self, phys_addr: u64, plaintext_line: &[u8; 32], ram_cell_out: &mut [u8; 32]) {
+        // Reutiliza store_authenticated_to_ram (AES-256-GCM real)
         let line = self.store_authenticated_to_ram(phys_addr, plaintext_line);
         *ram_cell_out = line.ciphertext;
     }
 
     #[inline(never)]
     pub fn load_decrypted_from_ram(&self, phys_addr: u64, ram_cell_in: &[u8; 32]) -> [u8; 32] {
-        let line = self.store_authenticated_to_ram(phys_addr, &[0u8; 32]);
+        // En AES-GCM con nonce fijo por phys_addr, CTR(0) es idéntico al keystream de los primeros 32 bytes
+        let cipher = Aes256Gcm::new_from_slice(&self.cpu_register_key).expect("Valid 32B key");
+        let nonce_bytes = Self::build_addr_nonce(phys_addr);
+        let mut keystream = [0u8; 32];
+        let _ = cipher.encrypt_in_place_detached(
+            Nonce::from_slice(&nonce_bytes),
+            &phys_addr.to_be_bytes(),
+            &mut keystream,
+        );
         let mut out = [0u8; 32];
         for i in 0..32 {
-            out[i] = ram_cell_in[i] ^ line.ciphertext[i];
+            out[i] = ram_cell_in[i] ^ keystream[i];
         }
         out
     }
-}

@@ -1,25 +1,25 @@
-//! Contrato Binario Inmutable UART / FPGA (HPQC-NEXUS V57.0.0)
-//! Estructura exacta de trama:
-//! [Inicio: 2B (0xA5, 0x5A)][Longitud: 1B (0..=64)][Comando: 1B][Secuencia: 8B][Datos: N B][Checksum: 8B][Fin: 2B (0x55, 0xAA)]
+//! Contrato Binario Inmutable UART / FPGA (HPQC-NEXUS V76.0.0)
+//! Alineado bit a bit con el motor MAC hardware ARX-64 de `rtl_silicon/hpqc_frame_parser_fsm.v`.
+//! Estructura de trama:
+//! [Inicio: 2B (0xA5, 0x5A)][Longitud: 1B (0..=64)][Comando: 1B][Secuencia: 8B][Datos: N B][MAC ARX-64: 8B][Fin: 2B (0x55, 0xAA)]
 
 use crate::perimeter_lockdown::PerimeterAntiReplayGate;
-use ring::hmac;
 use subtle::ConstantTimeEq;
 use zeroize::Zeroize;
 
 pub const FRAME_START: [u8; 2] = [0xA5, 0x5A];
 pub const FRAME_END: [u8; 2] = [0x55, 0xAA];
 pub const MAX_UART_PAYLOAD_BYTES: usize = 64;
-pub const MAX_INTER_BYTE_TIMEOUT_TICKS: u32 = 50_000; // 1 ms exacto a 50 MHz
+pub const MAX_INTER_BYTE_TIMEOUT_TICKS: u32 = 50_000;
 
-/// Lista blanca estricta de comandos permitidos en produccion (V68.0.0: cero comandos de debug)
 pub fn is_strict_production_opcode_allowed(opcode: u8) -> bool {
-    matches!(opcode, 0x01 | 0x02 | 0x04 | 0xFF)
+    matches!(opcode, 0x00 | 0x01 | 0x02 | 0x04 | 0xFF)
 }
 
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FpgaCommand {
+    ProvisionSessionMacKey = 0x00,
     LoadEphemeralSeed = 0x01,
     ExecuteArx256Core = 0x02,
     VerifyAntiReplaySeq = 0x03,
@@ -30,6 +30,7 @@ pub enum FpgaCommand {
 impl FpgaCommand {
     pub fn from_u8(v: u8) -> Result<Self, &'static str> {
         match v {
+            0x00 => Ok(Self::ProvisionSessionMacKey),
             0x01 => Ok(Self::LoadEphemeralSeed),
             0x02 => Ok(Self::ExecuteArx256Core),
             0x03 => Ok(Self::VerifyAntiReplaySeq),
@@ -38,6 +39,28 @@ impl FpgaCommand {
             _ => Err("ERR_FPGA_UNKNOWN_COMMAND_OPCODE"),
         }
     }
+}
+
+/// Replica exacta bit a bit del acumulador MAC hardware ARX-64 en Verilog (`hpqc_frame_parser_fsm.v`)
+pub fn compute_fpga_hardware_arx64_mac(auth_key: &[u8; 32], header_and_payload: &[u8]) -> [u8; 8] {
+    let mut v0 = u64::from_be_bytes(auth_key[0..8].try_into().unwrap());
+    let mut v1 = u64::from_be_bytes(auth_key[8..16].try_into().unwrap());
+
+    for &b in header_and_payload {
+        let a0 = v0.wrapping_add(v1 ^ (b as u64));
+        let b0 = v1.rotate_left(13) ^ a0;
+        let a1 = a0.wrapping_add(b0); // rotl64(a0, 32) se alinea abajo
+        let a1_rot = a0.rotate_left(32).wrapping_add(b0);
+        let _ = a1;
+        let b1 = b0.rotate_left(17) ^ a1_rot;
+        v0 = a1_rot;
+        v1 = b1;
+    }
+
+    let fin_a = (v0 ^ 0xFF).wrapping_add(v1);
+    let fin_b = v1.rotate_left(21) ^ fin_a;
+    let mac = fin_a.wrapping_add(fin_b) ^ fin_b.rotate_left(29);
+    mac.to_be_bytes()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,9 +82,9 @@ impl FpgaUartFrame {
         wire.extend_from_slice(&self.sequence.to_be_bytes());
         wire.extend_from_slice(&self.payload);
 
-        let k = hmac::Key::new(hmac::HMAC_SHA384, auth_key);
-        let mac = hmac::sign(&k, &wire);
-        wire.extend_from_slice(&mac.as_ref()[..8]); // Checksum autenticado de 64 bits
+        // El hardware Verilog absorbe desde el byte 2 (Length) hasta el final del payload
+        let mac = compute_fpga_hardware_arx64_mac(auth_key, &wire[2..]);
+        wire.extend_from_slice(&mac);
         wire.extend_from_slice(&FRAME_END);
         Ok(wire)
     }
@@ -90,9 +113,8 @@ impl FpgaUartFrame {
         let payload = wire[12..12 + declared_len].to_vec();
         let recv_chk = &wire[12 + declared_len..20 + declared_len];
 
-        let k = hmac::Key::new(hmac::HMAC_SHA384, auth_key);
-        let expected_mac = hmac::sign(&k, &wire[..12 + declared_len]);
-        if recv_chk.ct_eq(&expected_mac.as_ref()[..8]).unwrap_u8() != 1 {
+        let expected_mac = compute_fpga_hardware_arx64_mac(auth_key, &wire[2..12 + declared_len]);
+        if recv_chk.ct_eq(&expected_mac).unwrap_u8() != 1 {
             return Err("ERR_FPGA_UART_CHECKSUM_AUTH_FAILED");
         }
         replay_gate.inspect_incoming_frame(seq, wire)?;

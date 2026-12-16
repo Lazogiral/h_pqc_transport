@@ -191,10 +191,6 @@ async fn main() {
         std::process::abort();
     }));
     let _ = h_pqc_transport::perimeter_lockdown::enforce_process_perimeter_locks();
-    std::panic::set_hook(Box::new(|_| {
-        core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
-        std::process::abort();
-    }));
     let _ = h_pqc_transport::memory_guard::disable_process_core_dumps();
     h_pqc_transport::ram_sentinel::harden_anti_debug_process().expect("Anti-debug PR_SET_DUMPABLE=0 fallido");
     h_pqc_transport::fips_post::run_power_on_self_tests().expect("FIPS 140-3 POST obligatorio fallido");
@@ -481,14 +477,6 @@ async fn main() {
             println!("\n[CANAL ACTIVO] Escribe un mensaje y presiona ENTER, o usa: /enviar <ruta_archivo>\n");
 
             // TAREA 2: Receptor con desenmascarado TRANSEC, Rekeying automático y validación SHA-384
-            let _via_relay: Option<(SocketAddr, [u8; 48])> = args.windows(3).find(|w| w[0] == "--via-relay").map(|w| {
-                let r_addr: SocketAddr = w[1].parse().expect("relay ip:port invalido");
-                let d_hex = from_hex(&w[2]).expect("dest_node_id_hex invalido");
-                let mut nid = [0u8; 48];
-                nid.copy_from_slice(&d_hex[..48]);
-                println!("[MALLA E2E] Enrutamiento ciego activado via Dron Rele {}", r_addr);
-                (r_addr, nid)
-            });
             let _local_mesh_rx = TacticalMeshRouter::new(local_id.node_id());
 
             let tun_ifname: Option<String> = args.windows(2).find(|w| w[0] == "--tun").map(|w| w[1].clone());
