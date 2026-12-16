@@ -21,7 +21,7 @@ module hpqc_frame_parser_fsm #(
     reg [63:0]  highest_seq;
     reg         seq_initialized;
 
-    // Acumuladores MAC hardware ARX-64 (autentica cada byte de cabecera, secuencia y datos)
+    // Acumuladores MAC hardware ARX-64 y registros volatiles de sesion (0 llaves en Flash)
     reg [63:0]  mac_v0;
     reg [63:0]  mac_v1;
     reg [63:0]  recv_mac;
@@ -36,7 +36,6 @@ module hpqc_frame_parser_fsm #(
         end
     endfunction
 
-    // Ronda de absorcion MAC por byte (SipHash-like ARX step)
     function [127:0] mac_absorb_byte;
         input [63:0] v0_in;
         input [63:0] v1_in;
@@ -51,14 +50,13 @@ module hpqc_frame_parser_fsm #(
         end
     endfunction
 
-    // Finalizacion MAC de 64 bits
     wire [63:0] mac_fin_a = (mac_v0 ^ 64'hFF) + mac_v1;
     wire [63:0] mac_fin_b = rotl64(mac_v1, 6'd21) ^ mac_fin_a;
     wire [63:0] expected_mac = (mac_fin_a + mac_fin_b) ^ rotl64(mac_fin_b, 6'd29);
 
     wire [127:0] mac_step_res = mac_absorb_byte(mac_v0, mac_v1, rx_byte);
 
-        always @(posedge clk or negedge rst_n) begin
+    always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state <= 0; timeout_cnt <= 0; declared_len <= 0; byte_idx <= 0; seq_acc <= 0;
             payload_buf <= 0; highest_seq <= 0; seq_initialized <= 0;
@@ -72,13 +70,19 @@ module hpqc_frame_parser_fsm #(
             session_mac_key <= 128'd0; key_provisioned <= 1'b0;
             frame_valid <= 0; cmd_out <= 0; seq_out <= 0; payload_256_out <= 0; parser_alarm_drop <= 0;
         end else begin
-
+            frame_valid <= 1'b0; parser_alarm_drop <= 1'b0;
+            if (state != 4'd0 && !rx_valid) begin
+                if (timeout_cnt >= INTER_BYTE_TIMEOUT_TICKS[15:0]) begin
+                    state <= 4'd0; timeout_cnt <= 0; parser_alarm_drop <= 1'b1;
+                end else timeout_cnt <= timeout_cnt + 16'd1;
+            end else if (rx_valid) begin
+                timeout_cnt <= 0;
+                case (state)
                     4'd0: if (rx_byte == 8'hA5) begin
                         mac_v0 <= session_mac_key[127:64];
                         mac_v1 <= session_mac_key[63:0];
                         state <= 4'd1;
                     end
-
                     4'd1: state <= (rx_byte == 8'h5A) ? 4'd2 : 4'd0;
                     4'd2: if (rx_byte <= 8'd64) begin
                         declared_len <= rx_byte;
@@ -123,20 +127,25 @@ module hpqc_frame_parser_fsm #(
                           else begin parser_alarm_drop <= 1'b1; state <= 4'd0; end
                     4'd8: begin
                         if (rx_byte == 8'hAA && !key_provisioned && (cmd_out == 8'h00) && (declared_len == 8'd16)) begin
-                        session_mac_key <= payload_buf[127:0];
-                        key_provisioned <= 1'b1;
-                        seq_initialized <= 1'b1;
-                        highest_seq <= seq_acc;
-                        frame_valid <= 1'b1;
-                    end else if (rx_byte == 8'hAA && key_provisioned && (recv_mac == expected_mac) && (!seq_initialized || seq_acc > highest_seq)) begin
-                        seq_initialized <= 1'b1;
-                        highest_seq <= seq_acc;
-                        seq_out <= seq_acc;
-                        payload_256_out <= payload_buf[255:0];
-                        frame_valid <= 1'b1;
-                    end else begin
-                        parser_alarm_drop <= 1'b1;
-                    end
+                            session_mac_key <= payload_buf[127:0];
+                            key_provisioned <= 1'b1;
+                            seq_initialized <= 1'b1;
+                            highest_seq <= seq_acc;
+                            frame_valid <= 1'b1;
+                        end else if (rx_byte == 8'hAA && key_provisioned && (recv_mac == expected_mac) && (!seq_initialized || seq_acc > highest_seq)) begin
+                            seq_initialized <= 1'b1;
+                            highest_seq <= seq_acc;
+                            seq_out <= seq_acc;
+                            payload_256_out <= payload_buf[255:0];
+                            frame_valid <= 1'b1;
+                        end else begin
+                            parser_alarm_drop <= 1'b1;
+                        end
                         state <= 4'd0;
                     end
-
+                    default: state <= 4'd0;
+                endcase
+            end
+        end
+    end
+endmodule

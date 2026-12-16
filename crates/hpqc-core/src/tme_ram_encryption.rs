@@ -1,4 +1,4 @@
-//! Cifrado de Memoria en Tiempo Real (TME/SME - Capa A, V75.0.0)
+//! Cifrado de Memoria en Tiempo Real (TME/SME - Capa A, V76.0.0)
 //! Cifra y autentica cada linea de cache de 32B con AES-256-GCM ligado a la direccion fisica.
 
 use aes_gcm::{
@@ -68,16 +68,14 @@ impl TmeMemoryController {
         Ok(buf)
     }
 
-        #[inline(never)]
+    #[inline(never)]
     pub fn store_encrypted_to_ram(&self, phys_addr: u64, plaintext_line: &[u8; 32], ram_cell_out: &mut [u8; 32]) {
-        // Reutiliza store_authenticated_to_ram (AES-256-GCM real)
         let line = self.store_authenticated_to_ram(phys_addr, plaintext_line);
         *ram_cell_out = line.ciphertext;
     }
 
     #[inline(never)]
     pub fn load_decrypted_from_ram(&self, phys_addr: u64, ram_cell_in: &[u8; 32]) -> [u8; 32] {
-        // En AES-GCM con nonce fijo por phys_addr, CTR(0) es idéntico al keystream de los primeros 32 bytes
         let cipher = Aes256Gcm::new_from_slice(&self.cpu_register_key).expect("Valid 32B key");
         let nonce_bytes = Self::build_addr_nonce(phys_addr);
         let mut keystream = [0u8; 32];
@@ -92,3 +90,4 @@ impl TmeMemoryController {
         }
         out
     }
+}
