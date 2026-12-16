@@ -1,4 +1,4 @@
-name: HPQC-NEXUS V70.0.0 Sovereign Multi-Domain Assurance Gate
+name: HPQC-NEXUS Sovereign Multi-Domain Assurance Gate
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"

@@ -1,9 +1,19 @@
-//! Cifrado de Memoria en Tiempo Real (TME/SME - Capa A, V37.0.0)
-//! Cifra cada linea de cache de 32B antes de escribirla en la RAM fisica usando llave en registros CPU.
+//! Cifrado de Memoria en Tiempo Real (TME/SME - Capa A, V75.0.0)
+//! Cifra y autentica cada linea de cache de 32B con AES-256-GCM ligado a la direccion fisica.
+
+use aes_gcm::{
+    aead::{AeadInPlace, KeyInit},
+    Aes256Gcm, Nonce, Tag,
+};
 
 #[derive(zeroize::Zeroize, zeroize::ZeroizeOnDrop)]
 pub struct TmeMemoryController {
     cpu_register_key: [u8; 32],
+}
+
+pub struct TmeAuthenticatedLine {
+    pub ciphertext: [u8; 32],
+    pub integrity_tag: [u8; 16],
 }
 
 impl TmeMemoryController {
@@ -11,75 +21,66 @@ impl TmeMemoryController {
         Self { cpu_register_key }
     }
 
-    #[inline(never)]
-    fn derive_line_keystream(&self, phys_addr: u64) -> [u8; 32] {
-        let mut ks = [0u8; 32];
-        let addr_bytes = phys_addr.to_le_bytes();
-        for i in 0..32 {
-            let mix = self.cpu_register_key[i]
-                .wrapping_add(addr_bytes[i & 7])
-                .rotate_left((i as u32 % 7) + 1);
-            ks[i] = core::hint::black_box(mix ^ self.cpu_register_key[(i * 7 + 3) & 31]);
-        }
-        ks
+    fn build_addr_nonce(phys_addr: u64) -> [u8; 12] {
+        let mut nonce = [0u8; 12];
+        nonce[..4].copy_from_slice(b"TME!");
+        nonce[4..12].copy_from_slice(&phys_addr.to_be_bytes());
+        nonce
     }
 
-    /// Escribe en la RAM fisica: el bus externo solo ve bytes cifrados (inmune a Cold Boot)
-    #[inline(never)]
-    pub fn store_encrypted_to_ram(&self, phys_addr: u64, plaintext_line: &[u8; 32], ram_cell_out: &mut [u8; 32]) {
-        let ks = self.derive_line_keystream(phys_addr);
-        for i in 0..32 {
-            ram_cell_out[i] = core::hint::black_box(plaintext_line[i] ^ ks[i]);
-        }
-    }
-
-    /// Lee desde la RAM fisica y descifra dentro de los registros internos de la CPU
-    #[inline(never)]
-    pub fn load_decrypted_from_ram(&self, phys_addr: u64, ram_cell_in: &[u8; 32]) -> [u8; 32] {
-        let ks = self.derive_line_keystream(phys_addr);
-        let mut out = [0u8; 32];
-        for i in 0..32 {
-            out[i] = core::hint::black_box(ram_cell_in[i] ^ ks[i]);
-        }
-        out
-    }
-}
-
-pub struct TmeAuthenticatedLine {
-    pub ciphertext: [u8; 32],
-    pub integrity_mac: u64,
-}
-
-impl TmeMemoryController {
-    fn compute_line_mac(&self, phys_addr: u64, ciphertext: &[u8; 32]) -> u64 {
-        let mut h: u64 = 0xcbf29ce484222325 ^ phys_addr.rotate_left(13);
-        for (i, b) in self.cpu_register_key.iter().chain(ciphertext.iter()).enumerate() {
-            h ^= (*b as u64).wrapping_add(i as u64);
-            h = h.wrapping_mul(0x100000001b3).rotate_left(7);
-        }
-        h
-    }
-
-    /// Escribe en RAM fisica con cifrado + sello de integridad ligado a la direccion fisica (anti-Rowhammer)
+    /// Escribe en RAM fisica con cifrado AES-256-GCM + Tag de 128 bits ligado a phys_addr
     #[inline(never)]
     pub fn store_authenticated_to_ram(&self, phys_addr: u64, plaintext: &[u8; 32]) -> TmeAuthenticatedLine {
-        let mut ciphertext = [0u8; 32];
-        self.store_encrypted_to_ram(phys_addr, plaintext, &mut ciphertext);
-        let integrity_mac = self.compute_line_mac(phys_addr, &ciphertext);
-        TmeAuthenticatedLine { ciphertext, integrity_mac }
+        let cipher = Aes256Gcm::new_from_slice(&self.cpu_register_key).expect("Valid 32B key");
+        let nonce_bytes = Self::build_addr_nonce(phys_addr);
+        let mut ciphertext = *plaintext;
+        let tag = cipher
+            .encrypt_in_place_detached(
+                Nonce::from_slice(&nonce_bytes),
+                &phys_addr.to_be_bytes(),
+                &mut ciphertext,
+            )
+            .expect("AES-GCM encrypt");
+
+        let mut integrity_tag = [0u8; 16];
+        integrity_tag.copy_from_slice(tag.as_slice());
+        TmeAuthenticatedLine { ciphertext, integrity_tag }
     }
 
-    /// Verifica integridad antes de descifrar: rechaza cualquier bit-flip fisico en DRAM o reubicacion de direccion
+    /// Verifica etiqueta GCM de 128 bits antes de descifrar: rechaza bit-flips o remapeo de direccion
     #[inline(never)]
     pub fn load_authenticated_from_ram(
         &self,
         phys_addr: u64,
         line: &TmeAuthenticatedLine,
     ) -> Result<[u8; 32], &'static str> {
-        let expected = self.compute_line_mac(phys_addr, &line.ciphertext);
-        if expected != line.integrity_mac {
-            return Err("ERR_TME_RAM_INTEGRITY_BITFLIP_OR_REMAP_DETECTED");
+        let cipher = Aes256Gcm::new_from_slice(&self.cpu_register_key).map_err(|_| "ERR_TME_KEY")?;
+        let nonce_bytes = Self::build_addr_nonce(phys_addr);
+        let mut buf = line.ciphertext;
+        cipher
+            .decrypt_in_place_detached(
+                Nonce::from_slice(&nonce_bytes),
+                &phys_addr.to_be_bytes(),
+                &mut buf,
+                Tag::from_slice(&line.integrity_tag),
+            )
+            .map_err(|_| "ERR_TME_RAM_INTEGRITY_BITFLIP_OR_REMAP_DETECTED")?;
+        Ok(buf)
+    }
+
+    #[inline(never)]
+    pub fn store_encrypted_to_ram(&self, phys_addr: u64, plaintext_line: &[u8; 32], ram_cell_out: &mut [u8; 32]) {
+        let line = self.store_authenticated_to_ram(phys_addr, plaintext_line);
+        *ram_cell_out = line.ciphertext;
+    }
+
+    #[inline(never)]
+    pub fn load_decrypted_from_ram(&self, phys_addr: u64, ram_cell_in: &[u8; 32]) -> [u8; 32] {
+        let line = self.store_authenticated_to_ram(phys_addr, &[0u8; 32]);
+        let mut out = [0u8; 32];
+        for i in 0..32 {
+            out[i] = ram_cell_in[i] ^ line.ciphertext[i];
         }
-        Ok(self.load_decrypted_from_ram(phys_addr, &line.ciphertext))
+        out
     }
 }

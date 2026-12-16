@@ -545,6 +545,8 @@ impl WireHandshake {
         if !authorized_peers.contains(&peer_node_id) {
             return Err("ERR_UNAUTHORIZED_PEER_IDENTITY");
         }
+            crate::hybrid_downgrade_guard::enforce_strict_hybrid_kem_offer(cli_x25519_pk, cli_mlkem_pk)?;
+
 
         // 3. Ejecutar KEM Post-Cuántico + ECDHE y firmar transcript
         let (resp_x25519_pk, mlkem_ct, ss_cl, ss_pq) =
@@ -591,6 +593,14 @@ impl WireHandshake {
             ed25519_sig: cli_ed_sig.to_vec(),
             mldsa_sig: cli_mldsa_sig.to_vec(),
         };
+
+        crate::hybrid_downgrade_guard::enforce_strict_hybrid_identity_and_sig(
+           cli_ed_pk,
+           cli_mldsa_pk,
+           cli_ed_sig,
+           cli_mldsa_sig,
+        )?;
+
 
         if !HybridNodeIdentity::verify_transcript(
             cli_ed_pk,

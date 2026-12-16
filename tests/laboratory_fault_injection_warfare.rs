@@ -23,7 +23,7 @@ fn lab_01_emfi_rowhammer_bitflip_en_tme_y_dual_rail() {
     let tme = TmeMemoryController::new([0x7Au8; 32]);
     let orig = tme.store_authenticated_to_ram(0xFFFF_0000_0040, &[0xC3u8; 32]);
     for byte_idx in 0..32 {
-        let mut corrupta = TmeAuthenticatedLine { ciphertext: orig.ciphertext, integrity_mac: orig.integrity_mac };
+        let mut corrupta = TmeAuthenticatedLine { ciphertext: orig.ciphertext, integrity_tag: orig.integrity_tag };
         corrupta.ciphertext[byte_idx] ^= 0x01;
         assert_eq!(tme.load_authenticated_from_ram(0xFFFF_0000_0040, &corrupta).unwrap_err(), "ERR_TME_RAM_INTEGRITY_BITFLIP_OR_REMAP_DETECTED");
     }
