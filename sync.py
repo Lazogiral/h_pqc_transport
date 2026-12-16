@@ -20,7 +20,6 @@ targets = [
     "TACTICAL_FIELD_MANUAL.md", "HARDWARE_WIRING_AND_BRINGUP_GUIDE.md",
     "TEMPEST_HARDWARE_BLUEPRINT.md", "CATALOGO_FORMULAS_TEOREMAS.md",
     "lakefile.lean", "src/main.rs",
-    ".github/workflows/security_assurance_gate.yml",
     "deploy_tactical_node.sh", "build_polymorphic_binary.sh",
     "hardened_zero_nand_mount.sh", "vendor_lockdown_sbom.sh",
     "setup_local_fpga_host.ps1", "setup_local_fpga_host.sh",

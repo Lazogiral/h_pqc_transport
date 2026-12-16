@@ -16,7 +16,7 @@ jobs:
       - name: Checkout Sovereign Repository
         uses: actions/checkout@v5
 
-      - name: Verify All 154 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
+      - name: Verify All 140 Formal Theorems in Lean 4 (HpqcNexusSpec.lean)
         uses: leanprover/lean-action@v1
         with:
           use-github-cache: false
@@ -48,7 +48,7 @@ jobs:
           gcc crates/hpqc-core/examples/embedded_avionics_demo.c crates/hpqc-core/target/release/libhpqc_core.a -lpthread -ldl -lm -o /tmp/avionics_demo
           /tmp/avionics_demo
 
-      - name: Run Full Transport, Electronic Warfare & Red Team Audits (203/203)
+      - name: Run Full Transport, Electronic Warfare & Red Team Audits (202/202)
         run: cargo test --release
 
       - name: Build Hardened Release Tactical Node Binary
