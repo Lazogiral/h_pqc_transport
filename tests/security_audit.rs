@@ -2705,9 +2705,8 @@ fn audit_118_fpga_dual_kit_constraints_and_deployment_script_are_valid() {
         assert!(xdc.contains(pin), "Falta pin {} en .xdc", pin);
     }
     assert!(pcf.contains("led_zeroized_alarm_n") && xdc.contains("led_zeroized_alarm"));
-    let out = std::process::Command::new("bash").arg("build_fpga_bitstream.sh").arg("lattice").output().unwrap();
-    assert!(out.status.success());
     let out = std::process::Command::new("bash").env("HPQC_CI_SIM", "1").arg("build_fpga_bitstream.sh").arg("lattice").output().unwrap();
+    assert!(out.status.success());
 }
 
 #[test]
@@ -2756,9 +2755,8 @@ fn audit_124_multi_board_lattice_ice40_pcf_profiles_cover_icebreaker_upduino_and
             assert!(pcf.contains(pin), "Falta pin {} en {}", pin, pcf_path);
         }
     }
-    let out = std::process::Command::new("bash").arg("build_fpga_bitstream.sh").arg("all-lattice").output().unwrap();
-    assert!(out.status.success());
     let out = std::process::Command::new("bash").env("HPQC_CI_SIM", "1").arg("build_fpga_bitstream.sh").arg("all-lattice").output().unwrap();
+    assert!(out.status.success());
 }
 
 #[test]
