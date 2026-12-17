@@ -1,6 +1,13 @@
 import json, os, pathlib, re, tomllib
 
-# 1. Conteo dinamico real de teoremas en Lean 4 y pruebas en Rust
+# 1. Leer version actual en Cargo.toml y calcular la siguiente automaticamente (ej. 84.0.0 -> 85.0.0)
+cargo_txt = pathlib.Path("Cargo.toml").read_text(encoding="utf-8")
+m = re.search(r'version = "(\d+)\.(\d+)\.(\d+)"', cargo_txt)
+next_major = int(m.group(1)) + 1
+new_num = f"{next_major}.0.0"
+new_v = f"V{new_num}"
+
+# 2. Conteo dinamico real de teoremas en Lean 4 y pruebas en Rust
 lean_src = pathlib.Path("lean_proofs/HpqcNexusSpec.lean").read_text(encoding="utf-8")
 real_theorems = len(re.findall(r"^theorem\s+", lean_src, re.MULTILINE))
 
@@ -9,10 +16,7 @@ for p in list(pathlib.Path("tests").glob("*.rs")) + list(pathlib.Path("crates/hp
     txt = p.read_text(encoding="utf-8")
     real_tests += len(re.findall(r"#\[(?:tokio::)?test\]", txt))
 
-# 2. Actualizar numero de version a V84.0.0 y sincronizar contadores reales en docs
-new_num = "84.0.0"
-new_v = "V84.0.0"
-
+# 3. Actualizar version y contadores en todos los archivos del proyecto
 targets = [
     "Cargo.toml", "crates/hpqc-core/Cargo.toml", "fuzz/Cargo.toml", "README.md",
     "PROTOCOL_SPECIFICATION_RFC.md", "SECURITY_ASSURANCE_DOSSIER.md",
@@ -42,7 +46,7 @@ for f in targets:
         txt = re.sub(r'\| \*\*(129|13[0-9]|14[0-9]|150)\*\* \| `v67_formal_invariant_closure_\d+` \|[^\n]+\n', '', txt)
         p.write_text(txt, encoding="utf-8")
 
-# 3. Sincronizar Cargo.lock, crates/hpqc-core/Cargo.lock y fuzz/Cargo.lock para paquetes locales
+# 4. Sincronizar Cargo.lock y regenerar SBOM_LOCK_SHA384.json
 for lock_path in ["Cargo.lock", "crates/hpqc-core/Cargo.lock", "fuzz/Cargo.lock"]:
     lp = pathlib.Path(lock_path)
     if lp.exists():
@@ -50,7 +54,6 @@ for lock_path in ["Cargo.lock", "crates/hpqc-core/Cargo.lock", "fuzz/Cargo.lock"
         ltxt = re.sub(r'(name = "(?:h_pqc_transport|h_pqc_transport-fuzz|hpqc-core)"\nversion = )"\d+\.\d+\.\d+"', rf'\1"{new_num}"', ltxt)
         lp.write_text(ltxt, encoding="utf-8")
 
-# 4. Regenerar SBOM_LOCK_SHA384.json desde Cargo.lock actual
 if pathlib.Path("Cargo.lock").exists():
     lock = tomllib.loads(pathlib.Path("Cargo.lock").read_text(encoding="utf-8"))
     sbom = sorted(
@@ -59,7 +62,7 @@ if pathlib.Path("Cargo.lock").exists():
     )
     pathlib.Path("SBOM_LOCK_SHA384.json").write_text(json.dumps(sbom, indent=2), encoding="utf-8")
 
-# 5. Generar Compendio Completo HPQC_NEXUS_V82_CODIGO_COMPLETO.txt
+# 5. Generar automaticamente HPQC_NEXUS_V<SIGUIENTE>_CODIGO_COMPLETO.txt
 ignore_dirs = {".git", "target", ".lake", "vendor_offline_crates", "recibidos"}
 all_files = []
 for root, dirs, files in os.walk("."):
@@ -82,5 +85,6 @@ for r in all_files:
         out.append("[ARCHIVO BINARIO O NO UTF-8]")
     out.append("")
 
-pathlib.Path("HPQC_NEXUS_V84_CODIGO_COMPLETO.txt").write_text("\n".join(out), encoding="utf-8")
-print(f"[OK] V82.0.0 sincronizado ({real_theorems} teoremas Lean 4, {real_tests} pruebas Rust).")
+comp_file = f"HPQC_NEXUS_V{next_major}_CODIGO_COMPLETO.txt"
+pathlib.Path(comp_file).write_text("\n".join(out), encoding="utf-8")
+print(f"[OK] {new_v} sincronizado -> {comp_file} ({real_theorems} teoremas Lean 4, {real_tests} pruebas Rust).")
