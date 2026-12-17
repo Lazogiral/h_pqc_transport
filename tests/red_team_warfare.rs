@@ -157,14 +157,18 @@ fn redteam_05_mesh_routing_loop_storm_and_ttl_abuse() {
 
     let mut cell = TacticalMeshRouter::wrap_for_mesh([0x55u8; 16], dest.node_id(), b"DATA").unwrap();
 
+    // TTL fuera de rango o manipulado sin MAC valido -> rechazado
     cell[1] = 255;
     assert!(matches!(router.process_incoming_cell(&cell), MeshAction::Drop));
-
     cell[1] = 4;
-    assert!(matches!(router.process_incoming_cell(&cell), MeshAction::ForwardTo { .. }));
+    assert!(matches!(router.process_incoming_cell(&cell), MeshAction::Drop));
+
+    // Celda legitima con MAC intacto -> reenviada una sola vez y bloqueada en bucle
+    let valid_cell = TacticalMeshRouter::wrap_for_mesh([0x55u8; 16], dest.node_id(), b"DATA").unwrap();
+    assert!(matches!(router.process_incoming_cell(&valid_cell), MeshAction::ForwardTo { .. }));
 
     for _ in 0..500 {
-        assert!(matches!(router.process_incoming_cell(&cell), MeshAction::Drop));
+        assert!(matches!(router.process_incoming_cell(&valid_cell), MeshAction::Drop));
     }
 }
 
