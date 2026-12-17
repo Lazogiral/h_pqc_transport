@@ -1,6 +1,6 @@
 [package]
 name = "hpqc-core"
-version = "81.0.0"
+version = "82.0.0"
 edition = "2021"
 description = "Isolated no_std post-quantum cryptographic enclave core for HPQC-NEXUS"
 
