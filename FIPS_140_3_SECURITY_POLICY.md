@@ -1,4 +1,4 @@
-# Política Técnica de Seguridad Criptográfica (`HPQC-NEXUS V80.0.0` — Alineación de Diseño FIPS 146-3)
+# Política Técnica de Seguridad Criptográfica (`HPQC-NEXUS V81.0.0` — Alineación de Diseño FIPS 146-3)
 
 **Nota:** Esta política documenta los controles criptográficos, autopruebas de arranque (*Power-On Self-Tests*) y mecanismos de puesta a cero (*zeroization*) implementados en el repositorio. **El módulo no cuenta con validación oficial CMVP / FIPS 146-3 emitida por NIST.**
 
@@ -9,7 +9,7 @@
 * **Autopruebas y Borrado por Caída de Voltaje:** Ejecución obligatoria de `run_power_on_self_tests()` (`audit_18`), borrado selectivo ante *brownout* (`2900–3146 mV`), quema total ante corte *Cold-Boot* (`< 2900 mV`, `chaos_29`) y sobrescritura forense de 7 pasadas (`lab_03`).
 
 
-### Registro Automático de Cambios (`V80.0.0`)
+### Registro Automático de Cambios (`V81.0.0`)
 **Archivos modificados:** `.github/workflows/auto_sync.yml`, `rtl_silicon/hpqc_fpga_top.v`
 
 * `8e9fda0`: fix(rtl): separar reset asincrono rst_n de global_zeroize para sintesis Yosys
