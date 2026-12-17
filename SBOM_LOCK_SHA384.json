@@ -161,7 +161,7 @@
   },
   {
     "nombre": "h_pqc_transport",
-    "version": "84.0.0",
+    "version": "85.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
@@ -176,7 +176,7 @@
   },
   {
     "nombre": "hpqc-core",
-    "version": "84.0.0",
+    "version": "85.0.0",
     "checksum": "LOCAL_PATH_CRATE"
   },
   {
