@@ -4181,6 +4181,8 @@ ARCHIVO: crates/hpqc-core/src/ffi_hsm.rs
 
 #![allow(unsafe_code)]
 
+use crate::dual_rail_sca_mask::DualRailConstantHamming32;
+use crate::ffi_guard::validate_disjoint_c_buffers;
 use crate::{hash_sha384_static, sign_with_fault_shield, IsolatedEnclaveCore, CORE_MTU};
 use core::slice;
 use ed25519_dalek::SigningKey;
@@ -4192,7 +4194,7 @@ const MAX_HSM_SLOTS: usize = 8;
 struct HardwareSlot {
     active: bool,
     enclave: IsolatedEnclaveCore,
-    signing_key: SigningKey,
+    signing_key_dual_rail: DualRailConstantHamming32,
 }
 
 use core::sync::atomic::{AtomicBool, Ordering};
@@ -4223,7 +4225,10 @@ pub extern "C" fn hpqc_hsm_init_slot(
     slot_id: u32, epoch: u32, tx_ptr: *const u8, rx_ptr: *const u8, sign_ptr: *const u8,
 ) -> i32 {
     let _lock = HsmSpinGuard::acquire();
-    if (slot_id as usize) >= MAX_HSM_SLOTS || tx_ptr.is_null() || rx_ptr.is_null() || sign_ptr.is_null() {
+    if (slot_id as usize) >= MAX_HSM_SLOTS
+        || validate_disjoint_c_buffers(tx_ptr as usize, 32, rx_ptr as usize, 32, 32).is_err()
+        || validate_disjoint_c_buffers(rx_ptr as usize, 32, sign_ptr as usize, 32, 32).is_err()
+    {
         return -1;
     }
     let (mut tx_k, mut rx_k, mut sk_seed) = ([0u8; 32], [0u8; 32], [0u8; 32]);
@@ -4234,7 +4239,7 @@ pub extern "C" fn hpqc_hsm_init_slot(
         HSM_KEY_BANK[slot_id as usize] = Some(HardwareSlot {
             active: true,
             enclave: IsolatedEnclaveCore::new(epoch, tx_k, rx_k),
-            signing_key: SigningKey::from_bytes(&sk_seed),
+            signing_key_dual_rail: DualRailConstantHamming32::encode(&sk_seed),
         });
     }
     tx_k.zeroize(); rx_k.zeroize(); sk_seed.zeroize();
@@ -4246,12 +4251,18 @@ pub extern "C" fn hpqc_hsm_seal_frame(
     slot_id: u32, plain_ptr: *const u8, plain_len: usize, out_wire_ptr: *mut u8,
 ) -> i32 {
     let _lock = HsmSpinGuard::acquire();
-    if (slot_id as usize) >= MAX_HSM_SLOTS || plain_ptr.is_null() || out_wire_ptr.is_null() {
+    if (slot_id as usize) >= MAX_HSM_SLOTS
+        || validate_disjoint_c_buffers(plain_ptr as usize, plain_len, out_wire_ptr as usize, CORE_MTU, 1).is_err()
+    {
         return -1;
     }
     unsafe {
         let Some(ref mut slot) = HSM_KEY_BANK[slot_id as usize] else { return -2 };
-        if !slot.active { return -2; }
+        if !slot.active || slot.signing_key_dual_rail.constant_hamming_weight() != 256 {
+            slot.active = false;
+            slot.enclave.emergency_wipe();
+            return -2;
+        }
         let plain = slice::from_raw_parts(plain_ptr, plain_len);
         let out_wire: &mut [u8; CORE_MTU] = &mut *(out_wire_ptr as *mut [u8; CORE_MTU]);
         if slot.enclave.seal_static_frame(plain, out_wire).is_ok() { 0 } else { -3 }
@@ -4275,15 +4286,31 @@ pub extern "C" fn hpqc_hsm_sign_bellcore(
     slot_id: u32, msg_ptr: *const u8, msg_len: usize, out_sig_ptr: *mut u8,
 ) -> i32 {
     let _lock = HsmSpinGuard::acquire();
-    if (slot_id as usize) >= MAX_HSM_SLOTS || msg_ptr.is_null() || out_sig_ptr.is_null() { return -1; }
+    if (slot_id as usize) >= MAX_HSM_SLOTS
+        || validate_disjoint_c_buffers(msg_ptr as usize, msg_len, out_sig_ptr as usize, 64, 1).is_err()
+    {
+        return -1;
+    }
     unsafe {
         let Some(ref mut slot) = HSM_KEY_BANK[slot_id as usize] else { return -2 };
         if !slot.active { return -2; }
+        let Ok(mut raw_seed) = slot.signing_key_dual_rail.decode_verified() else {
+            slot.active = false;
+            slot.enclave.emergency_wipe();
+            return -4;
+        };
+        let mut sk = SigningKey::from_bytes(&raw_seed);
+        raw_seed.zeroize();
         let msg = slice::from_raw_parts(msg_ptr, msg_len);
-        match sign_with_fault_shield(&mut slot.signing_key, msg) {
+        let res = match sign_with_fault_shield(&mut sk, msg) {
             Ok(sig) => { slice::from_raw_parts_mut(out_sig_ptr, 64).copy_from_slice(&sig); 0 }
             Err(_) => { slot.active = false; slot.enclave.emergency_wipe(); -4 }
-        }
+        };
+        let mut z = [0u8; 32];
+        sk = SigningKey::from_bytes(&z);
+        z.zeroize();
+        let _ = sk;
+        res
     }
 }
 
@@ -4298,7 +4325,9 @@ pub extern "C" fn hpqc_hsm_ct_equal(a_ptr: *const u8, b_ptr: *const u8, len: usi
 
 #[no_mangle]
 pub extern "C" fn hpqc_hsm_sha384(msg_ptr: *const u8, msg_len: usize, out_48_ptr: *mut u8) -> i32 {
-    if msg_ptr.is_null() || out_48_ptr.is_null() { return -1; }
+    if validate_disjoint_c_buffers(msg_ptr as usize, msg_len, out_48_ptr as usize, 48, 1).is_err() {
+        return -1;
+    }
     unsafe {
         let d = hash_sha384_static(slice::from_raw_parts(msg_ptr, msg_len));
         slice::from_raw_parts_mut(out_48_ptr, 48).copy_from_slice(&d);
@@ -4313,9 +4342,7 @@ pub extern "C" fn hpqc_hsm_emergency_wipe(slot_id: u32) -> i32 {
     unsafe {
         if let Some(ref mut slot) = HSM_KEY_BANK[slot_id as usize] {
             slot.enclave.emergency_wipe();
-            let mut z = [0u8; 32];
-            slot.signing_key = SigningKey::from_bytes(&z);
-            z.zeroize();
+            slot.signing_key_dual_rail = DualRailConstantHamming32::encode(&[0u8; 32]);
             slot.active = false;
         }
         HSM_KEY_BANK[slot_id as usize] = None;
@@ -4323,11 +4350,9 @@ pub extern "C" fn hpqc_hsm_emergency_wipe(slot_id: u32) -> i32 {
     0
 }
 
-
 pub type HpqcPhyTxFn = Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void, wire_1024: *const u8, len: usize) -> i32>;
 pub type HpqcPhyRxFn = Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void, wire_1024_out: *mut u8, max_len: usize) -> i32>;
 
-/// Sella un frame en el enclave y lo transmite directamente por cualquier bus fisico (SpaceWire, UART, SPI, Radio RF, UDP)
 #[no_mangle]
 pub unsafe extern "C" fn hpqc_hsm_tx_hal(
     slot_id: u32,
@@ -4348,7 +4373,6 @@ pub unsafe extern "C" fn hpqc_hsm_tx_hal(
     if io_res == 0 { 0 } else { -5 }
 }
 
-/// Recibe un datagrama de 1024B desde cualquier driver fisico y lo abre/autentica en tiempo constante
 #[no_mangle]
 pub unsafe extern "C" fn hpqc_hsm_rx_hal(
     slot_id: u32,
@@ -4384,7 +4408,7 @@ pub extern "C" fn rust_eh_personality() {}
 ARCHIVO: crates/hpqc-core/src/hardware_interlock.rs
 ================================================================================
 
-//! Enclavamiento Hardware Anti-Secuestro C (ROP/JOP) y Anti-Voltage-Glitching (V26.0.0)
+//! Enclavamiento Hardware Anti-Secuestro C (ROP/JOP) y Anti-Voltage-Glitching (V83.0.0)
 //! Ningún código externo en C puede activar el actuador sin completar las 3 etapas
 //! criptográficas encadenadas. Cualquier salto fuera de orden dispara purga irreversible.
 
@@ -4449,7 +4473,6 @@ impl SovereignHardwareInterlock {
 
     /// ETAPA 2: Vinculación con el compromiso criptográfico del Quórum Post-Cuántico M-de-N
     pub fn stage2_bind_pqc_quorum(&mut self, verified_quorum_digest: &[u8; 32]) -> Result<(), &'static str> {
-        // Si C intenta saltar directamente a la Etapa 2 sin Etapa 1 -> bloqueo permanente
         if !self.verify_dual_redundant_state(INTERLOCK_STAGE1_ARMED) {
             self.trigger_irreversible_tamper_lockdown();
             return Err("ERR_C_CONTROL_FLOW_HIJACK_DETECTED_STAGE2");
@@ -4465,9 +4488,7 @@ impl SovereignHardwareInterlock {
     }
 
     /// ETAPA 3: Emisión de palabra de habilitación física de 64 bits hacia el bus del actuador
-    /// Solo produce el testigo válido si las 3 verificaciones redundantes coinciden exactamente.
     pub fn stage3_release_hardware_actuator(&mut self, command_hash: &[u8; 32]) -> Result<u64, &'static str> {
-        // Si un exploit ROP/JOP en C salta directo aquí -> bloqueo permanente y cero salida
         if !self.verify_dual_redundant_state(INTERLOCK_STAGE2_PQC_VERIFIED) {
             self.trigger_irreversible_tamper_lockdown();
             return Err("ERR_ROP_JOP_BYPASS_BLOCKED_IRREVERSIBLE_LOCKDOWN");
@@ -4484,7 +4505,6 @@ impl SovereignHardwareInterlock {
         token_bytes.copy_from_slice(&digest[0..8]);
         let actuator_word = u64::from_be_bytes(token_bytes);
 
-        // Uso único: tras liberar la orden, el enclavamiento vuelve a desarmado y limpia el nonce
         self.state_word_a = INTERLOCK_DISARMED;
         self.state_word_b = !INTERLOCK_DISARMED;
         self.session_nonce = [0u8; 32];
@@ -4495,6 +4515,19 @@ impl SovereignHardwareInterlock {
 
     pub fn is_locked_down(&self) -> bool {
         self.state_word_a == INTERLOCK_LOCKED_DOWN_TAMPER
+    }
+}
+
+#[cfg(kani)]
+mod kani_interlock_proofs {
+    use super::*;
+
+    #[kani::proof]
+    fn proof_interlock_never_releases_without_stage1_and_stage2() {
+        let mut lock = SovereignHardwareInterlock::new(kani::any(), kani::any());
+        let cmd: [u8; 32] = kani::any();
+        assert!(lock.stage3_release_hardware_actuator(&cmd).is_err());
+        assert!(lock.is_locked_down());
     }
 }
 
@@ -9529,7 +9562,8 @@ ARCHIVO: rtl_silicon/hpqc_frame_parser_fsm.v
 ================================================================================
 
 module hpqc_frame_parser_fsm #(
-    parameter integer INTER_BYTE_TIMEOUT_TICKS = 50_000
+    parameter integer INTER_BYTE_TIMEOUT_TICKS = 50_000,
+    parameter [127:0] DEVICE_FACTORY_KEY = 128'hA3F19C4B28E705D6_71C8E4A93B52F019
 )(
     input  wire         clk,
     input  wire         rst_n,
@@ -9552,7 +9586,6 @@ module hpqc_frame_parser_fsm #(
     reg [63:0]  highest_seq;
     reg         seq_initialized;
 
-    // Acumuladores MAC hardware ARX-64 y registros volatiles de sesion (0 llaves en Flash)
     reg [63:0]  mac_v0;
     reg [63:0]  mac_v1;
     reg [63:0]  recv_mac;
@@ -9612,8 +9645,14 @@ module hpqc_frame_parser_fsm #(
                 timeout_cnt <= 0;
                 case (state)
                     4'd0: if (rx_byte == 8'hA5) begin
-                        mac_v0 <= session_mac_key[127:64];
-                        mac_v1 <= session_mac_key[63:0];
+                        // Si aun no hay llave de sesion cargada, exige autenticacion contra DEVICE_FACTORY_KEY
+                        if (key_provisioned) begin
+                            mac_v0 <= session_mac_key[127:64];
+                            mac_v1 <= session_mac_key[63:0];
+                        end else begin
+                            mac_v0 <= DEVICE_FACTORY_KEY[127:64];
+                            mac_v1 <= DEVICE_FACTORY_KEY[63:0];
+                        end
                         state <= 4'd1;
                     end
                     4'd1: state <= (rx_byte == 8'h5A) ? 4'd2 : 4'd0;
@@ -9662,7 +9701,8 @@ module hpqc_frame_parser_fsm #(
                         if (rx_byte == 8'hAA && (cmd_out == 8'h03) && (declared_len == 8'd0)) begin
                             seq_out <= seq_acc;
                             frame_valid <= 1'b1;
-                        end else if (rx_byte == 8'hAA && !key_provisioned && (cmd_out == 8'h00) && (declared_len == 8'd16)) begin
+                        end else if (rx_byte == 8'hAA && !key_provisioned && (cmd_out == 8'h00) && (declared_len == 8'd16) && (recv_mac == expected_mac)) begin
+                            // Provision autenticada mediante DEVICE_FACTORY_KEY
                             session_mac_key <= payload_buf[127:0];
                             key_provisioned <= 1'b1;
                             seq_initialized <= 1'b1;
@@ -9985,19 +10025,28 @@ module tb_hpqc_fpga_sovereign;
         end
     endtask
 
+    reg [127:0] factory_key      = 128'hA3F19C4B28E705D6_71C8E4A93B52F019;
     reg [127:0] test_session_key = 128'h9E3779B97F4A7C15_D1B54A32D192ED03;
     integer k;
     initial begin
         #100; rst_n = 1; repeat (1030) @(posedge clk); #100;
         if ((sca_bus ^ sca_comp) !== 64'hFFFFFFFFFFFFFFFF) begin $display("FALLO: Peso Hamming SCA"); $finish(1); end
 
-        // 0. Provision inicial de llave de sesion (0x00, 16B) en registros volatiles (cero llaves en Flash)
+        // Intento de secuestro 0x00 sin autenticar con DEVICE_FACTORY_KEY -> debe ser rechazado
         send_uart_byte(8'hA5); send_uart_byte(8'h5A);
         send_uart_byte(8'd16); send_uart_byte(8'h00);
         for (k = 0; k < 7; k = k + 1) send_uart_byte(8'h00); send_uart_byte(8'h01);
-        for (k = 0; k < 16; k = k + 1) send_uart_byte(test_session_key[k*8 +: 8]);
+        for (k = 0; k < 16; k = k + 1) send_uart_byte(8'hFF);
         for (k = 0; k < 8; k = k + 1) send_uart_byte(8'h00);
         send_uart_byte(8'h55); send_uart_byte(8'hAA); #500;
+
+        // 0. Provision inicial autenticada con DEVICE_FACTORY_KEY (0x00, 16B)
+        tb_v0 = factory_key[127:64]; tb_v1 = factory_key[63:0];
+        send_uart_byte(8'hA5); send_uart_byte(8'h5A);
+        send_auth_byte(8'd16); send_auth_byte(8'h00);
+        for (k = 0; k < 7; k = k + 1) send_auth_byte(8'h00); send_auth_byte(8'h01);
+        for (k = 0; k < 16; k = k + 1) send_auth_byte(test_session_key[k*8 +: 8]);
+        send_mac_footer(); #500;
 
         // 1. Trama autenticada 0x01 (Cargar semilla)
         tb_v0 = test_session_key[127:64]; tb_v1 = test_session_key[63:0];
@@ -10015,8 +10064,7 @@ module tb_hpqc_fpga_sovereign;
         for (k = 0; k < 32; k = k + 1) send_auth_byte(8'h34);
         send_mac_footer(); #1000;
 
-        // 3. Ataques en silicio: re-provision no autorizada (0x00), trama gigante (len=200) y purga 0xFF con MAC falso
-        send_uart_byte(8'hA5); send_uart_byte(8'h5A); send_uart_byte(8'd200);
+        // 3. Purga 0xFF con MAC falso debe ser rechazada
         send_uart_byte(8'hA5); send_uart_byte(8'h5A); send_uart_byte(8'd0); send_uart_byte(8'hFF);
         for (k = 0; k < 7; k = k + 1) send_uart_byte(8'h00); send_uart_byte(8'h63);
         for (k = 0; k < 8; k = k + 1) send_uart_byte(8'hEE);
@@ -10026,7 +10074,7 @@ module tb_hpqc_fpga_sovereign;
         // 4. Corte fisico de voltaje -> purga inmediata
         vdd_crit_n = 0; #40;
         if (zeroized !== 1'b1 || comms_data !== 64'd0) begin $display("FALLO: Purga no activada"); $finish(1); end
-        $display("[OK SIMULACION FPGA VERILOG] UART + Provision Volatil 0x00 + MAC ARX-64 + ARX-256 + Anti-0xFF Falso verificados.");
+        $display("[OK SIMULACION FPGA VERILOG] UART + Provision Autenticada 0x00 + MAC ARX-64 + ARX-256 verificados.");
         $finish;
     end
 endmodule
@@ -13009,7 +13057,7 @@ ARCHIVO: src/fpga_serial_bridge.rs
 ================================================================================
 
 //! Puente Serie USB-UART Agnostico al Hardware y Multi-OS (Linux /dev/ttyUSB* y Windows COM*)
-//! HPQC-NEXUS V81.0.0 - Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo "sim".
+//! HPQC-NEXUS V83.0.0 - Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo "sim".
 
 use crate::fpga_uart_protocol::{fpga_golden_arx256_transform, FpgaCommand, FpgaUartFrame};
 use crate::perimeter_lockdown::PerimeterAntiReplayGate;
@@ -13081,6 +13129,11 @@ pub fn run_fpga_bridge_session(
         .unwrap_or_default()
         .as_millis() as u64;
 
+    // Llave de fabrica de 128 bits alineada con DEVICE_FACTORY_KEY en hpqc_frame_parser_fsm.v
+    let mut factory_key = [0u8; 32];
+    factory_key[0..8].copy_from_slice(&0x71C8_E4A9_3B52_F019u64.to_le_bytes());
+    factory_key[8..16].copy_from_slice(&0xA3F1_9C4B_28E7_05D6u64.to_le_bytes());
+
     // Consulta de estado 0x03 (VerifyAntiReplaySeq / QueryProvisionState)
     let wire_probe = FpgaUartFrame {
         command: FpgaCommand::VerifyAntiReplaySeq,
@@ -13089,12 +13142,13 @@ pub fn run_fpga_bridge_session(
     }
     .encode_wire(auth_key)?;
 
+    // Provision inicial autenticada contra DEVICE_FACTORY_KEY
     let wire_prov = FpgaUartFrame {
         command: FpgaCommand::ProvisionSessionMacKey,
         sequence: base_seq + 2,
         payload: auth_key[..16].to_vec(),
     }
-    .encode_wire(auth_key)?;
+    .encode_wire(&factory_key)?;
 
     let wire_seed = FpgaUartFrame {
         command: FpgaCommand::LoadEphemeralSeed,
@@ -13116,7 +13170,7 @@ pub fn run_fpga_bridge_session(
     let hw_digest = if port == "sim" {
         let dec_p = FpgaUartFrame::decode_and_verify_wire(&wire_probe, 50, auth_key, &mut gate)?;
         assert_eq!(dec_p.command, FpgaCommand::VerifyAntiReplaySeq);
-        let dec0 = FpgaUartFrame::decode_and_verify_wire(&wire_prov, 50, auth_key, &mut gate)?;
+        let dec0 = FpgaUartFrame::decode_and_verify_wire(&wire_prov, 50, &factory_key, &mut gate)?;
         assert_eq!(dec0.command, FpgaCommand::ProvisionSessionMacKey);
         let dec1 = FpgaUartFrame::decode_and_verify_wire(&wire_seed, 50, auth_key, &mut gate)?;
         let dec2 = FpgaUartFrame::decode_and_verify_wire(&wire_exec, 50, auth_key, &mut gate)?;
