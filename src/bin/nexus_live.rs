@@ -461,15 +461,10 @@ async fn main() {
                 (r_addr, nid)
             });
             let tx_backup_addr: Option<String> = addr_str.split(',').nth(1).map(|s| s.trim().to_string());
-            tokio::spawn(async move {
+                        tokio::spawn(async move {
                 let mut ticker = tokio::time::interval(Duration::from_millis(50));
                 loop {
                     ticker.tick().await;
-                        let new_k = Zeroizing::new(pqc_auto_rotator.active_epoch_key().to_vec());
-                        let mut t_guard = tx_tunnel.lock().await;
-                        t_guard.active_engine.rotate_keys(new_k.clone(), new_k);
-                        println!("[PQC AUTO-ROTATOR] Clave Epoca #{} inyectada en vivo en EpochTunnelEngine.", pqc_auto_rotator.current_epoch);
-                    }
                     let mut t_guard = tx_tunnel.lock().await;
                     if t_guard.should_initiate_rekey() {
                         if let Ok(req_blob) = t_guard.create_rekey_request() {
