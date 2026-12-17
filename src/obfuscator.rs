@@ -4,43 +4,53 @@ use ring::{
     hkdf::{Salt, HKDF_SHA384},
     rand::{SecureRandom, SystemRandom},
 };
-use std::time::Instant;
+use std::time::{SystemTime, UNIX_EPOCH};
 use zeroize::Zeroizing;
 
 pub const WIRE_SALT_LEN: usize = 16;
 pub const OBFUSCATION_TAG_LEN: usize = 16;
 pub const OBFUSCATED_INNER_MTU: usize = WIRE_MTU - WIRE_SALT_LEN - OBFUSCATION_TAG_LEN; // 992 bytes
-const TRANSEC_STEP_SECS: u64 = 3_600; // Rotacion horaria monotónica inmune a spoofing GPS/NTP
+const TRANSEC_STEP_SECS: u64 = 3_600; // Rotacion horaria sincronizada con ventana +-1 paso (7200s tolerancia)
 
 struct KeyLen32;
 impl ring::hkdf::KeyType for KeyLen32 {
     fn len(&self) -> usize { 32 }
 }
 
-/// Capa Anti-DPI con rotación monotónica basada en reloj hardware (CLOCK_MONOTONIC)
-/// Inmune a manipulación o spoofing de relojes GPS/GNSS/NTP en guerra electrónica.
+/// Capa Anti-DPI con sincronizacion de epoca por reloj absoluto UNIX_EPOCH (+-1 epoca de tolerancia)
 pub struct WireObfuscator {
     master_cloak_seed: Zeroizing<[u8; 32]>,
-    boot_instant: Instant,
-    base_transec_epoch: u64,
+    epoch_offset: i64,
 }
 
 impl WireObfuscator {
     pub fn new(master_cloak_seed: [u8; 32]) -> Self {
-        Self::new_with_transec_epoch(master_cloak_seed, 0)
-    }
-
-    pub fn new_with_transec_epoch(master_cloak_seed: [u8; 32], base_transec_epoch: u64) -> Self {
         Self {
             master_cloak_seed: Zeroizing::new(master_cloak_seed),
-            boot_instant: Instant::now(),
-            base_transec_epoch,
+            epoch_offset: 0,
         }
     }
 
-    fn current_monotonic_epoch(&self) -> u64 {
-        let elapsed_steps = self.boot_instant.elapsed().as_secs() / TRANSEC_STEP_SECS;
-        self.base_transec_epoch.saturating_add(elapsed_steps)
+    pub fn new_with_transec_epoch(master_cloak_seed: [u8; 32], base_transec_epoch: u64) -> Self {
+        let now_step = Self::unix_epoch_step();
+        let offset = (base_transec_epoch as i128 - now_step as i128) as i64;
+        Self {
+            master_cloak_seed: Zeroizing::new(master_cloak_seed),
+            epoch_offset: offset,
+        }
+    }
+
+    fn unix_epoch_step() -> u64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs()
+            / TRANSEC_STEP_SECS
+    }
+
+    fn current_synchronized_epoch(&self) -> u64 {
+        let base = Self::unix_epoch_step() as i128 + (self.epoch_offset as i128);
+        base.max(0) as u64
     }
 
     fn derive_ephemeral_cloak(
@@ -95,7 +105,7 @@ impl WireObfuscator {
         let mut wire_salt = [0u8; WIRE_SALT_LEN];
         rng.fill(&mut wire_salt).map_err(|_| "ERR_CLOAK_RNG")?;
 
-        let epoch = self.current_monotonic_epoch();
+        let epoch = self.current_synchronized_epoch();
         let subkey = self.derive_ephemeral_cloak(&wire_salt, epoch)?;
         let unbound = UnboundKey::new(&AES_256_GCM, &subkey).map_err(|_| "ERR_CLOAK_KEY")?;
         let cipher = LessSafeKey::new(unbound);
@@ -115,12 +125,11 @@ impl WireObfuscator {
         Ok(out)
     }
 
-    /// Desenmascara probando la época monotónica actual y ventana de deriva de reloj ±1 paso
     pub fn uncloak_packet(&self, wire_pkt: &[u8; WIRE_MTU]) -> Result<Zeroizing<[u8; OBFUSCATED_INNER_MTU]>, &'static str> {
         let mut wire_salt = [0u8; WIRE_SALT_LEN];
         wire_salt.copy_from_slice(&wire_pkt[..WIRE_SALT_LEN]);
 
-        let current = self.current_monotonic_epoch();
+        let current = self.current_synchronized_epoch();
         for candidate in [current, current.saturating_sub(1), current.saturating_add(1)] {
             if let Ok(inner) = self.try_decrypt_with_epoch(wire_pkt, &wire_salt, candidate) {
                 return Ok(inner);

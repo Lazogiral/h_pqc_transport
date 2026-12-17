@@ -9,9 +9,9 @@ for p in list(pathlib.Path("tests").glob("*.rs")) + list(pathlib.Path("crates/hp
     txt = p.read_text(encoding="utf-8")
     real_tests += len(re.findall(r"#\[(?:tokio::)?test\]", txt))
 
-# 2. Actualizar numero de version a V83.0.0 y sincronizar contadores reales en docs
-new_num = "83.0.0"
-new_v = "V83.0.0"
+# 2. Actualizar numero de version a V84.0.0 y sincronizar contadores reales en docs
+new_num = "84.0.0"
+new_v = "V84.0.0"
 
 targets = [
     "Cargo.toml", "crates/hpqc-core/Cargo.toml", "fuzz/Cargo.toml", "README.md",
@@ -82,5 +82,5 @@ for r in all_files:
         out.append("[ARCHIVO BINARIO O NO UTF-8]")
     out.append("")
 
-pathlib.Path("HPQC_NEXUS_V82_CODIGO_COMPLETO.txt").write_text("\n".join(out), encoding="utf-8")
+pathlib.Path("HPQC_NEXUS_V84_CODIGO_COMPLETO.txt").write_text("\n".join(out), encoding="utf-8")
 print(f"[OK] V82.0.0 sincronizado ({real_theorems} teoremas Lean 4, {real_tests} pruebas Rust).")

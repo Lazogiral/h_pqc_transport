@@ -1,11 +1,14 @@
 use crate::obfuscator::OBFUSCATED_INNER_MTU;
+use ring::hmac;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::SocketAddr;
+use subtle::ConstantTimeEq;
 
 pub const MESH_MAGIC: u8 = 0x50;
 pub const MAX_MESH_TTL: u8 = 8;
-pub const MESH_HEADER_LEN: usize = 1 + 1 + 16 + 48; // 66 bytes
-pub const MESH_MAX_PAYLOAD: usize = OBFUSCATED_INNER_MTU - MESH_HEADER_LEN; // 926 bytes
+// [1B magic | 1B ttl | 16B pkt_id | 48B dest_id | 16B header_mac] = 82 bytes
+pub const MESH_HEADER_LEN: usize = 82;
+pub const MESH_MAX_PAYLOAD: usize = OBFUSCATED_INNER_MTU - MESH_HEADER_LEN; // 910 bytes
 const SEEN_CACHE_CAP: usize = 2048;
 
 pub enum MeshAction {
@@ -16,6 +19,7 @@ pub enum MeshAction {
 
 pub struct TacticalMeshRouter {
     local_node_id: [u8; 48],
+    mesh_auth_key: [u8; 32],
     routes: HashMap<[u8; 48], SocketAddr>,
     default_relay: Option<SocketAddr>,
     seen_set: HashSet<[u8; 16]>,
@@ -24,8 +28,13 @@ pub struct TacticalMeshRouter {
 
 impl TacticalMeshRouter {
     pub fn new(local_node_id: [u8; 48]) -> Self {
+        Self::new_with_mesh_key(local_node_id, [0x50u8; 32])
+    }
+
+    pub fn new_with_mesh_key(local_node_id: [u8; 48], mesh_auth_key: [u8; 32]) -> Self {
         Self {
             local_node_id,
+            mesh_auth_key,
             routes: HashMap::new(),
             default_relay: None,
             seen_set: HashSet::with_capacity(SEEN_CACHE_CAP),
@@ -41,7 +50,29 @@ impl TacticalMeshRouter {
         self.default_relay = Some(relay_addr);
     }
 
+    fn compute_hop_mac(key_bytes: &[u8; 32], magic: u8, ttl: u8, pkt_id: &[u8; 16], dest_id: &[u8; 48]) -> [u8; 16] {
+        let key = hmac::Key::new(hmac::HMAC_SHA384, key_bytes);
+        let mut msg = Vec::with_capacity(66);
+        msg.push(magic);
+        msg.push(ttl);
+        msg.extend_from_slice(pkt_id);
+        msg.extend_from_slice(dest_id);
+        let tag = hmac::sign(&key, &msg);
+        let mut out = [0u8; 16];
+        out.copy_from_slice(&tag.as_ref()[..16]);
+        out
+    }
+
     pub fn wrap_for_mesh(
+        packet_id: [u8; 16],
+        dest_node_id: [u8; 48],
+        e2e_payload: &[u8],
+    ) -> Result<[u8; OBFUSCATED_INNER_MTU], &'static str> {
+        Self::wrap_for_mesh_authenticated(&[0x50u8; 32], packet_id, dest_node_id, e2e_payload)
+    }
+
+    pub fn wrap_for_mesh_authenticated(
+        mesh_auth_key: &[u8; 32],
         packet_id: [u8; 16],
         dest_node_id: [u8; 48],
         e2e_payload: &[u8],
@@ -54,7 +85,9 @@ impl TacticalMeshRouter {
         cell[1] = MAX_MESH_TTL;
         cell[2..18].copy_from_slice(&packet_id);
         cell[18..66].copy_from_slice(&dest_node_id);
-        cell[66..66 + e2e_payload.len()].copy_from_slice(e2e_payload);
+        let mac = Self::compute_hop_mac(mesh_auth_key, MESH_MAGIC, MAX_MESH_TTL, &packet_id, &dest_node_id);
+        cell[66..82].copy_from_slice(&mac);
+        cell[82..82 + e2e_payload.len()].copy_from_slice(e2e_payload);
         Ok(cell)
     }
 
@@ -82,15 +115,22 @@ impl TacticalMeshRouter {
         }
         let mut pkt_id = [0u8; 16];
         pkt_id.copy_from_slice(&cell_992[2..18]);
-        if !self.record_packet_id(pkt_id) {
-            return MeshAction::Drop; // Bloqueo anti-bucle y anti-duplicado
-        }
-
         let mut dest_id = [0u8; 48];
         dest_id.copy_from_slice(&cell_992[18..66]);
+        let recv_mac = &cell_992[66..82];
+
+        // Verificar integridad criptografica del encabezado y TTL antes de enrutar
+        let expected_mac = Self::compute_hop_mac(&self.mesh_auth_key, MESH_MAGIC, ttl, &pkt_id, &dest_id);
+        if recv_mac.ct_eq(&expected_mac).unwrap_u8() != 1 {
+            return MeshAction::Drop;
+        }
+
+        if !self.record_packet_id(pkt_id) {
+            return MeshAction::Drop;
+        }
 
         if dest_id == self.local_node_id {
-            return MeshAction::DeliverLocal(cell_992[66..].to_vec());
+            return MeshAction::DeliverLocal(cell_992[82..].to_vec());
         }
 
         if ttl <= 1 {
@@ -102,8 +142,11 @@ impl TacticalMeshRouter {
             return MeshAction::Drop;
         };
 
+        let next_ttl = ttl - 1;
+        let next_mac = Self::compute_hop_mac(&self.mesh_auth_key, MESH_MAGIC, next_ttl, &pkt_id, &dest_id);
         let mut fwd_cell = *cell_992;
-        fwd_cell[1] = ttl - 1;
+        fwd_cell[1] = next_ttl;
+        fwd_cell[66..82].copy_from_slice(&next_mac);
         MeshAction::ForwardTo {
             next_hop: hop_addr,
             cell_992: fwd_cell,

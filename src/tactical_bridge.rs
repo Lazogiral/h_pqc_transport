@@ -2,33 +2,44 @@ use crate::domain_signer::{DomainBoundSigner, SignatureDomain};
 use crate::handshake::HybridNodeIdentity;
 use crate::shield::AeadEngine;
 use ring::hmac;
-use std::time::Instant;
+use std::time::{SystemTime, UNIX_EPOCH};
 use zeroize::Zeroizing;
 
 pub const HOP_INTERVAL_SECS: u64 = 30;
 
 pub struct TacticalPortHopper {
     hop_key: hmac::Key,
-    boot_instant: Instant,
-    base_step: u64,
+    step_offset: i64,
 }
 
 impl TacticalPortHopper {
     pub fn new(shared_hop_seed: &[u8; 32]) -> Self {
-        Self::new_with_base_step(shared_hop_seed, 0)
-    }
-
-    pub fn new_with_base_step(shared_hop_seed: &[u8; 32], base_step: u64) -> Self {
         Self {
             hop_key: hmac::Key::new(hmac::HMAC_SHA384, shared_hop_seed),
-            boot_instant: Instant::now(),
-            base_step,
+            step_offset: 0,
         }
     }
 
+    pub fn new_with_base_step(shared_hop_seed: &[u8; 32], base_step: u64) -> Self {
+        let now_step = Self::unix_step();
+        let offset = (base_step as i128 - now_step as i128) as i64;
+        Self {
+            hop_key: hmac::Key::new(hmac::HMAC_SHA384, shared_hop_seed),
+            step_offset: offset,
+        }
+    }
+
+    fn unix_step() -> u64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs()
+            / HOP_INTERVAL_SECS
+    }
+
     pub fn current_monotonic_step(&self) -> u64 {
-        let elapsed = self.boot_instant.elapsed().as_secs() / HOP_INTERVAL_SECS;
-        self.base_step.saturating_add(elapsed)
+        let s = Self::unix_step() as i128 + (self.step_offset as i128);
+        s.max(0) as u64
     }
 
     pub fn compute_epoch_port(&self, epoch_step: u64) -> u16 {
@@ -41,7 +52,7 @@ impl TacticalPortHopper {
         self.compute_epoch_port(self.current_monotonic_step())
     }
 
-    /// Devuelve los 3 puertos activos en ventana de gracia [step-1, step, step+1]
+    /// Devuelve los 3 puertos activos en ventana de gracia [step-1, step, step+1] (+-30s tolerancia)
     pub fn active_port_window(&self) -> [u16; 3] {
         let step = self.current_monotonic_step();
         [
