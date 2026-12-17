@@ -9,9 +9,9 @@ for p in list(pathlib.Path("tests").glob("*.rs")) + list(pathlib.Path("crates/hp
     txt = p.read_text(encoding="utf-8")
     real_tests += len(re.findall(r"#\[(?:tokio::)?test\]", txt))
 
-# 2. Actualizar numero de version a V82.0.0 y sincronizar contadores reales en docs
-new_num = "82.0.0"
-new_v = "V82.0.0"
+# 2. Actualizar numero de version a V83.0.0 y sincronizar contadores reales en docs
+new_num = "83.0.0"
+new_v = "V83.0.0"
 
 targets = [
     "Cargo.toml", "crates/hpqc-core/Cargo.toml", "fuzz/Cargo.toml", "README.md",
