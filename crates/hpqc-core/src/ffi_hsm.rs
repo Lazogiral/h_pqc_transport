@@ -1,5 +1,7 @@
 #![allow(unsafe_code)]
 
+use crate::dual_rail_sca_mask::DualRailConstantHamming32;
+use crate::ffi_guard::validate_disjoint_c_buffers;
 use crate::{hash_sha384_static, sign_with_fault_shield, IsolatedEnclaveCore, CORE_MTU};
 use core::slice;
 use ed25519_dalek::SigningKey;
@@ -11,7 +13,7 @@ const MAX_HSM_SLOTS: usize = 8;
 struct HardwareSlot {
     active: bool,
     enclave: IsolatedEnclaveCore,
-    signing_key: SigningKey,
+    signing_key_dual_rail: DualRailConstantHamming32,
 }
 
 use core::sync::atomic::{AtomicBool, Ordering};
@@ -42,7 +44,10 @@ pub extern "C" fn hpqc_hsm_init_slot(
     slot_id: u32, epoch: u32, tx_ptr: *const u8, rx_ptr: *const u8, sign_ptr: *const u8,
 ) -> i32 {
     let _lock = HsmSpinGuard::acquire();
-    if (slot_id as usize) >= MAX_HSM_SLOTS || tx_ptr.is_null() || rx_ptr.is_null() || sign_ptr.is_null() {
+    if (slot_id as usize) >= MAX_HSM_SLOTS
+        || validate_disjoint_c_buffers(tx_ptr as usize, 32, rx_ptr as usize, 32, 32).is_err()
+        || validate_disjoint_c_buffers(rx_ptr as usize, 32, sign_ptr as usize, 32, 32).is_err()
+    {
         return -1;
     }
     let (mut tx_k, mut rx_k, mut sk_seed) = ([0u8; 32], [0u8; 32], [0u8; 32]);
@@ -53,7 +58,7 @@ pub extern "C" fn hpqc_hsm_init_slot(
         HSM_KEY_BANK[slot_id as usize] = Some(HardwareSlot {
             active: true,
             enclave: IsolatedEnclaveCore::new(epoch, tx_k, rx_k),
-            signing_key: SigningKey::from_bytes(&sk_seed),
+            signing_key_dual_rail: DualRailConstantHamming32::encode(&sk_seed),
         });
     }
     tx_k.zeroize(); rx_k.zeroize(); sk_seed.zeroize();
@@ -65,12 +70,18 @@ pub extern "C" fn hpqc_hsm_seal_frame(
     slot_id: u32, plain_ptr: *const u8, plain_len: usize, out_wire_ptr: *mut u8,
 ) -> i32 {
     let _lock = HsmSpinGuard::acquire();
-    if (slot_id as usize) >= MAX_HSM_SLOTS || plain_ptr.is_null() || out_wire_ptr.is_null() {
+    if (slot_id as usize) >= MAX_HSM_SLOTS
+        || validate_disjoint_c_buffers(plain_ptr as usize, plain_len, out_wire_ptr as usize, CORE_MTU, 1).is_err()
+    {
         return -1;
     }
     unsafe {
         let Some(ref mut slot) = HSM_KEY_BANK[slot_id as usize] else { return -2 };
-        if !slot.active { return -2; }
+        if !slot.active || slot.signing_key_dual_rail.constant_hamming_weight() != 256 {
+            slot.active = false;
+            slot.enclave.emergency_wipe();
+            return -2;
+        }
         let plain = slice::from_raw_parts(plain_ptr, plain_len);
         let out_wire: &mut [u8; CORE_MTU] = &mut *(out_wire_ptr as *mut [u8; CORE_MTU]);
         if slot.enclave.seal_static_frame(plain, out_wire).is_ok() { 0 } else { -3 }
@@ -94,15 +105,31 @@ pub extern "C" fn hpqc_hsm_sign_bellcore(
     slot_id: u32, msg_ptr: *const u8, msg_len: usize, out_sig_ptr: *mut u8,
 ) -> i32 {
     let _lock = HsmSpinGuard::acquire();
-    if (slot_id as usize) >= MAX_HSM_SLOTS || msg_ptr.is_null() || out_sig_ptr.is_null() { return -1; }
+    if (slot_id as usize) >= MAX_HSM_SLOTS
+        || validate_disjoint_c_buffers(msg_ptr as usize, msg_len, out_sig_ptr as usize, 64, 1).is_err()
+    {
+        return -1;
+    }
     unsafe {
         let Some(ref mut slot) = HSM_KEY_BANK[slot_id as usize] else { return -2 };
         if !slot.active { return -2; }
+        let Ok(mut raw_seed) = slot.signing_key_dual_rail.decode_verified() else {
+            slot.active = false;
+            slot.enclave.emergency_wipe();
+            return -4;
+        };
+        let mut sk = SigningKey::from_bytes(&raw_seed);
+        raw_seed.zeroize();
         let msg = slice::from_raw_parts(msg_ptr, msg_len);
-        match sign_with_fault_shield(&mut slot.signing_key, msg) {
+        let res = match sign_with_fault_shield(&mut sk, msg) {
             Ok(sig) => { slice::from_raw_parts_mut(out_sig_ptr, 64).copy_from_slice(&sig); 0 }
             Err(_) => { slot.active = false; slot.enclave.emergency_wipe(); -4 }
-        }
+        };
+        let mut z = [0u8; 32];
+        sk = SigningKey::from_bytes(&z);
+        z.zeroize();
+        let _ = sk;
+        res
     }
 }
 
@@ -117,7 +144,9 @@ pub extern "C" fn hpqc_hsm_ct_equal(a_ptr: *const u8, b_ptr: *const u8, len: usi
 
 #[no_mangle]
 pub extern "C" fn hpqc_hsm_sha384(msg_ptr: *const u8, msg_len: usize, out_48_ptr: *mut u8) -> i32 {
-    if msg_ptr.is_null() || out_48_ptr.is_null() { return -1; }
+    if validate_disjoint_c_buffers(msg_ptr as usize, msg_len, out_48_ptr as usize, 48, 1).is_err() {
+        return -1;
+    }
     unsafe {
         let d = hash_sha384_static(slice::from_raw_parts(msg_ptr, msg_len));
         slice::from_raw_parts_mut(out_48_ptr, 48).copy_from_slice(&d);
@@ -132,9 +161,7 @@ pub extern "C" fn hpqc_hsm_emergency_wipe(slot_id: u32) -> i32 {
     unsafe {
         if let Some(ref mut slot) = HSM_KEY_BANK[slot_id as usize] {
             slot.enclave.emergency_wipe();
-            let mut z = [0u8; 32];
-            slot.signing_key = SigningKey::from_bytes(&z);
-            z.zeroize();
+            slot.signing_key_dual_rail = DualRailConstantHamming32::encode(&[0u8; 32]);
             slot.active = false;
         }
         HSM_KEY_BANK[slot_id as usize] = None;
@@ -142,11 +169,9 @@ pub extern "C" fn hpqc_hsm_emergency_wipe(slot_id: u32) -> i32 {
     0
 }
 
-
 pub type HpqcPhyTxFn = Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void, wire_1024: *const u8, len: usize) -> i32>;
 pub type HpqcPhyRxFn = Option<unsafe extern "C" fn(ctx: *mut core::ffi::c_void, wire_1024_out: *mut u8, max_len: usize) -> i32>;
 
-/// Sella un frame en el enclave y lo transmite directamente por cualquier bus fisico (SpaceWire, UART, SPI, Radio RF, UDP)
 #[no_mangle]
 pub unsafe extern "C" fn hpqc_hsm_tx_hal(
     slot_id: u32,
@@ -167,7 +192,6 @@ pub unsafe extern "C" fn hpqc_hsm_tx_hal(
     if io_res == 0 { 0 } else { -5 }
 }
 
-/// Recibe un datagrama de 1024B desde cualquier driver fisico y lo abre/autentica en tiempo constante
 #[no_mangle]
 pub unsafe extern "C" fn hpqc_hsm_rx_hal(
     slot_id: u32,

@@ -1,5 +1,5 @@
 //! Puente Serie USB-UART Agnostico al Hardware y Multi-OS (Linux /dev/ttyUSB* y Windows COM*)
-//! HPQC-NEXUS V81.0.0 - Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo "sim".
+//! HPQC-NEXUS V83.0.0 - Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo "sim".
 
 use crate::fpga_uart_protocol::{fpga_golden_arx256_transform, FpgaCommand, FpgaUartFrame};
 use crate::perimeter_lockdown::PerimeterAntiReplayGate;
@@ -71,6 +71,11 @@ pub fn run_fpga_bridge_session(
         .unwrap_or_default()
         .as_millis() as u64;
 
+    // Llave de fabrica de 128 bits alineada con DEVICE_FACTORY_KEY en hpqc_frame_parser_fsm.v
+    let mut factory_key = [0u8; 32];
+    factory_key[0..8].copy_from_slice(&0x71C8_E4A9_3B52_F019u64.to_le_bytes());
+    factory_key[8..16].copy_from_slice(&0xA3F1_9C4B_28E7_05D6u64.to_le_bytes());
+
     // Consulta de estado 0x03 (VerifyAntiReplaySeq / QueryProvisionState)
     let wire_probe = FpgaUartFrame {
         command: FpgaCommand::VerifyAntiReplaySeq,
@@ -79,12 +84,13 @@ pub fn run_fpga_bridge_session(
     }
     .encode_wire(auth_key)?;
 
+    // Provision inicial autenticada contra DEVICE_FACTORY_KEY
     let wire_prov = FpgaUartFrame {
         command: FpgaCommand::ProvisionSessionMacKey,
         sequence: base_seq + 2,
         payload: auth_key[..16].to_vec(),
     }
-    .encode_wire(auth_key)?;
+    .encode_wire(&factory_key)?;
 
     let wire_seed = FpgaUartFrame {
         command: FpgaCommand::LoadEphemeralSeed,
@@ -106,7 +112,7 @@ pub fn run_fpga_bridge_session(
     let hw_digest = if port == "sim" {
         let dec_p = FpgaUartFrame::decode_and_verify_wire(&wire_probe, 50, auth_key, &mut gate)?;
         assert_eq!(dec_p.command, FpgaCommand::VerifyAntiReplaySeq);
-        let dec0 = FpgaUartFrame::decode_and_verify_wire(&wire_prov, 50, auth_key, &mut gate)?;
+        let dec0 = FpgaUartFrame::decode_and_verify_wire(&wire_prov, 50, &factory_key, &mut gate)?;
         assert_eq!(dec0.command, FpgaCommand::ProvisionSessionMacKey);
         let dec1 = FpgaUartFrame::decode_and_verify_wire(&wire_seed, 50, auth_key, &mut gate)?;
         let dec2 = FpgaUartFrame::decode_and_verify_wire(&wire_exec, 50, auth_key, &mut gate)?;

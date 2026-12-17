@@ -1,4 +1,4 @@
-//! Enclavamiento Hardware Anti-Secuestro C (ROP/JOP) y Anti-Voltage-Glitching (V26.0.0)
+//! Enclavamiento Hardware Anti-Secuestro C (ROP/JOP) y Anti-Voltage-Glitching (V83.0.0)
 //! Ningún código externo en C puede activar el actuador sin completar las 3 etapas
 //! criptográficas encadenadas. Cualquier salto fuera de orden dispara purga irreversible.
 
@@ -63,7 +63,6 @@ impl SovereignHardwareInterlock {
 
     /// ETAPA 2: Vinculación con el compromiso criptográfico del Quórum Post-Cuántico M-de-N
     pub fn stage2_bind_pqc_quorum(&mut self, verified_quorum_digest: &[u8; 32]) -> Result<(), &'static str> {
-        // Si C intenta saltar directamente a la Etapa 2 sin Etapa 1 -> bloqueo permanente
         if !self.verify_dual_redundant_state(INTERLOCK_STAGE1_ARMED) {
             self.trigger_irreversible_tamper_lockdown();
             return Err("ERR_C_CONTROL_FLOW_HIJACK_DETECTED_STAGE2");
@@ -79,9 +78,7 @@ impl SovereignHardwareInterlock {
     }
 
     /// ETAPA 3: Emisión de palabra de habilitación física de 64 bits hacia el bus del actuador
-    /// Solo produce el testigo válido si las 3 verificaciones redundantes coinciden exactamente.
     pub fn stage3_release_hardware_actuator(&mut self, command_hash: &[u8; 32]) -> Result<u64, &'static str> {
-        // Si un exploit ROP/JOP en C salta directo aquí -> bloqueo permanente y cero salida
         if !self.verify_dual_redundant_state(INTERLOCK_STAGE2_PQC_VERIFIED) {
             self.trigger_irreversible_tamper_lockdown();
             return Err("ERR_ROP_JOP_BYPASS_BLOCKED_IRREVERSIBLE_LOCKDOWN");
@@ -98,7 +95,6 @@ impl SovereignHardwareInterlock {
         token_bytes.copy_from_slice(&digest[0..8]);
         let actuator_word = u64::from_be_bytes(token_bytes);
 
-        // Uso único: tras liberar la orden, el enclavamiento vuelve a desarmado y limpia el nonce
         self.state_word_a = INTERLOCK_DISARMED;
         self.state_word_b = !INTERLOCK_DISARMED;
         self.session_nonce = [0u8; 32];
@@ -109,5 +105,18 @@ impl SovereignHardwareInterlock {
 
     pub fn is_locked_down(&self) -> bool {
         self.state_word_a == INTERLOCK_LOCKED_DOWN_TAMPER
+    }
+}
+
+#[cfg(kani)]
+mod kani_interlock_proofs {
+    use super::*;
+
+    #[kani::proof]
+    fn proof_interlock_never_releases_without_stage1_and_stage2() {
+        let mut lock = SovereignHardwareInterlock::new(kani::any(), kani::any());
+        let cmd: [u8; 32] = kani::any();
+        assert!(lock.stage3_release_hardware_actuator(&cmd).is_err());
+        assert!(lock.is_locked_down());
     }
 }

@@ -1,5 +1,6 @@
 module hpqc_frame_parser_fsm #(
-    parameter integer INTER_BYTE_TIMEOUT_TICKS = 50_000
+    parameter integer INTER_BYTE_TIMEOUT_TICKS = 50_000,
+    parameter [127:0] DEVICE_FACTORY_KEY = 128'hA3F19C4B28E705D6_71C8E4A93B52F019
 )(
     input  wire         clk,
     input  wire         rst_n,
@@ -22,7 +23,6 @@ module hpqc_frame_parser_fsm #(
     reg [63:0]  highest_seq;
     reg         seq_initialized;
 
-    // Acumuladores MAC hardware ARX-64 y registros volatiles de sesion (0 llaves en Flash)
     reg [63:0]  mac_v0;
     reg [63:0]  mac_v1;
     reg [63:0]  recv_mac;
@@ -82,8 +82,14 @@ module hpqc_frame_parser_fsm #(
                 timeout_cnt <= 0;
                 case (state)
                     4'd0: if (rx_byte == 8'hA5) begin
-                        mac_v0 <= session_mac_key[127:64];
-                        mac_v1 <= session_mac_key[63:0];
+                        // Si aun no hay llave de sesion cargada, exige autenticacion contra DEVICE_FACTORY_KEY
+                        if (key_provisioned) begin
+                            mac_v0 <= session_mac_key[127:64];
+                            mac_v1 <= session_mac_key[63:0];
+                        end else begin
+                            mac_v0 <= DEVICE_FACTORY_KEY[127:64];
+                            mac_v1 <= DEVICE_FACTORY_KEY[63:0];
+                        end
                         state <= 4'd1;
                     end
                     4'd1: state <= (rx_byte == 8'h5A) ? 4'd2 : 4'd0;
@@ -132,7 +138,8 @@ module hpqc_frame_parser_fsm #(
                         if (rx_byte == 8'hAA && (cmd_out == 8'h03) && (declared_len == 8'd0)) begin
                             seq_out <= seq_acc;
                             frame_valid <= 1'b1;
-                        end else if (rx_byte == 8'hAA && !key_provisioned && (cmd_out == 8'h00) && (declared_len == 8'd16)) begin
+                        end else if (rx_byte == 8'hAA && !key_provisioned && (cmd_out == 8'h00) && (declared_len == 8'd16) && (recv_mac == expected_mac)) begin
+                            // Provision autenticada mediante DEVICE_FACTORY_KEY
                             session_mac_key <= payload_buf[127:0];
                             key_provisioned <= 1'b1;
                             seq_initialized <= 1'b1;
