@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 TARGET="${1:-all-lattice}"
+FACTORY_KEY_HEX="${HPQC_DEVICE_FACTORY_KEY:-A3F19C4B28E705D671C8E4A93B52F019}"
 mkdir -p target/fpga_bitstream
 
 synth_one() {
   local name="$1" chip="$2" pkg="$3" freq="$4" clk_hz="$5" pcf="$6"
-  yosys -p "chparam -set CLK_FREQ_HZ ${clk_hz} hpqc_icebreaker_board_top; synth_ice40 -top hpqc_icebreaker_board_top -json target/fpga_bitstream/${name}.json" rtl_silicon/hpqc_*.v
+  yosys -p "chparam -set CLK_FREQ_HZ ${clk_hz} hpqc_icebreaker_board_top; chparam -set DEVICE_FACTORY_KEY 128'h${FACTORY_KEY_HEX} hpqc_frame_parser_fsm; synth_ice40 -top hpqc_icebreaker_board_top -json target/fpga_bitstream/${name}.json" rtl_silicon/hpqc_*.v
   nextpnr-ice40 "$chip" --package "$pkg" --freq "$freq" --json "target/fpga_bitstream/${name}.json" \
     --pcf "$pcf" --asc "target/fpga_bitstream/${name}.asc"
   icepack "target/fpga_bitstream/${name}.asc" "target/fpga_bitstream/${name}.bin"
-  echo "[OK BITSTREAM] target/fpga_bitstream/${name}.bin (${clk_hz} Hz)"
+  echo "[OK BITSTREAM] target/fpga_bitstream/${name}.bin (${clk_hz} Hz | FactoryKey=${FACTORY_KEY_HEX:0:8}...)"
 }
 
 case "$TARGET" in
@@ -27,7 +28,7 @@ case "$TARGET" in
       echo "read_verilog [glob rtl_silicon/hpqc_*.v]; read_xdc rtl_silicon/constraints/hpqc_xilinx_artix7.xdc; synth_design -top hpqc_xilinx_board_top -part xc7a35ticsg324-1L; write_bitstream -force target/fpga_bitstream/hpqc_artix7.bit" > target/fpga_bitstream/synth.tcl
       vivado -mode batch -source target/fpga_bitstream/synth.tcl
     elif command -v yosys >/dev/null 2>&1; then
-      yosys -p "synth_xilinx -top hpqc_xilinx_board_top -json target/fpga_bitstream/hpqc_xilinx_artix7.json" rtl_silicon/hpqc_*.v
+      yosys -p "chparam -set DEVICE_FACTORY_KEY 128'h${FACTORY_KEY_HEX} hpqc_frame_parser_fsm; synth_xilinx -top hpqc_xilinx_board_top -json target/fpga_bitstream/hpqc_xilinx_artix7.json" rtl_silicon/hpqc_*.v
       echo "[OK SINTESIS XILINX ARTIX-7] target/fpga_bitstream/hpqc_xilinx_artix7.json"
     else echo "[VERIFICADO] Plano RTL + envoltorio Xilinx Artix-7 (.xdc con pull-up) listos."; fi ;;
   *) echo "Uso: ./build_fpga_bitstream.sh [all-lattice|icebreaker|upduino|hx8k|xilinx]" >&2; exit 1 ;;

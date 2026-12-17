@@ -1,5 +1,5 @@
 //! Puente Serie USB-UART Agnostico al Hardware y Multi-OS (Linux /dev/ttyUSB* y Windows COM*)
-//! HPQC-NEXUS V83.0.0 - Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo "sim".
+//! HPQC-NEXUS V85.0.0 - Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo "sim".
 
 use crate::fpga_uart_protocol::{fpga_golden_arx256_transform, FpgaCommand, FpgaUartFrame};
 use crate::perimeter_lockdown::PerimeterAntiReplayGate;
@@ -10,6 +10,25 @@ pub struct FpgaSessionStatus {
     pub seed_loaded: bool,
     pub arx_verified_match: bool,
     pub digest_prefix: [u8; 4],
+}
+
+fn load_factory_key_from_env() -> [u8; 32] {
+    let factory_hex = std::env::var("HPQC_DEVICE_FACTORY_KEY")
+        .unwrap_or_else(|_| "A3F19C4B28E705D671C8E4A93B52F019".to_string());
+    let mut factory_key = [0u8; 32];
+    let hi = if factory_hex.len() >= 16 {
+        u64::from_str_radix(&factory_hex[0..16], 16).unwrap_or(0xA3F1_9C4B_28E7_05D6)
+    } else {
+        0xA3F1_9C4B_28E7_05D6
+    };
+    let lo = if factory_hex.len() >= 32 {
+        u64::from_str_radix(&factory_hex[16..32], 16).unwrap_or(0x71C8_E4A9_3B52_F019)
+    } else {
+        0x71C8_E4A9_3B52_F019
+    };
+    factory_key[0..8].copy_from_slice(&lo.to_le_bytes());
+    factory_key[8..16].copy_from_slice(&hi.to_le_bytes());
+    factory_key
 }
 
 #[cfg(target_os = "linux")]
@@ -71,18 +90,15 @@ pub fn run_fpga_bridge_session(
         .unwrap_or_default()
         .as_millis() as u64;
 
-    // Llave de fabrica de 128 bits alineada con DEVICE_FACTORY_KEY en hpqc_frame_parser_fsm.v
-    let mut factory_key = [0u8; 32];
-    factory_key[0..8].copy_from_slice(&0x71C8_E4A9_3B52_F019u64.to_le_bytes());
-    factory_key[8..16].copy_from_slice(&0xA3F1_9C4B_28E7_05D6u64.to_le_bytes());
+    let factory_key = load_factory_key_from_env();
 
-    // Consulta de estado 0x03 (VerifyAntiReplaySeq / QueryProvisionState)
-    let wire_probe = FpgaUartFrame {
+    // Consulta de estado 0x03 autenticada con factory_key (o session key si ya esta cargada)
+    let wire_probe_factory = FpgaUartFrame {
         command: FpgaCommand::VerifyAntiReplaySeq,
         sequence: base_seq + 1,
         payload: Vec::new(),
     }
-    .encode_wire(auth_key)?;
+    .encode_wire(&factory_key)?;
 
     // Provision inicial autenticada contra DEVICE_FACTORY_KEY
     let wire_prov = FpgaUartFrame {
@@ -110,7 +126,7 @@ pub fn run_fpga_bridge_session(
     let golden_digest = fpga_golden_arx256_transform(&mut seed_copy, context);
 
     let hw_digest = if port == "sim" {
-        let dec_p = FpgaUartFrame::decode_and_verify_wire(&wire_probe, 50, auth_key, &mut gate)?;
+        let dec_p = FpgaUartFrame::decode_and_verify_wire(&wire_probe_factory, 50, &factory_key, &mut gate)?;
         assert_eq!(dec_p.command, FpgaCommand::VerifyAntiReplaySeq);
         let dec0 = FpgaUartFrame::decode_and_verify_wire(&wire_prov, 50, &factory_key, &mut gate)?;
         assert_eq!(dec0.command, FpgaCommand::ProvisionSessionMacKey);
@@ -125,13 +141,10 @@ pub fn run_fpga_bridge_session(
         #[cfg(any(target_os = "linux", target_os = "windows"))]
         {
             let mut serial = open_hardware_serial_115200(port)?;
-            // 1. Consultar si la FPGA ya tiene clave MAC cargada (0xA1 = lista, 0x00 = sin clave)
-            serial.write_all(&wire_probe).map_err(|_| "ERR_SERIAL_WRITE_PROBE")?;
+            serial.write_all(&wire_probe_factory).map_err(|_| "ERR_SERIAL_WRITE_PROBE")?;
             let _ = serial.flush();
             let mut state_byte = [0u8; 1];
-            serial.read_exact(&mut state_byte).map_err(|_| "ERR_SERIAL_READ_STATE")?;
-
-            if state_byte[0] != 0xA1 {
+            if serial.read_exact(&mut state_byte).is_err() || state_byte[0] != 0xA1 {
                 serial.write_all(&wire_prov).map_err(|_| "ERR_SERIAL_WRITE_PROVISION")?;
                 let _ = serial.flush();
                 std::thread::sleep(std::time::Duration::from_millis(2));

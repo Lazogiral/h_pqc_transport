@@ -66,6 +66,16 @@ fn derive_transec_seed(passphrase_or_hex: &str) -> [u8; 32] {
     out
 }
 
+fn derive_mesh_hop_key(transec_seed: &[u8; 32]) -> [u8; 32] {
+    let mut input = Vec::with_capacity(64);
+    input.extend_from_slice(b"HPQC-MESH-HOP-KEY-V85");
+    input.extend_from_slice(transec_seed);
+    let d = digest(&SHA384, &input);
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&d.as_ref()[..32]);
+    out
+}
+
 fn load_or_create_identity(path: &str, pass: &str) -> HybridNodeIdentity {
     if !Path::new(path).exists() {
         EncryptedKeystore::generate_and_save(path, pass.as_bytes()).expect("Error creando keystore");
@@ -277,8 +287,11 @@ async fn main() {
 
             let local_id = load_identity_smart(id_file, pass);
             let obf = WireObfuscator::new(transec_seed);
-            let mut router = TacticalMeshRouter::new(local_id.node_id());
-            router.add_route(dest_nid, next_hop);
+            let mut router = TacticalMeshRouter::new_with_mesh_key(
+                local_id.node_id(),
+                derive_mesh_hop_key(&transec_seed),
+            );
+
 
             let sock = UdpSocket::bind(bind_str).await.expect("No se pudo abrir socket mesh-relay");
             println!("[MESH-RELAY V84.0.0] Dron/Repetidor ciego activo en {} -> reenviando hacia {}", bind_str, next_hop);
@@ -443,6 +456,7 @@ async fn main() {
             let tx_q = tx_queue.clone();
             let tx_obf = obf.clone();
             let tx_hopper = hopper.clone();
+            let tx_mesh_key = derive_mesh_hop_key(&transec_seed);
             let tx_via_relay: Option<(SocketAddr, [u8; 48])> = args.windows(3).find(|w| w[0] == "--via-relay").map(|w| {
                 let r_addr: SocketAddr = w[1].parse().expect("relay ip:port invalido");
                 let d_hex = from_hex(&w[2]).expect("dest_node_id_hex invalido");
@@ -457,7 +471,10 @@ async fn main() {
                 loop {
                     ticker.tick().await;
                     if let Ok(true) = pqc_auto_rotator.record_frame_and_autorotate(false, &mut pqc_ram_sentinel) {
-                        println!("[PQC AUTO-ROTATOR] Nueva epoca PQC #{} derivada y clave anterior purgada.", pqc_auto_rotator.current_epoch);
+                        let new_k = Zeroizing::new(pqc_auto_rotator.active_epoch_key().to_vec());
+                        let mut t_guard = tx_tunnel.lock().await;
+                        t_guard.active_engine.rotate_keys(new_k.clone(), new_k);
+                        println!("[PQC AUTO-ROTATOR] Clave Epoca #{} inyectada en vivo en EpochTunnelEngine.", pqc_auto_rotator.current_epoch);
                     }
                     let mut t_guard = tx_tunnel.lock().await;
                     if t_guard.should_initiate_rekey() {
@@ -470,15 +487,18 @@ async fn main() {
                         drop(t_guard);
                         let out_cell = if let Some((_, dest_nid)) = tx_via_relay {
                             let mut pkt_id = [0u8; 16];
-                            use ring::rand::SecureRandom; let _ = ring::rand::SystemRandom::new().fill(&mut pkt_id);
-                            TacticalMeshRouter::wrap_for_mesh(pkt_id, dest_nid, &inner_992).unwrap_or(inner_992)
-                        } else { inner_992 };
+                            use ring::rand::SecureRandom;
+                            let _ = ring::rand::SystemRandom::new().fill(&mut pkt_id);
+                            TacticalMeshRouter::wrap_for_mesh_authenticated(&tx_mesh_key, pkt_id, dest_nid, &inner_992)
+                                .unwrap_or(inner_992)
+                        } else {
+                            inner_992
+                        };
                         if let Ok(wire_1024) = tx_obf.cloak_packet(&out_cell) {
                             let dest_addr = if let Some((r_addr, _)) = tx_via_relay { r_addr }
                             else if is_hopping && !is_server { SocketAddr::new(peer_addr.ip(), tx_hopper.active_port()) }
                             else { peer_addr };
                             let _ = tx_sock.send_to(&wire_1024, dest_addr).await;
-                            // Si hay enlace secundario Multipath (ej. Radio + Satelite), dispara copia redundante
                             if let Some(backup_str) = tx_backup_addr.as_ref() {
                                 if let Ok(b_addr) = backup_str.parse::<SocketAddr>() {
                                     let _ = tx_sock.send_to(&wire_1024, b_addr).await;
