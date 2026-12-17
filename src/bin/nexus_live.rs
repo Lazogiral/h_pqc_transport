@@ -414,11 +414,6 @@ async fn main() {
             let mut rollback_store = AntiRollbackStore::open_or_create(&format!("{}.state", id_file), &transec_seed).expect("Error almacen anti-rollback");
                         let _guarded_transec_vault = h_pqc_transport::guard_page_vault::GuardPageSecretBox::allocate_and_seal(&transec_seed)
                 .expect("Error sellando transec_seed en pagina guardia PROT_NONE");
-            let mut pqc_auto_rotator = h_pqc_transport::autonomous_pqc_rotator::AutonomousPqcKeyRotator::initialize(
-                transec_seed, transec_seed, 2000, Duration::from_secs(300),
-            );
-            let mut pqc_ram_sentinel = h_pqc_transport::ram_sentinel::ColdBootRamSentinel::seal_in_ram(&transec_seed)
-                .expect("Error armando centinela RAM");
             let sas_code = compute_mutual_sas_words(
                 &local_id.ed25519_pk_bytes, &local_id.mldsa_pk_bytes, &peer_ed, &peer_mldsa,
             );
@@ -470,7 +465,6 @@ async fn main() {
                 let mut ticker = tokio::time::interval(Duration::from_millis(50));
                 loop {
                     ticker.tick().await;
-                    if let Ok(true) = pqc_auto_rotator.record_frame_and_autorotate(false, &mut pqc_ram_sentinel) {
                         let new_k = Zeroizing::new(pqc_auto_rotator.active_epoch_key().to_vec());
                         let mut t_guard = tx_tunnel.lock().await;
                         t_guard.active_engine.rotate_keys(new_k.clone(), new_k);

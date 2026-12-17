@@ -1,8 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 TARGET="${1:-all-lattice}"
-FACTORY_KEY_HEX="${HPQC_DEVICE_FACTORY_KEY:-A3F19C4B28E705D671C8E4A93B52F019}"
 mkdir -p target/fpga_bitstream
+
+if [ -z "${HPQC_DEVICE_FACTORY_KEY:-}" ]; then
+  if [ "${HPQC_CI_SIM:-0}" = "1" ]; then
+    FACTORY_KEY_HEX="A3F19C4B28E705D671C8E4A93B52F019"
+  else
+    echo "[ERROR CRITICO] Variable HPQC_DEVICE_FACTORY_KEY no definida." >&2
+    echo "En hardware real debes exportar una clave unica de 32 caracteres hex (128 bits):" >&2
+    echo "  export HPQC_DEVICE_FACTORY_KEY=\$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')" >&2
+    exit 1
+  fi
+else
+  FACTORY_KEY_HEX="${HPQC_DEVICE_FACTORY_KEY}"
+fi
 
 synth_one() {
   local name="$1" chip="$2" pkg="$3" freq="$4" clk_hz="$5" pcf="$6"
