@@ -9,9 +9,9 @@ for p in list(pathlib.Path("tests").glob("*.rs")) + list(pathlib.Path("crates/hp
     txt = p.read_text(encoding="utf-8")
     real_tests += len(re.findall(r"#\[(?:tokio::)?test\]", txt))
 
-# 2. Actualizar numero de version a V80.0.0 y sincronizar contadores reales en docs
-new_num = "80.0.0"
-new_v = "V80.0.0"
+# 2. Actualizar numero de version a V81.0.0 y sincronizar contadores reales en docs
+new_num = "81.0.0"
+new_v = "V81.0.0"
 
 targets = [
     "Cargo.toml", "crates/hpqc-core/Cargo.toml", "README.md",
@@ -59,7 +59,7 @@ if pathlib.Path("Cargo.lock").exists():
     )
     pathlib.Path("SBOM_LOCK_SHA384.json").write_text(json.dumps(sbom, indent=2), encoding="utf-8")
 
-# 5. Generar Compendio Completo HPQC_NEXUS_V80_CODIGO_COMPLETO.txt
+# 5. Generar Compendio Completo HPQC_NEXUS_V81_CODIGO_COMPLETO.txt
 ignore_dirs = {".git", "target", ".lake", "vendor_offline_crates", "recibidos"}
 all_files = []
 for root, dirs, files in os.walk("."):
@@ -82,5 +82,5 @@ for r in all_files:
         out.append("[ARCHIVO BINARIO O NO UTF-8]")
     out.append("")
 
-pathlib.Path("HPQC_NEXUS_V80_CODIGO_COMPLETO.txt").write_text("\n".join(out), encoding="utf-8")
-print(f"[OK] V80.0.0 sincronizado ({real_theorems} teoremas Lean 4, {real_tests} pruebas Rust).")
+pathlib.Path("HPQC_NEXUS_V81_CODIGO_COMPLETO.txt").write_text("\n".join(out), encoding="utf-8")
+print(f"[OK] V81.0.0 sincronizado ({real_theorems} teoremas Lean 4, {real_tests} pruebas Rust).")

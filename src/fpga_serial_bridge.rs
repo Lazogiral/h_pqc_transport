@@ -1,5 +1,5 @@
 //! Puente Serie USB-UART Agnostico al Hardware y Multi-OS (Linux /dev/ttyUSB* y Windows COM*)
-//! HPQC-NEXUS V80.0.0 - Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo "sim".
+//! HPQC-NEXUS V81.0.0 - Compatible con Lattice iCE40/ECP5, Xilinx Artix-7 y modo "sim".
 
 use crate::fpga_uart_protocol::{fpga_golden_arx256_transform, FpgaCommand, FpgaUartFrame};
 use crate::perimeter_lockdown::PerimeterAntiReplayGate;
@@ -66,31 +66,36 @@ pub fn run_fpga_bridge_session(
 ) -> Result<FpgaSessionStatus, &'static str> {
     let mut gate = PerimeterAntiReplayGate::new(256);
 
+    let base_seq = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64;
+
     // Consulta de estado 0x03 (VerifyAntiReplaySeq / QueryProvisionState)
     let wire_probe = FpgaUartFrame {
         command: FpgaCommand::VerifyAntiReplaySeq,
-        sequence: 1,
+        sequence: base_seq + 1,
         payload: Vec::new(),
     }
     .encode_wire(auth_key)?;
 
     let wire_prov = FpgaUartFrame {
         command: FpgaCommand::ProvisionSessionMacKey,
-        sequence: 2,
+        sequence: base_seq + 2,
         payload: auth_key[..16].to_vec(),
     }
     .encode_wire(auth_key)?;
 
     let wire_seed = FpgaUartFrame {
         command: FpgaCommand::LoadEphemeralSeed,
-        sequence: 3,
+        sequence: base_seq + 3,
         payload: seed.to_vec(),
     }
     .encode_wire(auth_key)?;
 
     let wire_exec = FpgaUartFrame {
         command: FpgaCommand::ExecuteArx256Core,
-        sequence: 4,
+        sequence: base_seq + 4,
         payload: context.to_vec(),
     }
     .encode_wire(auth_key)?;
@@ -158,9 +163,14 @@ pub fn run_fpga_bridge_session(
 
 pub fn trigger_fpga_emergency_purge(port: &str, auth_key: &[u8; 32]) -> Result<bool, &'static str> {
     let mut gate = PerimeterAntiReplayGate::new(256);
+    let purge_seq = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+        + 10;
     let wire_purge = FpgaUartFrame {
         command: FpgaCommand::EmergencyZeroizePurge,
-        sequence: 99,
+        sequence: purge_seq,
         payload: Vec::new(),
     }
     .encode_wire(auth_key)?;

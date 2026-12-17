@@ -1,4 +1,4 @@
-//! Cifrado de Memoria en Tiempo Real (TME/SME - Capa A, V76.0.0)
+//! Cifrado de Memoria en Tiempo Real (TME/SME - Capa A, V81.0.0)
 //! Cifra y autentica cada linea de cache de 32B con AES-256-GCM ligado a la direccion fisica.
 
 use aes_gcm::{
@@ -89,5 +89,29 @@ impl TmeMemoryController {
             out[i] = ram_cell_in[i] ^ keystream[i];
         }
         out
+    }
+}
+
+#[cfg(kani)]
+mod kani_tme_formal_proofs {
+    use super::*;
+
+    #[kani::proof]
+    #[kani::unwind(34)]
+    fn proof_tme_gcm_rejects_any_single_bit_tamper() {
+        let key: [u8; 32] = kani::any();
+        let addr: u64 = kani::any();
+        let plaintext: [u8; 32] = kani::any();
+
+        let ctrl = TmeMemoryController::new(key);
+        let mut line = ctrl.store_authenticated_to_ram(addr, &plaintext);
+
+        let flip_idx: usize = kani::any();
+        kani::assume(flip_idx < 32);
+        let flip_mask: u8 = kani::any();
+        kani::assume(flip_mask != 0);
+
+        line.ciphertext[flip_idx] ^= flip_mask;
+        assert!(ctrl.load_authenticated_from_ram(addr, &line).is_err());
     }
 }
