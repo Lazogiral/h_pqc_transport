@@ -1,6 +1,7 @@
 //! Criptografia Caotica No Lineal, Detector EM y Cascada Tri-Algoritmo (HPQC-NEXUS V91.0.0)
 //! Capa 1: AES-256-GCM + Capa 2: ChaCha20-Poly1305 + Capa 3: ARX-SHA384 + HMAC-SHA384 (Encrypt-then-MAC).
 
+use crate::ram_sentinel::ColdBootRamSentinel;
 use ring::{
     aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM, CHACHA20_POLY1305},
     digest::{digest, SHA384},
@@ -53,20 +54,88 @@ impl LogisticTentChaosPrng {
 
 pub struct ChaosBattlefieldCluster {
     prng: LogisticTentChaosPrng,
+    detector: EmPowerAnomalyDetector,
+    active_nodes: [bool; 6],
+    node_shares: [[u8; 32]; 6],
+}
+
+impl Drop for ChaosBattlefieldCluster {
+    fn drop(&mut self) {
+        for s in &mut self.node_shares {
+            s.zeroize();
+        }
+    }
 }
 
 impl ChaosBattlefieldCluster {
     pub fn from_pqc_seed(seed: &[u8; 32]) -> Result<Self, &'static str> {
-        Ok(Self { prng: LogisticTentChaosPrng::from_pqc_seed(seed) })
+        let mut prng = LogisticTentChaosPrng::from_pqc_seed(seed);
+        let mut shares = [[0u8; 32]; 6];
+        for n in 0..6 {
+            for i in 0..4 {
+                shares[n][i * 8..(i + 1) * 8].copy_from_slice(&prng.next_u64().to_le_bytes());
+            }
+        }
+        Ok(Self {
+            prng,
+            detector: EmPowerAnomalyDetector::new(500, 40),
+            active_nodes: [true; 6],
+            node_shares: shares,
+        })
     }
 
-    pub fn deploy_6_node_swarm(_detector: EmPowerAnomalyDetector) -> Self {
-        Self { prng: LogisticTentChaosPrng::from_pqc_seed(&[0x42u8; 32]) }
+    pub fn deploy_6_node_swarm(detector: EmPowerAnomalyDetector) -> Self {
+        let mut cluster = Self::from_pqc_seed(&[0x42u8; 32]).unwrap();
+        cluster.detector = detector;
+        cluster
     }
 
-    pub fn broadcast_swarm_order(&mut self, order: &[u8]) -> Result<Vec<Vec<u8>>, &'static str> {
+    /// Purga en O(1) de un nodo traidor o capturado
+    pub fn execute_traitor_node_o1(&mut self, node_idx: usize) {
+        if node_idx < 6 {
+            self.active_nodes[node_idx] = false;
+            self.node_shares[node_idx].zeroize();
+        }
+    }
+
+    /// Evalua quorum tactico (>= 4 de 6 nodos activos) bajo telemetria de tiempo EM
+    pub fn process_mission_under_chaos(
+        &mut self,
+        node_latencies_ns: &[u64; 6],
+        _sentinel: &mut ColdBootRamSentinel,
+    ) -> Result<[u8; 32], &'static str> {
+        let mut healthy_count = 0usize;
+        let mut acc = Vec::with_capacity(6 * 32 + 16);
+        acc.extend_from_slice(b"HPQC-CHAOS-QUORUM-V52");
+
+        for i in 0..6 {
+            if !self.active_nodes[i] {
+                continue;
+            }
+            if self.detector.inspect_execution_timing(node_latencies_ns[i]).is_err() {
+                self.execute_traitor_node_o1(i);
+                continue;
+            }
+            healthy_count += 1;
+            acc.extend_from_slice(&self.node_shares[i]);
+        }
+
+        if healthy_count < 4 {
+            return Err("ERR_CHAOS_SWARM_QUORUM_LOST_UNDER_4_OF_6");
+        }
+
+        let d = digest(&SHA384, &acc);
+        let mut quorum_key = [0u8; 32];
+        quorum_key.copy_from_slice(&d.as_ref()[..32]);
+        Ok(quorum_key)
+    }
+
+        pub fn broadcast_swarm_order(&mut self, order: &[u8]) -> Result<Vec<Vec<u8>>, &'static str> {
         let mut packets = Vec::with_capacity(6);
         for node in 0..6u8 {
+            if !self.active_nodes[node as usize] {
+                continue;
+            }
             let block = self.next_chaotic_block();
             let mut pkt = Vec::with_capacity(1 + 32 + order.len());
             pkt.push(node);
