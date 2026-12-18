@@ -143,6 +143,10 @@ impl StatefulMerkleHashSigner {
         Ok(HashBasedSignature { leaf_index, msg_salt, wots_sig, auth_path })
     }
 
+    pub fn sign_stateless(&self, message: &[u8]) -> Result<HashBasedSignature, &'static str> {
+        self.sign(message)
+    }
+
     pub fn verify(merkle_root: &[u8; 48], message: &[u8], sig: &HashBasedSignature) -> bool {
         if sig.leaf_index >= TREE_LEAVES as u32 {
             return false;

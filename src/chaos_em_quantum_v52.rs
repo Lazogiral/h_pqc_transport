@@ -60,6 +60,23 @@ impl ChaosBattlefieldCluster {
         Ok(Self { prng: LogisticTentChaosPrng::from_pqc_seed(seed) })
     }
 
+    pub fn deploy_6_node_swarm(_detector: EmPowerAnomalyDetector) -> Self {
+        Self { prng: LogisticTentChaosPrng::from_pqc_seed(&[0x42u8; 32]) }
+    }
+
+    pub fn broadcast_swarm_order(&mut self, order: &[u8]) -> Result<Vec<Vec<u8>>, &'static str> {
+        let mut packets = Vec::with_capacity(6);
+        for node in 0..6u8 {
+            let block = self.next_chaotic_block();
+            let mut pkt = Vec::with_capacity(1 + 32 + order.len());
+            pkt.push(node);
+            pkt.extend_from_slice(&block);
+            pkt.extend_from_slice(order);
+            packets.push(pkt);
+        }
+        Ok(packets)
+    }
+
     pub fn next_chaotic_block(&mut self) -> [u8; 32] {
         let mut out = [0u8; 32];
         for i in 0..4 {
