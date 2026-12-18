@@ -2,6 +2,7 @@
 //! Inmune a Shor y Grover. Usa indice de hoja estrictamente monotono (estilo XMSS/LMS)
 //! para garantizar 0% de probabilidad de reutilizacion de clave WOTS+ (sin paradoja del cumpleanos).
 
+use core::sync::atomic::{AtomicU32, Ordering};
 use ring::{
     digest::{digest, SHA384},
     rand::{SecureRandom, SystemRandom},
@@ -9,15 +10,16 @@ use ring::{
 use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
-const WOTS_CHAINS: usize = 32; // 32 * 4 bits = 128 bits del digest del mensaje
-const WOTS_STEPS: usize = 16;  // Base-16 (Winternitz w=16)
-const TREE_HEIGHT: usize = 8;  // 2^8 = 256 hojas WOTS+ deterministas sin colision
+const WOTS_CHAINS: usize = 32;
+const WOTS_STEPS: usize = 16;
+const TREE_HEIGHT: usize = 8;
 const TREE_LEAVES: usize = 1 << TREE_HEIGHT;
 
 #[derive(Zeroize, ZeroizeOnDrop)]
 pub struct StatefulMerkleHashSigner {
     master_seed: [u8; 32],
-    next_leaf_index: u32,
+    #[zeroize(skip)]
+    next_leaf_index: AtomicU32,
     #[zeroize(skip)]
     pub merkle_root: [u8; 48],
 }
@@ -87,25 +89,27 @@ impl StatefulMerkleHashSigner {
         }
         Self {
             master_seed,
-            next_leaf_index: 0,
+            next_leaf_index: AtomicU32::new(0),
             merkle_root: level[0],
         }
     }
 
-    pub fn remaining_signatures(&self) -> u32 {
-        (TREE_LEAVES as u32).saturating_sub(self.next_leaf_index)
+    pub fn keygen(master_seed: [u8; 32]) -> Self {
+        Self::generate(master_seed)
     }
 
-    pub fn sign(&mut self, message: &[u8]) -> Result<HashBasedSignature, &'static str> {
-        if self.next_leaf_index >= TREE_LEAVES as u32 {
+    pub fn remaining_signatures(&self) -> u32 {
+        (TREE_LEAVES as u32).saturating_sub(self.next_leaf_index.load(Ordering::SeqCst))
+    }
+
+    pub fn sign(&self, message: &[u8]) -> Result<HashBasedSignature, &'static str> {
+        let leaf_index = self.next_leaf_index.fetch_add(1, Ordering::SeqCst);
+        if leaf_index >= TREE_LEAVES as u32 {
             return Err("ERR_WOTS_MERKLE_TREE_EXHAUSTED_ROTATE_ROOT");
         }
         let rng = SystemRandom::new();
         let mut msg_salt = [0u8; 16];
         rng.fill(&mut msg_salt).map_err(|_| "ERR_HASH_SIG_RNG")?;
-
-        let leaf_index = self.next_leaf_index;
-        self.next_leaf_index += 1;
 
         let msg_digest = sha384_concat(&[b"HPQC-WOTS-MSG-V91", &self.merkle_root, &leaf_index.to_be_bytes(), &msg_salt, message]);
 
@@ -170,7 +174,10 @@ impl StatefulMerkleHashSigner {
 
         cur_node.ct_eq(merkle_root).unwrap_u8() == 1
     }
+
+    pub fn verify_stateless(merkle_root: &[u8; 48], message: &[u8], sig: &HashBasedSignature) -> bool {
+        Self::verify(merkle_root, message, sig)
+    }
 }
 
-// Alias de compatibilidad para pruebas existentes
 pub type StatelessMerkleHashSigner = StatefulMerkleHashSigner;

@@ -1,4 +1,4 @@
-//! Criptografia Caotica No Lineal y Cascada Tri-Algoritmo (HPQC-NEXUS V91.0.0)
+//! Criptografia Caotica No Lineal, Detector EM y Cascada Tri-Algoritmo (HPQC-NEXUS V91.0.0)
 //! Capa 1: AES-256-GCM + Capa 2: ChaCha20-Poly1305 + Capa 3: ARX-SHA384 + HMAC-SHA384 (Encrypt-then-MAC).
 
 use ring::{
@@ -51,6 +51,47 @@ impl LogisticTentChaosPrng {
     }
 }
 
+pub struct ChaosBattlefieldCluster {
+    prng: LogisticTentChaosPrng,
+}
+
+impl ChaosBattlefieldCluster {
+    pub fn from_pqc_seed(seed: &[u8; 32]) -> Result<Self, &'static str> {
+        Ok(Self { prng: LogisticTentChaosPrng::from_pqc_seed(seed) })
+    }
+
+    pub fn next_chaotic_block(&mut self) -> [u8; 32] {
+        let mut out = [0u8; 32];
+        for i in 0..4 {
+            out[i * 8..(i + 1) * 8].copy_from_slice(&self.prng.next_u64().to_le_bytes());
+        }
+        out
+    }
+
+    pub fn lyapunov_avalanche_ratio(&self, seed: &[u8; 32], samples: usize) -> f64 {
+        let avg_bits = LogisticTentChaosPrng::compute_lyapunov_divergence_bits(seed, samples.max(1));
+        (avg_bits as f64) / 64.0
+    }
+}
+
+pub struct EmPowerAnomalyDetector {
+    baseline_ns: u64,
+    max_spike_factor: u64,
+}
+
+impl EmPowerAnomalyDetector {
+    pub fn new(baseline_ns: u64, max_spike_factor: u64) -> Self {
+        Self { baseline_ns: baseline_ns.max(1), max_spike_factor: max_spike_factor.max(2) }
+    }
+
+    pub fn inspect_execution_timing(&self, elapsed_ns: u64) -> Result<(), &'static str> {
+        if elapsed_ns > self.baseline_ns.saturating_mul(self.max_spike_factor) {
+            return Err("ERR_EM_POWER_SIDE_CHANNEL_PROBE_ANOMALY");
+        }
+        Ok(())
+    }
+}
+
 pub struct QuantumRedundantCascadeCipher {
     k_aes: [u8; 32],
     k_chacha: [u8; 32],
@@ -81,6 +122,10 @@ impl QuantumRedundantCascadeCipher {
         Self { k_aes: k1, k_chacha: k2, k_arx: k3, k_outer_mac: k4 }
     }
 
+    pub fn from_hybrid_pqc_secret(master: &[u8; 32]) -> Result<Self, &'static str> {
+        Ok(Self::from_master_secret(master))
+    }
+
     fn arx_xor(&self, nonce: &[u8; 12], data: &mut [u8]) {
         for (idx, chunk) in data.chunks_mut(48).enumerate() {
             let ks = digest(&SHA384, &[&self.k_arx[..], nonce, &(idx as u64).to_be_bytes()].concat());
@@ -98,7 +143,6 @@ impl QuantumRedundantCascadeCipher {
         out
     }
 
-    /// Cifrado triple en cascada con Encrypt-then-MAC externo de 128 bits
     pub fn seal_triple_cascade(&self, plaintext: &[u8]) -> Result<Vec<u8>, &'static str> {
         let rng = SystemRandom::new();
         let (mut n1, mut n2) = ([0u8; 12], [0u8; 12]);
