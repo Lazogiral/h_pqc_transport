@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HPQC-NEXUS V88.0.0: VERIFICACION DE MONTAJE VOLATIL ZERO-NAND ==="
+echo "=== HPQC-NEXUS V89.0.0: VERIFICACION DE MONTAJE VOLATIL ZERO-NAND ==="
 MNT_DIR="/tmp/hpqc_zero_nand_vault"
 mkdir -p "$MNT_DIR"
 chmod 700 "$MNT_DIR"

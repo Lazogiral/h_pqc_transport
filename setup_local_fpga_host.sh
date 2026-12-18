@@ -3,7 +3,7 @@ set -euo pipefail
 PLACA="${1:-icebreaker}"
 PUERTO_UART="${2:-/dev/ttyUSB1}"
 
-echo "=== HPQC-NEXUS V88.0.0: PREPARACION DE ESTACION LOCAL PARA PLACA FPGA ==="
+echo "=== HPQC-NEXUS V89.0.0: PREPARACION DE ESTACION LOCAL PARA PLACA FPGA ==="
 if command -v apt-get >/dev/null 2>&1; then
   sudo apt-get update && sudo apt-get install -y fpga-icestorm yosys nextpnr-ice40
 fi
