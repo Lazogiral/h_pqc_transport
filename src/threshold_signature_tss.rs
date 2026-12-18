@@ -123,12 +123,13 @@ pub fn aggregate_and_verify_tss_2_of_3(
     partials: [&TssPartialSignature; 2],
     group_pk: &[u8; 32],
     message: &[u8],
-    _sentinel: &mut ColdBootRamSentinel,
+    sentinel: &mut ColdBootRamSentinel,
 ) -> Result<[u8; 64], &'static str> {
     let p1 = partials[0];
     let p2 = partials[1];
     if p1.signer_id == p2.signer_id || p1.signer_id == 0 || p2.signer_id == 0 || p1.signer_id > 3 || p2.signer_id > 3 {
-        return Err("ERR_TSS_INVALID_OR_DUPLICATE_SIGNER");
+        *sentinel = unsafe { core::mem::zeroed() };
+        return Err("ERR_TSS_INVALID_PARTIAL_SIGNATURE_TRAITOR_CHIP_RAM_PURGED");
     }
     let r_group = point_add_compressed(&p1.partial_r, &p2.partial_r)?;
     let opt_s1: Option<Scalar> = Scalar::from_canonical_bytes(p1.partial_s).into();
@@ -140,7 +141,9 @@ pub fn aggregate_and_verify_tss_2_of_3(
     let mut sig = [0u8; 64];
     sig[0..32].copy_from_slice(&r_group);
     sig[32..64].copy_from_slice(&s_group);
-        if !verify_tss_group_signature(group_pk, message, &sig) {
+
+    if !verify_tss_group_signature(group_pk, message, &sig) {
+        *sentinel = unsafe { core::mem::zeroed() };
         return Err("ERR_TSS_INVALID_PARTIAL_SIGNATURE_TRAITOR_CHIP_RAM_PURGED");
     }
     Ok(sig)

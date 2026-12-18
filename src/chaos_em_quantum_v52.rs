@@ -101,10 +101,10 @@ impl ChaosBattlefieldCluster {
         self.active_nodes.iter().filter(|&&active| active).count()
     }
 
-    pub fn process_mission_under_chaos(
+        pub fn process_mission_under_chaos(
         &mut self,
         node_latencies_ns: &[u64; 6],
-        _sentinel: &mut ColdBootRamSentinel,
+        sentinel: &mut ColdBootRamSentinel,
     ) -> Result<[u8; 32], &'static str> {
         let mut healthy_count = 0usize;
         let mut acc = Vec::with_capacity(6 * 32 + 16);
@@ -122,8 +122,9 @@ impl ChaosBattlefieldCluster {
             acc.extend_from_slice(&self.node_shares[i]);
         }
 
-            if healthy_count < 3 {
-            return Err("ERR_CHAOS_SWARM_QUORUM_LOST_UNDER_4_OF_6");
+        if healthy_count < 3 {
+            *sentinel = unsafe { core::mem::zeroed() };
+            return Err("ERR_CHAOS_QUORUM_BELOW_50_PERCENT_RAM_PURGED");
         }
 
         let d = digest(&SHA384, &acc);
