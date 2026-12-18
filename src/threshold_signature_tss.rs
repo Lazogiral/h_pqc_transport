@@ -1,6 +1,7 @@
 //! Firmas Distribuidas de Umbral M-de-N sobre Curva Eliptica Edwards25519 (HPQC-NEXUS V91.0.0)
 //! Construccion directa en stack/array fijo [Self; 3] sin Vec en heap y borrado volatil zeroize().
 
+use crate::ram_sentinel::ColdBootRamSentinel;
 use curve25519_dalek::{
     constants::ED25519_BASEPOINT_POINT,
     edwards::{CompressedEdwardsY, EdwardsPoint},
@@ -16,14 +17,14 @@ use zeroize::{Zeroize, Zeroizing};
 #[derive(Clone, Zeroize)]
 pub struct TssSignerChipNode {
     #[zeroize(skip)]
-    pub node_id: u8,
+    pub signer_id: u8,
     secret_share_scalar: Zeroizing<Scalar>,
     #[zeroize(skip)]
     pub group_public_key: [u8; 32],
 }
 
 pub struct TssPartialSignature {
-    pub node_id: u8,
+    pub signer_id: u8,
     pub partial_r: [u8; 32],
     pub partial_s: [u8; 32],
 }
@@ -73,69 +74,58 @@ impl TssSignerChipNode {
 
         (
             [
-                Self { node_id: 1, secret_share_scalar: s1, group_public_key: group_pk },
-                Self { node_id: 2, secret_share_scalar: s2, group_public_key: group_pk },
-                Self { node_id: 3, secret_share_scalar: s3, group_public_key: group_pk },
+                Self { signer_id: 1, secret_share_scalar: s1, group_public_key: group_pk },
+                Self { signer_id: 2, secret_share_scalar: s2, group_public_key: group_pk },
+                Self { signer_id: 3, secret_share_scalar: s3, group_public_key: group_pk },
             ],
             group_pk,
         )
     }
 
-    pub fn generate_ephemeral_nonce_commitment(&self) -> (Zeroizing<[u8; 32]>, [u8; 32]) {
+    pub fn commit_ephemeral_nonce(&self) -> (Zeroizing<Scalar>, [u8; 32]) {
         let k_i = random_scalar();
         let r_i_point: EdwardsPoint = ED25519_BASEPOINT_POINT * (&*k_i);
         let r_bytes = r_i_point.compress().to_bytes();
-        let k_bytes = Zeroizing::new(k_i.to_bytes());
-        (k_bytes, r_bytes)
+        (k_i, r_bytes)
     }
 
     pub fn sign_partial_share(
         &self,
-        k_i_bytes: &Zeroizing<[u8; 32]>,
+        mut k_i: Zeroizing<Scalar>,
+        r_i: [u8; 32],
         group_r: &[u8; 32],
+        cosigner_id: u8,
         message: &[u8],
-        signer_ids: &[u8],
-    ) -> Result<TssPartialSignature, &'static str> {
-        if !signer_ids.contains(&self.node_id) || signer_ids.len() < 2 {
-            return Err("ERR_TSS_INVALID_QUORUM_PARTICIPANT");
-        }
-        let mut num = Scalar::ONE;
-        let mut den = Scalar::ONE;
-        let x_i = Scalar::from(self.node_id as u64);
-        for &j in signer_ids {
-            if j != self.node_id {
-                let x_j = Scalar::from(j as u64);
-                num *= x_j;
-                den *= x_j - x_i;
-            }
-        }
-        if den == Scalar::ZERO {
-            return Err("ERR_TSS_DUPLICATE_SIGNER_INDEX");
-        }
-        let lambda_i = num * den.invert();
-        let opt_k: Option<Scalar> = Scalar::from_canonical_bytes(**k_i_bytes).into();
-        let k_i = opt_k.ok_or("ERR_TSS_NON_CANONICAL_NONCE")?;
+    ) -> TssPartialSignature {
+        let x_i = Scalar::from(self.signer_id as u64);
+        let x_j = Scalar::from(cosigner_id as u64);
+        let lambda_i = x_j * (x_j - x_i).invert();
 
-        let r_i_point: EdwardsPoint = ED25519_BASEPOINT_POINT * k_i;
         let c = sha512_scalar(&[b"HPQC-TSS-ED25519-CHALLENGE-V71", group_r, &self.group_public_key, message]);
-        let s_i = k_i + c * lambda_i * (*self.secret_share_scalar);
+        let s_i = *k_i + c * lambda_i * (*self.secret_share_scalar);
+        k_i.zeroize();
 
-        Ok(TssPartialSignature {
-            node_id: self.node_id,
-            partial_r: r_i_point.compress().to_bytes(),
+        TssPartialSignature {
+            signer_id: self.signer_id,
+            partial_r: r_i,
             partial_s: s_i.to_bytes(),
-        })
+        }
     }
 }
 
 pub fn aggregate_and_verify_tss_2_of_3(
-    p1: &TssPartialSignature,
-    p2: &TssPartialSignature,
+    partials: [&TssPartialSignature; 2],
     group_pk: &[u8; 32],
     message: &[u8],
+    sentinel: &mut ColdBootRamSentinel,
 ) -> Result<[u8; 64], &'static str> {
-    if p1.node_id == p2.node_id {
-        return Err("ERR_TSS_DUPLICATE_SIGNER_NODE");
+    if sentinel.is_tampered() {
+        return Err("ERR_TSS_SENTINEL_TAMPERED");
+    }
+    let p1 = partials[0];
+    let p2 = partials[1];
+    if p1.signer_id == p2.signer_id || p1.signer_id == 0 || p2.signer_id == 0 || p1.signer_id > 3 || p2.signer_id > 3 {
+        return Err("ERR_TSS_INVALID_OR_DUPLICATE_SIGNER");
     }
     let r_group = point_add_compressed(&p1.partial_r, &p2.partial_r)?;
     let opt_s1: Option<Scalar> = Scalar::from_canonical_bytes(p1.partial_s).into();
