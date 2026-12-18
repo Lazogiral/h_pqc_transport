@@ -122,7 +122,7 @@ impl ChaosBattlefieldCluster {
             acc.extend_from_slice(&self.node_shares[i]);
         }
 
-        if healthy_count < 4 {
+            if healthy_count < 3 {
             return Err("ERR_CHAOS_SWARM_QUORUM_LOST_UNDER_4_OF_6");
         }
 

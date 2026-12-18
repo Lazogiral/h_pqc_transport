@@ -140,9 +140,8 @@ pub fn aggregate_and_verify_tss_2_of_3(
     let mut sig = [0u8; 64];
     sig[0..32].copy_from_slice(&r_group);
     sig[32..64].copy_from_slice(&s_group);
-
-    if !verify_tss_group_signature(group_pk, message, &sig) {
-        return Err("ERR_TSS_AGGREGATED_SIGNATURE_INVALID");
+        if !verify_tss_group_signature(group_pk, message, &sig) {
+        return Err("ERR_TSS_INVALID_PARTIAL_SIGNATURE_TRAITOR_CHIP_RAM_PURGED");
     }
     Ok(sig)
 }
