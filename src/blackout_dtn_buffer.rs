@@ -7,6 +7,7 @@ use ring::{
 };
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
+use std::time::{Duration, Instant};
 use zeroize::Zeroize;
 
 #[derive(Clone, Eq, PartialEq)]
@@ -14,6 +15,7 @@ pub struct SealedDtnCell {
     pub priority: u8,
     pub source_domain_id: u16,
     pub cell_seq: u64,
+    pub expires_at: Instant,
     pub nonce: [u8; 12],
     pub ciphertext_with_tag: Vec<u8>,
 }
@@ -72,13 +74,23 @@ impl BlackoutDtnVault {
     }
 
     pub fn enqueue_during_blackout(&mut self, priority: u8, mission_order: &[u8]) -> Result<(), &'static str> {
-        self.enqueue_from_domain(priority, 0x0001, mission_order)
+        self.enqueue_from_domain(priority, 0x0001, Duration::from_secs(3600), mission_order)
+    }
+
+    pub fn enqueue_during_jamming(
+        &mut self,
+        priority: u8,
+        ttl: Duration,
+        mission_order: &[u8],
+    ) -> Result<(), &'static str> {
+        self.enqueue_from_domain(priority, 0x0001, ttl, mission_order)
     }
 
     pub fn enqueue_from_domain(
         &mut self,
         priority: u8,
         source_domain_id: u16,
+        ttl: Duration,
         mission_order: &[u8],
     ) -> Result<(), &'static str> {
         if self.queue.len() >= self.max_cells {
@@ -103,6 +115,7 @@ impl BlackoutDtnVault {
             priority,
             source_domain_id,
             cell_seq,
+            expires_at: Instant::now() + ttl,
             nonce: nonce_bytes,
             ciphertext_with_tag: buf,
         });
@@ -110,17 +123,29 @@ impl BlackoutDtnVault {
     }
 
     pub fn drain_highest_priority_on_reconnect(&mut self) -> Result<Option<(u8, Vec<u8>)>, &'static str> {
-        let Some(cell) = self.queue.pop() else {
-            return Ok(None);
-        };
-        let unbound = UnboundKey::new(&AES_256_GCM, &self.vault_key).map_err(|_| "ERR_DTN_KEY")?;
-        let cipher = LessSafeKey::new(unbound);
-        let aad_bytes = Self::build_cell_aad(cell.priority, cell.source_domain_id, cell.cell_seq);
-        let mut buf = cell.ciphertext_with_tag;
-        let plain = cipher
-            .open_in_place(Nonce::assume_unique_for_key(cell.nonce), Aad::from(&aad_bytes), &mut buf)
-            .map_err(|_| "ERR_DTN_TAMPER_DETECTED")?;
-        Ok(Some((cell.priority, plain.to_vec())))
+        let now = Instant::now();
+        while let Some(cell) = self.queue.pop() {
+            if now >= cell.expires_at {
+                continue;
+            }
+            let unbound = UnboundKey::new(&AES_256_GCM, &self.vault_key).map_err(|_| "ERR_DTN_KEY")?;
+            let cipher = LessSafeKey::new(unbound);
+            let aad_bytes = Self::build_cell_aad(cell.priority, cell.source_domain_id, cell.cell_seq);
+            let mut buf = cell.ciphertext_with_tag;
+            let plain = cipher
+                .open_in_place(Nonce::assume_unique_for_key(cell.nonce), Aad::from(&aad_bytes), &mut buf)
+                .map_err(|_| "ERR_DTN_TAMPER_DETECTED")?;
+            return Ok(Some((cell.priority, plain.to_vec())));
+        }
+        Ok(None)
+    }
+
+    pub fn drain_when_rf_window_opens(&mut self) -> Result<Vec<(u8, Vec<u8>)>, &'static str> {
+        let mut out = Vec::with_capacity(self.queue.len());
+        while let Some(item) = self.drain_highest_priority_on_reconnect()? {
+            out.push(item);
+        }
+        Ok(out)
     }
 
     pub fn pending_count(&self) -> usize {
