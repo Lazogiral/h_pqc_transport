@@ -1,177 +1,176 @@
-//! Firma Post-Cuantica Basada en Hash (Merkle-WOTS+ SHA-384, V71.0.0)
-//! Vincula criptograficamente el digest del mensaje mediante cadenas Winternitz autenticas.
+//! Firmas Basadas Unicamente en Hash Criptografico (Merkle-WOTS+ SHA-384, HPQC-NEXUS V91.0.0)
+//! Inmune a Shor y Grover. Usa indice de hoja estrictamente monotono (estilo XMSS/LMS)
+//! para garantizar 0% de probabilidad de reutilizacion de clave WOTS+ (sin paradoja del cumpleanos).
 
 use ring::{
     digest::{digest, SHA384},
-    hmac,
     rand::{SecureRandom, SystemRandom},
 };
 use subtle::ConstantTimeEq;
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
-const TREE_LEAVES: usize = 64;
-const TREE_HEIGHT: usize = 6;
-const WOTS_CHAINS: usize = 32; // 32 nibbles = 128 bits de compromiso de mensaje
-const WOTS_STEPS: usize = 16;
+const WOTS_CHAINS: usize = 32; // 32 * 4 bits = 128 bits del digest del mensaje
+const WOTS_STEPS: usize = 16;  // Base-16 (Winternitz w=16)
+const TREE_HEIGHT: usize = 8;  // 2^8 = 256 hojas WOTS+ deterministas sin colision
+const TREE_LEAVES: usize = 1 << TREE_HEIGHT;
 
-pub struct StatelessMerkleHashSigner {
-    master_seed: Zeroizing<[u8; 32]>,
+#[derive(Zeroize, ZeroizeOnDrop)]
+pub struct StatefulMerkleHashSigner {
+    master_seed: [u8; 32],
+    next_leaf_index: u32,
+    #[zeroize(skip)]
     pub merkle_root: [u8; 48],
 }
 
-pub struct StatelessMerkleSignature {
-    pub leaf_index: usize,
+#[derive(Clone)]
+pub struct HashBasedSignature {
+    pub leaf_index: u32,
     pub msg_salt: [u8; 16],
     pub wots_sig: [[u8; 48]; WOTS_CHAINS],
     pub auth_path: [[u8; 48]; TREE_HEIGHT],
 }
 
-fn sha384_pair(left: &[u8; 48], right: &[u8; 48]) -> [u8; 48] {
-    let mut buf = [0u8; 96];
-    buf[0..48].copy_from_slice(left);
-    buf[48..96].copy_from_slice(right);
+fn sha384_concat(parts: &[&[u8]]) -> [u8; 48] {
+    let mut buf = Vec::new();
+    for p in parts {
+        buf.extend_from_slice(p);
+    }
     let d = digest(&SHA384, &buf);
     let mut out = [0u8; 48];
     out.copy_from_slice(d.as_ref());
     out
 }
 
-fn hash_chain(start: &[u8; 48], steps: usize) -> [u8; 48] {
-    let mut cur = *start;
-    for _ in 0..steps {
-        let d = digest(&SHA384, &cur);
-        cur.copy_from_slice(d.as_ref());
-    }
-    cur
+fn wots_chain_step(val: &[u8; 48], leaf_idx: u32, chain_idx: usize, step: usize) -> [u8; 48] {
+    sha384_concat(&[
+        b"HPQC-WOTS-CHAIN-V91",
+        &leaf_idx.to_be_bytes(),
+        &(chain_idx as u32).to_be_bytes(),
+        &(step as u32).to_be_bytes(),
+        val,
+    ])
 }
 
-impl StatelessMerkleHashSigner {
-    fn derive_wots_secret(seed: &[u8; 32], leaf_idx: usize, chain_idx: usize) -> [u8; 48] {
-        let k = hmac::Key::new(hmac::HMAC_SHA384, seed);
-        let mut msg = [0u8; 16];
-        msg[0..8].copy_from_slice(&(leaf_idx as u64).to_be_bytes());
-        msg[8..16].copy_from_slice(&(chain_idx as u64).to_be_bytes());
-        let tag = hmac::sign(&k, &msg);
-        let mut out = [0u8; 48];
-        out.copy_from_slice(tag.as_ref());
-        out
-    }
+fn derive_wots_sk_element(seed: &[u8; 32], leaf_idx: u32, chain_idx: usize) -> [u8; 48] {
+    sha384_concat(&[
+        b"HPQC-WOTS-SK-V91",
+        seed,
+        &leaf_idx.to_be_bytes(),
+        &(chain_idx as u32).to_be_bytes(),
+    ])
+}
 
-    fn compute_leaf_pk(seed: &[u8; 32], leaf_idx: usize) -> [u8; 48] {
-        let mut all_pub = Vec::with_capacity(WOTS_CHAINS * 48);
-        for c in 0..WOTS_CHAINS {
-            let sk = Self::derive_wots_secret(seed, leaf_idx, c);
-            let pk = hash_chain(&sk, WOTS_STEPS);
-            all_pub.extend_from_slice(&pk);
+fn compute_wots_leaf_pk(seed: &[u8; 32], leaf_idx: u32) -> [u8; 48] {
+    let mut pk_acc = Vec::with_capacity(WOTS_CHAINS * 48);
+    for c in 0..WOTS_CHAINS {
+        let mut cur = derive_wots_sk_element(seed, leaf_idx, c);
+        for s in 0..WOTS_STEPS {
+            cur = wots_chain_step(&cur, leaf_idx, c, s);
         }
-        let d = digest(&SHA384, &all_pub);
-        let mut leaf = [0u8; 48];
-        leaf.copy_from_slice(d.as_ref());
-        leaf
+        pk_acc.extend_from_slice(&cur);
     }
+    sha384_concat(&[b"HPQC-WOTS-LEAF-PK-V91", &leaf_idx.to_be_bytes(), &pk_acc])
+}
 
-    pub fn keygen(master_seed: [u8; 32]) -> Self {
-        let mut level = [[0u8; 48]; TREE_LEAVES];
-        for idx in 0..TREE_LEAVES {
-            level[idx] = Self::compute_leaf_pk(&master_seed, idx);
-        }
-        let mut width = TREE_LEAVES;
-        while width > 1 {
-            for i in 0..(width / 2) {
-                level[i] = sha384_pair(&level[2 * i], &level[2 * i + 1]);
+impl StatefulMerkleHashSigner {
+    pub fn generate(master_seed: [u8; 32]) -> Self {
+        let mut level: Vec<[u8; 48]> = (0..TREE_LEAVES as u32)
+            .map(|i| compute_wots_leaf_pk(&master_seed, i))
+            .collect();
+
+        for h in 0..TREE_HEIGHT {
+            let mut next = Vec::with_capacity(level.len() / 2);
+            for pair in level.chunks(2) {
+                next.push(sha384_concat(&[b"HPQC-MERKLE-NODE-V91", &(h as u8).to_be_bytes(), &pair[0], &pair[1]]));
             }
-            width /= 2;
+            level = next;
         }
         Self {
-            master_seed: Zeroizing::new(master_seed),
+            master_seed,
+            next_leaf_index: 0,
             merkle_root: level[0],
         }
     }
 
-    fn message_nibbles(salt: &[u8; 16], message: &[u8]) -> [usize; WOTS_CHAINS] {
-        let mut buf = Vec::with_capacity(16 + message.len());
-        buf.extend_from_slice(salt);
-        buf.extend_from_slice(message);
-        let d = digest(&SHA384, &buf);
-        let bytes = d.as_ref();
-        let mut nibbles = [0usize; WOTS_CHAINS];
-        for i in 0..16 {
-            nibbles[2 * i] = (bytes[i] >> 4) as usize;
-            nibbles[2 * i + 1] = (bytes[i] & 0x0F) as usize;
-        }
-        nibbles
+    pub fn remaining_signatures(&self) -> u32 {
+        (TREE_LEAVES as u32).saturating_sub(self.next_leaf_index)
     }
 
-    pub fn sign_stateless(&self, message: &[u8]) -> Result<StatelessMerkleSignature, &'static str> {
+    pub fn sign(&mut self, message: &[u8]) -> Result<HashBasedSignature, &'static str> {
+        if self.next_leaf_index >= TREE_LEAVES as u32 {
+            return Err("ERR_WOTS_MERKLE_TREE_EXHAUSTED_ROTATE_ROOT");
+        }
+        let rng = SystemRandom::new();
         let mut msg_salt = [0u8; 16];
-        SystemRandom::new().fill(&mut msg_salt).map_err(|_| "ERR_RNG")?;
+        rng.fill(&mut msg_salt).map_err(|_| "ERR_HASH_SIG_RNG")?;
 
-        let mut sel_in = Vec::with_capacity(16 + message.len());
-        sel_in.extend_from_slice(&msg_salt);
-        sel_in.extend_from_slice(message);
-        let sel_hash = digest(&SHA384, &sel_in);
-        let leaf_index = (sel_hash.as_ref()[0] as usize) % TREE_LEAVES;
+        let leaf_index = self.next_leaf_index;
+        self.next_leaf_index += 1;
 
-        let nibbles = Self::message_nibbles(&msg_salt, message);
+        let msg_digest = sha384_concat(&[b"HPQC-WOTS-MSG-V91", &self.merkle_root, &leaf_index.to_be_bytes(), &msg_salt, message]);
+
         let mut wots_sig = [[0u8; 48]; WOTS_CHAINS];
         for c in 0..WOTS_CHAINS {
-            let sk = Self::derive_wots_secret(&self.master_seed, leaf_index, c);
-            wots_sig[c] = hash_chain(&sk, nibbles[c]);
-        }
-
-        let mut base_level = [[0u8; 48]; TREE_LEAVES];
-        for idx in 0..TREE_LEAVES {
-            base_level[idx] = Self::compute_leaf_pk(&self.master_seed, idx);
-        }
-        let mut auth_path = [[0u8; 48]; TREE_HEIGHT];
-        let mut cur_idx = leaf_index;
-        let mut width = TREE_LEAVES;
-        for step in 0..TREE_HEIGHT {
-            let sibling = cur_idx ^ 1;
-            auth_path[step] = base_level[sibling];
-            for i in 0..(width / 2) {
-                base_level[i] = sha384_pair(&base_level[2 * i], &base_level[2 * i + 1]);
+            let byte_val = msg_digest[c / 2];
+            let nibble = if c % 2 == 0 { (byte_val >> 4) & 0x0F } else { byte_val & 0x0F } as usize;
+            let mut cur = derive_wots_sk_element(&self.master_seed, leaf_index, c);
+            for s in 0..nibble {
+                cur = wots_chain_step(&cur, leaf_index, c, s);
             }
-            cur_idx /= 2;
-            width /= 2;
+            wots_sig[c] = cur;
         }
 
-        Ok(StatelessMerkleSignature {
-            leaf_index,
-            msg_salt,
-            wots_sig,
-            auth_path,
-        })
+        let mut level: Vec<[u8; 48]> = (0..TREE_LEAVES as u32)
+            .map(|i| compute_wots_leaf_pk(&self.master_seed, i))
+            .collect();
+        let mut idx = leaf_index as usize;
+        let mut auth_path = [[0u8; 48]; TREE_HEIGHT];
+        for h in 0..TREE_HEIGHT {
+            let sibling = idx ^ 1;
+            auth_path[h] = level[sibling];
+            let mut next = Vec::with_capacity(level.len() / 2);
+            for pair in level.chunks(2) {
+                next.push(sha384_concat(&[b"HPQC-MERKLE-NODE-V91", &(h as u8).to_be_bytes(), &pair[0], &pair[1]]));
+            }
+            level = next;
+            idx >>= 1;
+        }
+
+        Ok(HashBasedSignature { leaf_index, msg_salt, wots_sig, auth_path })
     }
 
-    pub fn verify_stateless(
-        merkle_root: &[u8; 48],
-        message: &[u8],
-        sig: &StatelessMerkleSignature,
-    ) -> bool {
-        if sig.leaf_index >= TREE_LEAVES {
+    pub fn verify(merkle_root: &[u8; 48], message: &[u8], sig: &HashBasedSignature) -> bool {
+        if sig.leaf_index >= TREE_LEAVES as u32 {
             return false;
         }
-        let nibbles = Self::message_nibbles(&sig.msg_salt, message);
-        let mut all_pub = Vec::with_capacity(WOTS_CHAINS * 48);
-        for c in 0..WOTS_CHAINS {
-            let remaining = WOTS_STEPS - nibbles[c];
-            let pk_c = hash_chain(&sig.wots_sig[c], remaining);
-            all_pub.extend_from_slice(&pk_c);
-        }
-        let leaf_d = digest(&SHA384, &all_pub);
-        let mut node = [0u8; 48];
-        node.copy_from_slice(leaf_d.as_ref());
+        let msg_digest = sha384_concat(&[b"HPQC-WOTS-MSG-V91", merkle_root, &sig.leaf_index.to_be_bytes(), &sig.msg_salt, message]);
 
-        let mut idx = sig.leaf_index;
-        for step in 0..TREE_HEIGHT {
-            if (idx & 1) == 0 {
-                node = sha384_pair(&node, &sig.auth_path[step]);
-            } else {
-                node = sha384_pair(&sig.auth_path[step], &node);
+        let mut pk_acc = Vec::with_capacity(WOTS_CHAINS * 48);
+        for c in 0..WOTS_CHAINS {
+            let byte_val = msg_digest[c / 2];
+            let nibble = if c % 2 == 0 { (byte_val >> 4) & 0x0F } else { byte_val & 0x0F } as usize;
+            let mut cur = sig.wots_sig[c];
+            for s in nibble..WOTS_STEPS {
+                cur = wots_chain_step(&cur, sig.leaf_index, c, s);
             }
-            idx /= 2;
+            pk_acc.extend_from_slice(&cur);
         }
-        node.ct_eq(merkle_root).unwrap_u8() == 1
+        let mut cur_node = sha384_concat(&[b"HPQC-WOTS-LEAF-PK-V91", &sig.leaf_index.to_be_bytes(), &pk_acc]);
+
+        let mut idx = sig.leaf_index as usize;
+        for h in 0..TREE_HEIGHT {
+            let (left, right) = if idx % 2 == 0 {
+                (&cur_node, &sig.auth_path[h])
+            } else {
+                (&sig.auth_path[h], &cur_node)
+            };
+            cur_node = sha384_concat(&[b"HPQC-MERKLE-NODE-V91", &(h as u8).to_be_bytes(), left, right]);
+            idx >>= 1;
+        }
+
+        cur_node.ct_eq(merkle_root).unwrap_u8() == 1
     }
 }
+
+// Alias de compatibilidad para pruebas existentes
+pub type StatelessMerkleHashSigner = StatefulMerkleHashSigner;

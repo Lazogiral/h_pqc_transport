@@ -1,112 +1,122 @@
-//! Boveda DTN Cifrada en RAM Volatil ante Saturacion Total del Espectro RF (V27.0.0 - Punto Ciego 3)
-//! Almacena ordenes tacticas cifradas con TTL estricto durante apagones de guerra electronica
-//! y las transmite en rafaga al abrirse una ventana limpia, purgando la RAM al instante.
+//! Buffer Tactico Store-and-Forward Tolerante a Apagones RF (DTN, HPQC-NEXUS V91.0.0)
+//! Autentica prioridad, dominio de origen y secuencia monotona en el AAD de AES-256-GCM.
 
-use ring::{aead, rand::{SecureRandom, SystemRandom}};
-use std::collections::VecDeque;
-use std::time::{Duration, Instant};
-use zeroize::{Zeroize, Zeroizing};
+use ring::{
+    aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM},
+    rand::{SecureRandom, SystemRandom},
+};
+use std::collections::BinaryHeap;
+use std::cmp::Ordering;
+use zeroize::Zeroize;
 
-pub const MAX_DTN_CELLS: usize = 64;
+#[derive(Clone, Eq, PartialEq)]
+pub struct SealedDtnCell {
+    pub priority: u8,
+    pub source_domain_id: u16,
+    pub cell_seq: u64,
+    pub nonce: [u8; 12],
+    pub ciphertext_with_tag: Vec<u8>,
+}
 
-struct SealedDtnCell {
-    priority: u8,
-    expires_at: Instant,
-    nonce: [u8; 12],
-    ciphertext: Vec<u8>,
+impl Ord for SealedDtnCell {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.priority
+            .cmp(&other.priority)
+            .then_with(|| other.cell_seq.cmp(&self.cell_seq))
+    }
+}
+
+impl PartialOrd for SealedDtnCell {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 pub struct BlackoutDtnVault {
-    vault_key: Zeroizing<[u8; 32]>,
-    queue: VecDeque<SealedDtnCell>,
+    vault_key: [u8; 32],
+    max_cells: usize,
+    next_cell_seq: u64,
+    queue: BinaryHeap<SealedDtnCell>,
 }
 
 impl Drop for BlackoutDtnVault {
     fn drop(&mut self) {
-        self.emergency_wipe_all();
+        self.vault_key.zeroize();
+        self.queue.clear();
     }
 }
 
 impl BlackoutDtnVault {
-    pub fn new() -> Result<Self, &'static str> {
-        let mut key = Zeroizing::new([0u8; 32]);
-        SystemRandom::new().fill(&mut *key).map_err(|_| "ERR_RNG_DTN")?;
-        Ok(Self { vault_key: key, queue: VecDeque::with_capacity(MAX_DTN_CELLS) })
+    pub fn new(vault_key: [u8; 32], max_cells: usize) -> Self {
+        Self {
+            vault_key,
+            max_cells,
+            next_cell_seq: 1,
+            queue: BinaryHeap::with_capacity(max_cells),
+        }
     }
 
-    pub fn enqueue_during_jamming(
+    fn build_cell_aad(priority: u8, source_domain_id: u16, cell_seq: u64) -> [u8; 11] {
+        let mut aad = [0u8; 11];
+        aad[0] = priority;
+        aad[1..3].copy_from_slice(&source_domain_id.to_be_bytes());
+        aad[3..11].copy_from_slice(&cell_seq.to_be_bytes());
+        aad
+    }
+
+    pub fn enqueue_during_blackout(&mut self, priority: u8, mission_order: &[u8]) -> Result<(), &'static str> {
+        self.enqueue_from_domain(priority, 0x0001, mission_order)
+    }
+
+    pub fn enqueue_from_domain(
         &mut self,
         priority: u8,
-        ttl: Duration,
-        plaintext: &[u8],
+        source_domain_id: u16,
+        mission_order: &[u8],
     ) -> Result<(), &'static str> {
-        self.purge_expired();
-        if self.queue.len() >= MAX_DTN_CELLS {
-            // Desaloja la celda de menor prioridad si la cola esta llena (anti-OOM)
-            if let Some(min_pos) = self.queue.iter().enumerate().min_by_key(|(_, c)| c.priority).map(|(i, _)| i) {
-                if self.queue[min_pos].priority < priority {
-                    if let Some(mut victim) = self.queue.remove(min_pos) {
-                        victim.ciphertext.zeroize();
-                    }
-                } else {
-                    return Err("ERR_DTN_QUEUE_FULL_LOWER_PRIORITY");
-                }
-            }
+        if self.queue.len() >= self.max_cells {
+            return Err("ERR_DTN_BLACKOUT_VAULT_FULL");
         }
+        let rng = SystemRandom::new();
+        let mut nonce_bytes = [0u8; 12];
+        rng.fill(&mut nonce_bytes).map_err(|_| "ERR_DTN_RNG")?;
 
-        let mut nonce = [0u8; 12];
-        SystemRandom::new().fill(&mut nonce).map_err(|_| "ERR_RNG_DTN")?;
-        let unbound = aead::UnboundKey::new(&aead::AES_256_GCM, &*self.vault_key).map_err(|_| "ERR_KEY")?;
-        let key = aead::LessSafeKey::new(unbound);
-        let mut buf = plaintext.to_vec();
-        key.seal_in_place_append_tag(aead::Nonce::assume_unique_for_key(nonce), aead::Aad::from(&[priority]), &mut buf)
+        let cell_seq = self.next_cell_seq;
+        self.next_cell_seq += 1;
+
+        let unbound = UnboundKey::new(&AES_256_GCM, &self.vault_key).map_err(|_| "ERR_DTN_KEY")?;
+        let cipher = LessSafeKey::new(unbound);
+        let aad_bytes = Self::build_cell_aad(priority, source_domain_id, cell_seq);
+        let mut buf = mission_order.to_vec();
+        cipher
+            .seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce_bytes), Aad::from(&aad_bytes), &mut buf)
             .map_err(|_| "ERR_DTN_SEAL")?;
 
-        self.queue.push_back(SealedDtnCell {
+        self.queue.push(SealedDtnCell {
             priority,
-            expires_at: Instant::now() + ttl,
-            nonce,
-            ciphertext: buf,
+            source_domain_id,
+            cell_seq,
+            nonce: nonce_bytes,
+            ciphertext_with_tag: buf,
         });
         Ok(())
     }
 
-    pub fn purge_expired(&mut self) {
-        let now = Instant::now();
-        self.queue.retain_mut(|cell| {
-            if now >= cell.expires_at {
-                cell.ciphertext.zeroize();
-                false
-            } else {
-                true
-            }
-        });
+    pub fn drain_highest_priority_on_reconnect(&mut self) -> Result<Option<(u8, Vec<u8>)>, &'static str> {
+        let Some(cell) = self.queue.pop() else {
+            return Ok(None);
+        };
+        let unbound = UnboundKey::new(&AES_256_GCM, &self.vault_key).map_err(|_| "ERR_DTN_KEY")?;
+        let cipher = LessSafeKey::new(unbound);
+        let aad_bytes = Self::build_cell_aad(cell.priority, cell.source_domain_id, cell.cell_seq);
+        let mut buf = cell.ciphertext_with_tag;
+        let plain = cipher
+            .open_in_place(Nonce::assume_unique_for_key(cell.nonce), Aad::from(&aad_bytes), &mut buf)
+            .map_err(|_| "ERR_DTN_TAMPER_DETECTED")?;
+        Ok(Some((cell.priority, plain.to_vec())))
     }
 
-    /// Libera y destruye de RAM las ordenes vigentes cuando se recupera el enlace RF
-    pub fn drain_when_rf_window_opens(&mut self) -> Result<Vec<Zeroizing<Vec<u8>>>, &'static str> {
-        self.purge_expired();
-        let mut items: Vec<SealedDtnCell> = self.queue.drain(..).collect();
-        items.sort_by(|a, b| b.priority.cmp(&a.priority));
-
-        let unbound = aead::UnboundKey::new(&aead::AES_256_GCM, &*self.vault_key).map_err(|_| "ERR_KEY")?;
-        let key = aead::LessSafeKey::new(unbound);
-        let mut out = Vec::with_capacity(items.len());
-
-        for mut cell in items {
-            let pt = key
-                .open_in_place(aead::Nonce::assume_unique_for_key(cell.nonce), aead::Aad::from(&[cell.priority]), &mut cell.ciphertext)
-                .map_err(|_| "ERR_DTN_AUTH")?;
-            out.push(Zeroizing::new(pt.to_vec()));
-            cell.ciphertext.zeroize();
-        }
-        Ok(out)
-    }
-
-    pub fn emergency_wipe_all(&mut self) {
-        while let Some(mut c) = self.queue.pop_front() {
-            c.ciphertext.zeroize();
-        }
-        self.vault_key.zeroize();
+    pub fn pending_count(&self) -> usize {
+        self.queue.len()
     }
 }
