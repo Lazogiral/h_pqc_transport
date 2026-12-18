@@ -21,6 +21,8 @@ pub struct TssSignerChipNode {
     secret_share_scalar: Zeroizing<Scalar>,
     #[zeroize(skip)]
     pub group_public_key: [u8; 32],
+    #[zeroize(skip)]
+    pub traitor_corrupt_partial_sig: bool,
 }
 
 pub struct TssPartialSignature {
@@ -74,9 +76,9 @@ impl TssSignerChipNode {
 
         (
             [
-                Self { signer_id: 1, secret_share_scalar: s1, group_public_key: group_pk },
-                Self { signer_id: 2, secret_share_scalar: s2, group_public_key: group_pk },
-                Self { signer_id: 3, secret_share_scalar: s3, group_public_key: group_pk },
+                Self { signer_id: 1, secret_share_scalar: s1, group_public_key: group_pk, traitor_corrupt_partial_sig: false },
+                Self { signer_id: 2, secret_share_scalar: s2, group_public_key: group_pk, traitor_corrupt_partial_sig: false },
+                Self { signer_id: 3, secret_share_scalar: s3, group_public_key: group_pk, traitor_corrupt_partial_sig: false },
             ],
             group_pk,
         )
@@ -102,8 +104,12 @@ impl TssSignerChipNode {
         let lambda_i = x_j * (x_j - x_i).invert();
 
         let c = sha512_scalar(&[b"HPQC-TSS-ED25519-CHALLENGE-V71", group_r, &self.group_public_key, message]);
-        let s_i = *k_i + c * lambda_i * (*self.secret_share_scalar);
+        let mut s_i = *k_i + c * lambda_i * (*self.secret_share_scalar);
         k_i.zeroize();
+
+        if self.traitor_corrupt_partial_sig {
+            s_i += Scalar::ONE;
+        }
 
         TssPartialSignature {
             signer_id: self.signer_id,

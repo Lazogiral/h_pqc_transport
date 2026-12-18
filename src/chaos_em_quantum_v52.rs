@@ -90,7 +90,6 @@ impl ChaosBattlefieldCluster {
         cluster
     }
 
-    /// Purga en O(1) de un nodo traidor o capturado
     pub fn execute_traitor_node_o1(&mut self, node_idx: usize) {
         if node_idx < 6 {
             self.active_nodes[node_idx] = false;
@@ -98,7 +97,10 @@ impl ChaosBattlefieldCluster {
         }
     }
 
-    /// Evalua quorum tactico (>= 4 de 6 nodos activos) bajo telemetria de tiempo EM
+    pub fn surviving_nodes_count(&self) -> usize {
+        self.active_nodes.iter().filter(|&&active| active).count()
+    }
+
     pub fn process_mission_under_chaos(
         &mut self,
         node_latencies_ns: &[u64; 6],
@@ -112,7 +114,7 @@ impl ChaosBattlefieldCluster {
             if !self.active_nodes[i] {
                 continue;
             }
-            if self.detector.inspect_execution_timing(node_latencies_ns[i]).is_err() {
+            if !self.detector.is_em_signature_honest(node_latencies_ns[i]) {
                 self.execute_traitor_node_o1(i);
                 continue;
             }
@@ -162,16 +164,22 @@ impl ChaosBattlefieldCluster {
 
 pub struct EmPowerAnomalyDetector {
     baseline_ns: u64,
-    max_spike_factor: u64,
+    tolerance_ns: u64,
 }
 
 impl EmPowerAnomalyDetector {
-    pub fn new(baseline_ns: u64, max_spike_factor: u64) -> Self {
-        Self { baseline_ns: baseline_ns.max(1), max_spike_factor: max_spike_factor.max(2) }
+    pub fn new(baseline_ns: u64, tolerance_ns: u64) -> Self {
+        Self { baseline_ns, tolerance_ns }
+    }
+
+    pub fn is_em_signature_honest(&self, elapsed_ns: u64) -> bool {
+        let min_ok = self.baseline_ns.saturating_sub(self.tolerance_ns);
+        let max_ok = self.baseline_ns.saturating_add(self.tolerance_ns);
+        elapsed_ns >= min_ok && elapsed_ns <= max_ok
     }
 
     pub fn inspect_execution_timing(&self, elapsed_ns: u64) -> Result<(), &'static str> {
-        if elapsed_ns > self.baseline_ns.saturating_mul(self.max_spike_factor) {
+        if !self.is_em_signature_honest(elapsed_ns) {
             return Err("ERR_EM_POWER_SIDE_CHANNEL_PROBE_ANOMALY");
         }
         Ok(())

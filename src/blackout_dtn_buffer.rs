@@ -5,8 +5,8 @@ use ring::{
     aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM},
     rand::{SecureRandom, SystemRandom},
 };
-use std::collections::BinaryHeap;
 use std::cmp::Ordering;
+use std::collections::BinaryHeap;
 use zeroize::Zeroize;
 
 #[derive(Clone, Eq, PartialEq)]
@@ -47,7 +47,14 @@ impl Drop for BlackoutDtnVault {
 }
 
 impl BlackoutDtnVault {
-    pub fn new(vault_key: [u8; 32], max_cells: usize) -> Self {
+    pub fn new() -> Result<Self, &'static str> {
+        let rng = SystemRandom::new();
+        let mut key = [0u8; 32];
+        rng.fill(&mut key).map_err(|_| "ERR_DTN_KEYGEN_RNG")?;
+        Ok(Self::new_with_key(key, 1024))
+    }
+
+    pub fn new_with_key(vault_key: [u8; 32], max_cells: usize) -> Self {
         Self {
             vault_key,
             max_cells,
