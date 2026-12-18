@@ -128,7 +128,7 @@ pub fn aggregate_and_verify_tss_2_of_3(
     let p1 = partials[0];
     let p2 = partials[1];
     if p1.signer_id == p2.signer_id || p1.signer_id == 0 || p2.signer_id == 0 || p1.signer_id > 3 || p2.signer_id > 3 {
-        *sentinel = unsafe { core::mem::zeroed() };
+        sentinel.emergency_purge_canaries();
         return Err("ERR_TSS_INVALID_PARTIAL_SIGNATURE_TRAITOR_CHIP_RAM_PURGED");
     }
     let r_group = point_add_compressed(&p1.partial_r, &p2.partial_r)?;
@@ -143,7 +143,7 @@ pub fn aggregate_and_verify_tss_2_of_3(
     sig[32..64].copy_from_slice(&s_group);
 
     if !verify_tss_group_signature(group_pk, message, &sig) {
-        *sentinel = unsafe { core::mem::zeroed() };
+        sentinel.emergency_purge_canaries();
         return Err("ERR_TSS_INVALID_PARTIAL_SIGNATURE_TRAITOR_CHIP_RAM_PURGED");
     }
     Ok(sig)

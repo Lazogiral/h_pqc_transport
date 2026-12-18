@@ -101,7 +101,7 @@ impl ChaosBattlefieldCluster {
         self.active_nodes.iter().filter(|&&active| active).count()
     }
 
-        pub fn process_mission_under_chaos(
+    pub fn process_mission_under_chaos(
         &mut self,
         node_latencies_ns: &[u64; 6],
         sentinel: &mut ColdBootRamSentinel,
@@ -123,7 +123,7 @@ impl ChaosBattlefieldCluster {
         }
 
         if healthy_count < 3 {
-            *sentinel = unsafe { core::mem::zeroed() };
+            sentinel.emergency_purge_canaries();
             return Err("ERR_CHAOS_QUORUM_BELOW_50_PERCENT_RAM_PURGED");
         }
 
