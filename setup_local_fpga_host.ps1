@@ -1,11 +1,11 @@
-# HPQC-NEXUS V89.0.0 - Guion de Preparacion y Grabacion FPGA en Windows (PowerShell)
+# HPQC-NEXUS V90.0.0 - Guion de Preparacion y Grabacion FPGA en Windows (PowerShell)
 param(
     [string]$Placa = "icebreaker",
     [string]$PuertoCOM = "COM3"
 )
 
 $ErrorActionPreference = "Stop"
-Write-Host "=== HPQC-NEXUS V89.0.0: PREPARACION DE ESTACION WINDOWS PARA PLACA FPGA ===" -ForegroundColor Cyan
+Write-Host "=== HPQC-NEXUS V90.0.0: PREPARACION DE ESTACION WINDOWS PARA PLACA FPGA ===" -ForegroundColor Cyan
 
 if (-not (Get-Command rustc -ErrorAction SilentlyContinue)) {
     Write-Host "[AVISO] Instala Rustup (MSVC) desde https://rustup.rs antes de compilar." -ForegroundColor Yellow
