@@ -138,7 +138,6 @@ module hpqc_frame_parser_fsm #(
                         end else byte_idx <= byte_idx + 8'd1;
                     end
                     4'd7: if (rx_byte == 8'h55) begin
-                        // Pre-evaluar MAC y secuencia en registros para cerrar timing > 12 MHz
                         mac_ok_reg <= (recv_mac == expected_mac);
                         seq_ok_reg <= (!seq_initialized || (seq_acc > highest_seq));
                         state <= 4'd8;
@@ -148,7 +147,7 @@ module hpqc_frame_parser_fsm #(
                     end
                     4'd8: begin
                         if (rx_byte == 8'hAA && mac_ok_reg && seq_ok_reg) begin
-                            if ((cmd_out == 8'h03) && (declared_len == 8'd0)) begin
+                            if (!key_provisioned && (cmd_out == 8'h03) && (declared_len == 8'd0)) begin
                                 seq_initialized <= 1'b1;
                                 highest_seq <= seq_acc;
                                 seq_out <= seq_acc;

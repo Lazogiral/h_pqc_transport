@@ -2,7 +2,7 @@
 
 use crate::dual_rail_sca_mask::DualRailConstantHamming32;
 use crate::ffi_guard::validate_disjoint_c_buffers;
-use crate::{hash_sha384_static, sign_with_fault_shield, IsolatedEnclaveCore, CORE_MAX_PAYLOAD, CORE_MTU};
+use crate::{hash_sha384_static, sign_with_fault_shield, IsolatedEnclaveCore, CORE_MTU};
 use core::slice;
 use ed25519_dalek::SigningKey;
 use subtle::{Choice, ConstantTimeEq};
@@ -83,7 +83,11 @@ pub extern "C" fn hpqc_hsm_seal_frame(
             return -2;
         }
         let plain = slice::from_raw_parts(plain_ptr, plain_len);
-        let out_wire: &mut [u8; CORE_MTU] = &mut *(out_wire_ptr as *mut [u8; CORE_MTU]);
+        let Ok(out_wire): Result<&mut [u8; CORE_MTU], _> =
+            slice::from_raw_parts_mut(out_wire_ptr, CORE_MTU).try_into()
+        else {
+            return -1;
+        };
         if slot.enclave.seal_static_frame(plain, out_wire).is_ok() { 0 } else { -3 }
     }
 }
@@ -93,7 +97,7 @@ pub extern "C" fn hpqc_hsm_open_frame(slot_id: u32, wire_ptr: *mut u8, plain_len
     let _lock = HsmSpinGuard::acquire();
     if (slot_id as usize) >= MAX_HSM_SLOTS
         || wire_ptr.is_null()
-        || plain_len > CORE_MAX_PAYLOAD
+        || plain_len > crate::CORE_MAX_PAYLOAD
         || (wire_ptr as usize).checked_add(CORE_MTU).is_none()
     {
         return -1;
@@ -105,7 +109,11 @@ pub extern "C" fn hpqc_hsm_open_frame(slot_id: u32, wire_ptr: *mut u8, plain_len
             slot.enclave.emergency_wipe();
             return -2;
         }
-        let wire: &mut [u8; CORE_MTU] = &mut *(wire_ptr as *mut [u8; CORE_MTU]);
+        let Ok(wire): Result<&mut [u8; CORE_MTU], _> =
+            slice::from_raw_parts_mut(wire_ptr, CORE_MTU).try_into()
+        else {
+            return -1;
+        };
         if slot.enclave.open_static_frame(wire, plain_len).is_ok() { 0 } else { -3 }
     }
 }
