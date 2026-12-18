@@ -82,7 +82,6 @@ module hpqc_frame_parser_fsm #(
                 timeout_cnt <= 0;
                 case (state)
                     4'd0: if (rx_byte == 8'hA5) begin
-                        // Si aun no hay llave de sesion cargada, exige autenticacion contra DEVICE_FACTORY_KEY
                         if (key_provisioned) begin
                             mac_v0 <= session_mac_key[127:64];
                             mac_v1 <= session_mac_key[63:0];
@@ -135,11 +134,13 @@ module hpqc_frame_parser_fsm #(
                     4'd7: if (rx_byte == 8'h55) state <= 4'd8;
                           else begin parser_alarm_drop <= 1'b1; state <= 4'd0; end
                     4'd8: begin
-                        if (rx_byte == 8'hAA && (cmd_out == 8'h03) && (declared_len == 8'd0)) begin
+                        // Exige MAC autenticado y secuencia monotona estricta tambien en sonda 0x03
+                        if (rx_byte == 8'hAA && (cmd_out == 8'h03) && (declared_len == 8'd0) && (recv_mac == expected_mac) && (!seq_initialized || seq_acc > highest_seq)) begin
+                            seq_initialized <= 1'b1;
+                            highest_seq <= seq_acc;
                             seq_out <= seq_acc;
                             frame_valid <= 1'b1;
-                        end else if (rx_byte == 8'hAA && !key_provisioned && (cmd_out == 8'h00) && (declared_len == 8'd16) && (recv_mac == expected_mac)) begin
-                            // Provision autenticada mediante DEVICE_FACTORY_KEY
+                        end else if (rx_byte == 8'hAA && !key_provisioned && (cmd_out == 8'h00) && (declared_len == 8'd16) && (recv_mac == expected_mac) && (!seq_initialized || seq_acc > highest_seq)) begin
                             session_mac_key <= payload_buf[127:0];
                             key_provisioned <= 1'b1;
                             seq_initialized <= 1'b1;

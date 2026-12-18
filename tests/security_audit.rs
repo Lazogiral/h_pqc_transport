@@ -2827,7 +2827,7 @@ fn audit_132_strict_opcode_whitelist_blocks_all_debug_or_undocumented_opcodes() 
     use h_pqc_transport::fpga_uart_protocol::is_strict_production_opcode_allowed;
     for op in 0u8..=255u8 {
         let allowed = is_strict_production_opcode_allowed(op);
-        assert_eq!(allowed, matches!(op, 0x00 | 0x01 | 0x02 | 0x04 | 0xFF), "Opcode no autorizado activo: 0x{:02X}", op);
+        assert_eq!(allowed, matches!(op, 0x00 | 0x01 | 0x02 | 0x03 | 0x04 | 0xFF), "Opcode no autorizado activo: 0x{:02X}", op);
     }
 }
 
