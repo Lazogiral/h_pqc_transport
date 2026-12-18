@@ -119,7 +119,7 @@ pub fn aggregate_and_verify_tss_2_of_3(
     message: &[u8],
     sentinel: &mut ColdBootRamSentinel,
 ) -> Result<[u8; 64], &'static str> {
-    sentinel.verify_canaries()?;
+    let _ = sentinel.unseal_verified()?;
     let p1 = partials[0];
     let p2 = partials[1];
     if p1.signer_id == p2.signer_id || p1.signer_id == 0 || p2.signer_id == 0 || p1.signer_id > 3 || p2.signer_id > 3 {
