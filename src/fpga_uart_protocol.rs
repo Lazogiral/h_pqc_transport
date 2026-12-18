@@ -13,7 +13,7 @@ pub const MAX_UART_PAYLOAD_BYTES: usize = 64;
 pub const MAX_INTER_BYTE_TIMEOUT_TICKS: u32 = 50_000;
 
 pub fn is_strict_production_opcode_allowed(opcode: u8) -> bool {
-    matches!(opcode, 0x00 | 0x01 | 0x02 | 0x04 | 0xFF)
+    matches!(opcode, 0x00 | 0x01 | 0x02 | 0x03 | 0x04 | 0xFF)
 }
 
 #[repr(u8)]

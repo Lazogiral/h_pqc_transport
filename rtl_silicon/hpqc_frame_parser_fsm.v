@@ -29,6 +29,10 @@ module hpqc_frame_parser_fsm #(
     reg [127:0] session_mac_key;
     reg         key_provisioned;
 
+    // Registros de segmentacion (pipeline) para cumplir timing > 18 MHz en Lattice iCE40
+    reg         mac_ok_reg;
+    reg         seq_ok_reg;
+
     assign key_provisioned_out = key_provisioned;
 
     function [63:0] rotl64;
@@ -65,12 +69,14 @@ module hpqc_frame_parser_fsm #(
             payload_buf <= 0; highest_seq <= 0; seq_initialized <= 0;
             mac_v0 <= 0; mac_v1 <= 0; recv_mac <= 0;
             session_mac_key <= 128'd0; key_provisioned <= 1'b0;
+            mac_ok_reg <= 1'b0; seq_ok_reg <= 1'b0;
             frame_valid <= 0; cmd_out <= 0; seq_out <= 0; payload_256_out <= 0; parser_alarm_drop <= 0;
         end else if (zeroize_now) begin
             state <= 0; timeout_cnt <= 0; declared_len <= 0; byte_idx <= 0; seq_acc <= 0;
             payload_buf <= 0; highest_seq <= 0; seq_initialized <= 0;
             mac_v0 <= 0; mac_v1 <= 0; recv_mac <= 0;
             session_mac_key <= 128'd0; key_provisioned <= 1'b0;
+            mac_ok_reg <= 1'b0; seq_ok_reg <= 1'b0;
             frame_valid <= 0; cmd_out <= 0; seq_out <= 0; payload_256_out <= 0; parser_alarm_drop <= 0;
         end else begin
             frame_valid <= 1'b0; parser_alarm_drop <= 1'b0;
@@ -131,27 +137,37 @@ module hpqc_frame_parser_fsm #(
                             state <= 4'd7;
                         end else byte_idx <= byte_idx + 8'd1;
                     end
-                    4'd7: if (rx_byte == 8'h55) state <= 4'd8;
-                          else begin parser_alarm_drop <= 1'b1; state <= 4'd0; end
+                    4'd7: if (rx_byte == 8'h55) begin
+                        // Pre-evaluar MAC y secuencia en registros para cerrar timing > 12 MHz
+                        mac_ok_reg <= (recv_mac == expected_mac);
+                        seq_ok_reg <= (!seq_initialized || (seq_acc > highest_seq));
+                        state <= 4'd8;
+                    end else begin
+                        parser_alarm_drop <= 1'b1;
+                        state <= 4'd0;
+                    end
                     4'd8: begin
-                        // Exige MAC autenticado y secuencia monotona estricta tambien en sonda 0x03
-                        if (rx_byte == 8'hAA && (cmd_out == 8'h03) && (declared_len == 8'd0) && (recv_mac == expected_mac) && (!seq_initialized || seq_acc > highest_seq)) begin
-                            seq_initialized <= 1'b1;
-                            highest_seq <= seq_acc;
-                            seq_out <= seq_acc;
-                            frame_valid <= 1'b1;
-                        end else if (rx_byte == 8'hAA && !key_provisioned && (cmd_out == 8'h00) && (declared_len == 8'd16) && (recv_mac == expected_mac) && (!seq_initialized || seq_acc > highest_seq)) begin
-                            session_mac_key <= payload_buf[127:0];
-                            key_provisioned <= 1'b1;
-                            seq_initialized <= 1'b1;
-                            highest_seq <= seq_acc;
-                            frame_valid <= 1'b1;
-                        end else if (rx_byte == 8'hAA && key_provisioned && (recv_mac == expected_mac) && (!seq_initialized || seq_acc > highest_seq)) begin
-                            seq_initialized <= 1'b1;
-                            highest_seq <= seq_acc;
-                            seq_out <= seq_acc;
-                            payload_256_out <= payload_buf[255:0];
-                            frame_valid <= 1'b1;
+                        if (rx_byte == 8'hAA && mac_ok_reg && seq_ok_reg) begin
+                            if ((cmd_out == 8'h03) && (declared_len == 8'd0)) begin
+                                seq_initialized <= 1'b1;
+                                highest_seq <= seq_acc;
+                                seq_out <= seq_acc;
+                                frame_valid <= 1'b1;
+                            end else if (!key_provisioned && (cmd_out == 8'h00) && (declared_len == 8'd16)) begin
+                                session_mac_key <= payload_buf[127:0];
+                                key_provisioned <= 1'b1;
+                                seq_initialized <= 1'b1;
+                                highest_seq <= seq_acc;
+                                frame_valid <= 1'b1;
+                            end else if (key_provisioned && (cmd_out != 8'h00) && (cmd_out != 8'h03)) begin
+                                seq_initialized <= 1'b1;
+                                highest_seq <= seq_acc;
+                                seq_out <= seq_acc;
+                                payload_256_out <= payload_buf[255:0];
+                                frame_valid <= 1'b1;
+                            end else begin
+                                parser_alarm_drop <= 1'b1;
+                            end
                         end else begin
                             parser_alarm_drop <= 1'b1;
                         end
