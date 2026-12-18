@@ -8,7 +8,7 @@ use ring::{
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 use std::time::{Duration, Instant};
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 #[derive(Clone, Eq, PartialEq)]
 pub struct SealedDtnCell {
@@ -140,10 +140,10 @@ impl BlackoutDtnVault {
         Ok(None)
     }
 
-    pub fn drain_when_rf_window_opens(&mut self) -> Result<Vec<(u8, Vec<u8>)>, &'static str> {
+    pub fn drain_when_rf_window_opens(&mut self) -> Result<Vec<Zeroizing<Vec<u8>>>, &'static str> {
         let mut out = Vec::with_capacity(self.queue.len());
-        while let Some(item) = self.drain_highest_priority_on_reconnect()? {
-            out.push(item);
+        while let Some((_, payload)) = self.drain_highest_priority_on_reconnect()? {
+            out.push(Zeroizing::new(payload));
         }
         Ok(out)
     }
