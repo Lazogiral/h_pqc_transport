@@ -163,7 +163,7 @@ impl ColdBootRamSentinel {
         let front_ok = self.front_canary.ct_eq(&CANARY_FRONT_MAGIC).unwrap_u8() == 1;
         let back_ok = self.back_canary.ct_eq(&CANARY_BACK_MAGIC).unwrap_u8() == 1;
         if self.purged || !front_ok || !back_ok {
-            return Err("ERR_COLD_BOOT_CANARY_BREACH_RAM_PURGED");
+            return Err("ERR_COLD_BOOT_SENTINEL_PURGED");
         }
 
         let unbound = UnboundKey::new(&AES_256_GCM, &self.ephemeral_mask_key).map_err(|_| "ERR_SENTINEL_KEY")?;
