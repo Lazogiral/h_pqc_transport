@@ -1,5 +1,5 @@
 //! Centinela Anti-Cold-Boot y Proteccion de Canarios en RAM (HPQC-NEXUS V91.0.0)
-//! Detecta manipulacion fisica de memoria o volcado en frio y destruye el secreto.
+//! Detecta manipulacion fisica de memoria, depuradores (TracerPid) o volcado en frio y destruye el secreto.
 
 use ring::{
     aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM},
@@ -20,9 +20,20 @@ const CANARY_BACK_MAGIC: [u8; 16] = [
 
 pub fn harden_anti_debug_process() -> Result<(), &'static str> {
     #[cfg(target_os = "linux")]
-    unsafe {
-        if libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0) != 0 {
-            return Err("ERR_PRCTL_SET_DUMPABLE_FAILED");
+    {
+        unsafe {
+            if libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0) != 0 {
+                return Err("ERR_PR_SET_DUMPABLE_FAILED");
+            }
+        }
+        if let Ok(status) = std::fs::read_to_string("/proc/self/status") {
+            for line in status.lines() {
+                if let Some(val) = line.strip_prefix("TracerPid:") {
+                    if val.trim().parse::<u32>().unwrap_or(0) != 0 {
+                        return Err("ERR_ACTIVE_DEBUGGER_TRACER_DETECTED");
+                    }
+                }
+            }
         }
     }
     Ok(())
@@ -81,7 +92,7 @@ impl Drop for ColdBootRamSentinel {
 }
 
 impl ColdBootRamSentinel {
-    pub fn seal_in_ram(secret: &[u8]) -> Result<Self, &'static str> {
+    pub fn seal_in_ram(plaintext_secret: &[u8]) -> Result<Self, &'static str> {
         let rng = SystemRandom::new();
         let mut ephemeral_mask_key = [0u8; 32];
         let mut nonce = [0u8; 12];
@@ -95,7 +106,7 @@ impl ColdBootRamSentinel {
         aad_bytes[0..16].copy_from_slice(&CANARY_FRONT_MAGIC);
         aad_bytes[16..32].copy_from_slice(&CANARY_BACK_MAGIC);
 
-        let mut buf = secret.to_vec();
+        let mut buf = plaintext_secret.to_vec();
         cipher
             .seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::from(&aad_bytes), &mut buf)
             .map_err(|_| "ERR_SENTINEL_SEAL")?;
@@ -110,8 +121,8 @@ impl ColdBootRamSentinel {
         })
     }
 
-    pub fn on_voltage_drop_or_cryo_alert(&mut self, voltage_mv: u32, temp_c: i32) -> bool {
-        if voltage_mv < 3000 || temp_c < -40 || temp_c > 105 {
+    pub fn on_voltage_drop_or_cryo_alert(&mut self, millivolts: u32, temp_celsius: i16) -> bool {
+        if millivolts < 2950 || temp_celsius < 5 {
             self.emergency_purge_ram_key();
             return true;
         }
