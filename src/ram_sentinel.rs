@@ -18,6 +18,16 @@ const CANARY_BACK_MAGIC: [u8; 16] = [
     0xD1, 0xB5, 0x4A, 0x32, 0xD1, 0x92, 0xED, 0x03,
 ];
 
+pub fn harden_anti_debug_process() -> Result<(), &'static str> {
+    #[cfg(target_os = "linux")]
+    unsafe {
+        if libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0) != 0 {
+            return Err("ERR_PRCTL_SET_DUMPABLE_FAILED");
+        }
+    }
+    Ok(())
+}
+
 pub struct CanaryProtectedSecret {
     front_canary: u64,
     secret_bytes: Zeroizing<Vec<u8>>,
@@ -71,7 +81,7 @@ impl Drop for ColdBootRamSentinel {
 }
 
 impl ColdBootRamSentinel {
-    pub fn seal_in_ram(secret_32: &[u8; 32]) -> Result<Self, &'static str> {
+    pub fn seal_in_ram(secret: &[u8]) -> Result<Self, &'static str> {
         let rng = SystemRandom::new();
         let mut ephemeral_mask_key = [0u8; 32];
         let mut nonce = [0u8; 12];
@@ -85,7 +95,7 @@ impl ColdBootRamSentinel {
         aad_bytes[0..16].copy_from_slice(&CANARY_FRONT_MAGIC);
         aad_bytes[16..32].copy_from_slice(&CANARY_BACK_MAGIC);
 
-        let mut buf = secret_32.to_vec();
+        let mut buf = secret.to_vec();
         cipher
             .seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::from(&aad_bytes), &mut buf)
             .map_err(|_| "ERR_SENTINEL_SEAL")?;
@@ -100,6 +110,14 @@ impl ColdBootRamSentinel {
         })
     }
 
+    pub fn on_voltage_drop_or_cryo_alert(&mut self, voltage_mv: u32, temp_c: i32) -> bool {
+        if voltage_mv < 3000 || temp_c < -40 || temp_c > 105 {
+            self.emergency_purge_ram_key();
+            return true;
+        }
+        false
+    }
+
     pub fn emergency_purge_ram_key(&mut self) {
         self.purged = true;
         self.front_canary = [0xDE; 16];
@@ -112,7 +130,7 @@ impl ColdBootRamSentinel {
         self.emergency_purge_ram_key();
     }
 
-    pub fn unseal_temporarily(&self) -> Result<Zeroizing<[u8; 32]>, &'static str> {
+    pub fn unseal_temporarily(&self) -> Result<Zeroizing<Vec<u8>>, &'static str> {
         let front_ok = self.front_canary.ct_eq(&CANARY_FRONT_MAGIC).unwrap_u8() == 1;
         let back_ok = self.back_canary.ct_eq(&CANARY_BACK_MAGIC).unwrap_u8() == 1;
         if self.purged || !front_ok || !back_ok {
@@ -131,11 +149,6 @@ impl ColdBootRamSentinel {
             .open_in_place(Nonce::assume_unique_for_key(self.nonce), Aad::from(&aad_bytes), &mut buf)
             .map_err(|_| "ERR_COLD_BOOT_GCM_TAMPER_DETECTED")?;
 
-        if plain.len() != 32 {
-            return Err("ERR_SENTINEL_INVALID_LEN");
-        }
-        let mut out = Zeroizing::new([0u8; 32]);
-        out.copy_from_slice(plain);
-        Ok(out)
+        Ok(Zeroizing::new(plain.to_vec()))
     }
 }
