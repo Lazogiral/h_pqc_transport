@@ -68,6 +68,10 @@ impl CanaryProtectedSecret {
         }
     }
 
+    pub fn inject_adjacent_memory_corruption_for_test(&mut self) {
+        self.back_canary ^= 0xDEAD_BEEF_CAFE_BABE;
+    }
+
     pub fn access_secret(&self) -> Result<&[u8], &'static str> {
         if self.front_canary != 0x9E37_79B9_7F4A_7C15 || self.back_canary != 0xD1B5_4A32_D192_ED03 {
             return Err("ERR_CANARY_MEMORY_CORRUPTION_DETECTED");
