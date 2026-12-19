@@ -72,8 +72,9 @@ impl CanaryProtectedSecret {
         self.back_canary ^= 0xDEAD_BEEF_CAFE_BABE;
     }
 
-    pub fn access_secret(&self) -> Result<&[u8], &'static str> {
+    pub fn access_secret(&mut self) -> Result<&[u8], &'static str> {
         if self.front_canary != 0x9E37_79B9_7F4A_7C15 || self.back_canary != 0xD1B5_4A32_D192_ED03 {
+            self.emergency_wipe_now();
             return Err("ERR_MEMORY_CANARY_BREACH_WIPED");
         }
         Ok(&self.secret_bytes)
