@@ -1,6 +1,7 @@
 //! Centinela Anti-Cold-Boot y Proteccion de Canarios en RAM (HPQC-NEXUS V91.0.0)
 //! Detecta manipulacion fisica de memoria, depuradores (TracerPid) o volcado en frio y destruye el secreto.
 
+use core::sync::atomic::{compiler_fence, Ordering};
 use ring::{
     aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM},
     rand::{SecureRandom, SystemRandom},
@@ -17,6 +18,19 @@ const CANARY_BACK_MAGIC: [u8; 16] = [
     0x9E, 0x37, 0x79, 0xB9, 0x7F, 0x4A, 0x7C, 0x15,
     0xD1, 0xB5, 0x4A, 0x32, 0xD1, 0x92, 0xED, 0x03,
 ];
+
+pub fn forensic_7pass_ram_shred(target: &mut [u8]) {
+    let patterns: [u8; 7] = [0x00, 0xFF, 0x55, 0xAA, 0x92, 0x49, 0x00];
+    for pat in patterns {
+        for byte in target.iter_mut() {
+            unsafe {
+                core::ptr::write_volatile(byte, pat);
+            }
+        }
+        compiler_fence(Ordering::SeqCst);
+    }
+    target.zeroize();
+}
 
 pub fn harden_anti_debug_process() -> Result<(), &'static str> {
     #[cfg(target_os = "linux")]
@@ -64,7 +78,7 @@ impl CanaryProtectedSecret {
     pub fn emergency_wipe_now(&mut self) {
         self.front_canary = 0;
         self.back_canary = 0;
-        self.secret_bytes.zeroize();
+        forensic_7pass_ram_shred(&mut self.secret_bytes);
     }
 
     pub fn is_all_zeroed(&self) -> bool {
@@ -133,8 +147,8 @@ impl ColdBootRamSentinel {
         self.purged = true;
         self.front_canary = [0xDE; 16];
         self.back_canary = [0xAD; 16];
-        self.ephemeral_mask_key.zeroize();
-        self.sealed_secret.zeroize();
+        forensic_7pass_ram_shred(&mut self.ephemeral_mask_key);
+        forensic_7pass_ram_shred(&mut self.sealed_secret);
     }
 
     pub fn emergency_purge_canaries(&mut self) {
