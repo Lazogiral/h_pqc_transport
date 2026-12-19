@@ -20,30 +20,34 @@ const CANARY_BACK_MAGIC: [u8; 16] = [
 
 pub struct CanaryProtectedSecret {
     front_canary: u64,
-    secret_bytes: Zeroizing<[u8; 32]>,
+    secret_bytes: Zeroizing<Vec<u8>>,
     back_canary: u64,
 }
 
 impl CanaryProtectedSecret {
-    pub fn new(secret: [u8; 32]) -> Self {
+    pub fn new(secret: &[u8]) -> Self {
         Self {
             front_canary: 0x9E37_79B9_7F4A_7C15,
-            secret_bytes: Zeroizing::new(secret),
+            secret_bytes: Zeroizing::new(secret.to_vec()),
             back_canary: 0xD1B5_4A32_D192_ED03,
         }
     }
 
-    pub fn expose_verified(&self) -> Result<&[u8; 32], &'static str> {
+    pub fn access_secret(&self) -> Result<&[u8], &'static str> {
         if self.front_canary != 0x9E37_79B9_7F4A_7C15 || self.back_canary != 0xD1B5_4A32_D192_ED03 {
             return Err("ERR_CANARY_MEMORY_CORRUPTION_DETECTED");
         }
         Ok(&self.secret_bytes)
     }
 
-    pub fn zeroize_now(&mut self) {
+    pub fn emergency_wipe_now(&mut self) {
         self.front_canary = 0;
         self.back_canary = 0;
         self.secret_bytes.zeroize();
+    }
+
+    pub fn is_all_zeroed(&self) -> bool {
+        self.front_canary == 0 && self.back_canary == 0 && self.secret_bytes.iter().all(|&b| b == 0)
     }
 }
 
