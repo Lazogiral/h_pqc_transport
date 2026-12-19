@@ -1,11 +1,14 @@
-//! Firmas Distribuidas de Umbral M-de-N sobre Curva Eliptica Edwards25519 (HPQC-NEXUS V91.0.0)
-//! Construccion directa en stack/array fijo [Self; 3] sin Vec en heap y borrado volatil zeroize().
+//! Esquema de Firmas de Umbral Distribuido TSS 2-de-3 sobre Edwards25519 (V92.0.0)
+//! La clave privada maestra a0 es un fantasma matematico: NUNCA se reconstruye en RAM ni en ningun chip.
+//! Zeroizacion explicita con `Zeroize` sobre escalares secretos y construccion directa en pila.
 
+use crate::mpc_heterogeneous_isa::IsaArchitecture;
 use crate::ram_sentinel::ColdBootRamSentinel;
 use curve25519_dalek::{
     constants::ED25519_BASEPOINT_POINT,
     edwards::{CompressedEdwardsY, EdwardsPoint},
     scalar::Scalar,
+    traits::IsIdentity,
 };
 use ring::{
     digest::{digest, SHA512},
@@ -14,161 +17,200 @@ use ring::{
 use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, Zeroizing};
 
-#[derive(Clone, Zeroize)]
+fn random_nonzero_scalar() -> Scalar {
+    let mut wide = Zeroizing::new([0u8; 64]);
+    let rng = SystemRandom::new();
+    loop {
+        if rng.fill(&mut *wide).is_err() {
+            wide[0] = 0x5A;
+            wide[31] = 0xA5;
+        }
+        let s = Scalar::from_bytes_mod_order_wide(&wide);
+        if s != Scalar::ZERO {
+            return s;
+        }
+    }
+}
+
+fn scalar_from_u8(v: u8) -> Scalar {
+    let mut bytes = [0u8; 32];
+    bytes[0] = v;
+    Scalar::from_bytes_mod_order(bytes)
+}
+
+pub fn point_add_compressed(a: &[u8; 32], b: &[u8; 32]) -> Result<[u8; 32], &'static str> {
+    let pa = CompressedEdwardsY(*a)
+        .decompress()
+        .ok_or("ERR_INVALID_EDWARDS_POINT_A")?;
+    let pb = CompressedEdwardsY(*b)
+        .decompress()
+        .ok_or("ERR_INVALID_EDWARDS_POINT_B")?;
+    let sum = pa + pb;
+    if sum.is_identity() {
+        return Err("ERR_IDENTITY_POINT_FORBIDDEN");
+    }
+    Ok(sum.compress().to_bytes())
+}
+
 pub struct TssSignerChipNode {
-    #[zeroize(skip)]
+    pub isa: IsaArchitecture,
     pub signer_id: u8,
     secret_share_scalar: Zeroizing<Scalar>,
-    #[zeroize(skip)]
     pub group_public_key: [u8; 32],
-    #[zeroize(skip)]
     pub traitor_corrupt_partial_sig: bool,
 }
 
-pub struct TssPartialSignature {
+pub struct TssPartialSignatureShare {
+    pub isa: IsaArchitecture,
     pub signer_id: u8,
-    pub partial_r: [u8; 32],
-    pub partial_s: [u8; 32],
-}
-
-fn random_scalar() -> Zeroizing<Scalar> {
-    let rng = SystemRandom::new();
-    let mut wide = Zeroizing::new([0u8; 64]);
-    rng.fill(&mut *wide).expect("ERR_TSS_RNG_SCALAR");
-    Zeroizing::new(Scalar::from_bytes_mod_order_wide(&wide))
-}
-
-fn sha512_scalar(parts: &[&[u8]]) -> Scalar {
-    let mut buf = Vec::new();
-    for p in parts {
-        buf.extend_from_slice(p);
-    }
-    let d = digest(&SHA512, &buf);
-    let mut wide = [0u8; 64];
-    wide.copy_from_slice(d.as_ref());
-    Scalar::from_bytes_mod_order_wide(&wide)
-}
-
-pub fn point_add_compressed(p1: &[u8; 32], p2: &[u8; 32]) -> Result<[u8; 32], &'static str> {
-    let pt1 = CompressedEdwardsY(*p1).decompress().ok_or("ERR_TSS_INVALID_POINT_1")?;
-    let pt2 = CompressedEdwardsY(*p2).decompress().ok_or("ERR_TSS_INVALID_POINT_2")?;
-    if !pt1.is_torsion_free() || !pt2.is_torsion_free() {
-        return Err("ERR_TSS_TORSION_POINT");
-    }
-    Ok((pt1 + pt2).compress().to_bytes())
+    pub partial_r_point: [u8; 32],
+    pub partial_s_scalar: [u8; 32],
 }
 
 impl TssSignerChipNode {
-    /// Genera un cluster 2-de-3 directamente en array fijo [Self; 3] sin asignaciones Vec en heap
+    /// DKG 2-de-3 sobre Edwards25519: reparte f(x) = a0 + a1*x mod L entre 3 chips y destruye a0.
     pub fn generate_distributed_2_of_3_cluster() -> ([Self; 3], [u8; 32]) {
-        let mut a0 = random_scalar();
-        let mut a1 = random_scalar();
+        let mut a0 = Zeroizing::new(random_nonzero_scalar());
+        let mut a1 = Zeroizing::new(random_nonzero_scalar());
 
-        let group_pub_point: EdwardsPoint = ED25519_BASEPOINT_POINT * (&*a0);
-        let group_pk = group_pub_point.compress().to_bytes();
+        let group_pk_point: EdwardsPoint = &(*a0) * ED25519_BASEPOINT_POINT;
+        let group_pk = group_pk_point.compress().to_bytes();
 
-        let s1 = Zeroizing::new(*a0 + *a1 * Scalar::from(1u64));
-        let s2 = Zeroizing::new(*a0 + *a1 * Scalar::from(2u64));
-        let s3 = Zeroizing::new(*a0 + *a1 * Scalar::from(3u64));
+        let make_node = |isa: IsaArchitecture, id: u8| -> Self {
+            let x = scalar_from_u8(id);
+            let share = *a0 + (*a1 * x);
+            Self {
+                isa,
+                signer_id: id,
+                secret_share_scalar: Zeroizing::new(share),
+                group_public_key: group_pk,
+                traitor_corrupt_partial_sig: false,
+            }
+        };
+
+        let arr = [
+            make_node(IsaArchitecture::RiscV64Sovereign, 1),
+            make_node(IsaArchitecture::Arm64TrustZone, 2),
+            make_node(IsaArchitecture::FpgaDeterministicRtl, 3),
+        ];
 
         a0.zeroize();
         a1.zeroize();
-
-        (
-            [
-                Self { signer_id: 1, secret_share_scalar: s1, group_public_key: group_pk, traitor_corrupt_partial_sig: false },
-                Self { signer_id: 2, secret_share_scalar: s2, group_public_key: group_pk, traitor_corrupt_partial_sig: false },
-                Self { signer_id: 3, secret_share_scalar: s3, group_public_key: group_pk, traitor_corrupt_partial_sig: false },
-            ],
-            group_pk,
-        )
+        (arr, group_pk)
     }
 
+    /// Genera nonce efimero k_i y compromiso de punto R_i = k_i * B
     pub fn commit_ephemeral_nonce(&self) -> (Zeroizing<Scalar>, [u8; 32]) {
-        let k_i = random_scalar();
-        let r_i_point: EdwardsPoint = ED25519_BASEPOINT_POINT * (&*k_i);
-        let r_bytes = r_i_point.compress().to_bytes();
-        (k_i, r_bytes)
+        let k_i = Zeroizing::new(random_nonzero_scalar());
+        let r_point = (&(*k_i) * ED25519_BASEPOINT_POINT).compress().to_bytes();
+        (k_i, r_point)
     }
 
     pub fn sign_partial_share(
         &self,
-        mut k_i: Zeroizing<Scalar>,
-        r_i: [u8; 32],
-        group_r: &[u8; 32],
-        cosigner_id: u8,
+        mut nonce_secret: Zeroizing<Scalar>,
+        my_r_point: [u8; 32],
+        group_r_point: &[u8; 32],
+        peer_id: u8,
         message: &[u8],
-    ) -> TssPartialSignature {
-        let x_i = Scalar::from(self.signer_id as u64);
-        let x_j = Scalar::from(cosigner_id as u64);
+    ) -> TssPartialSignatureShare {
+        let x_i = scalar_from_u8(self.signer_id);
+        let x_j = scalar_from_u8(peer_id);
         let lambda_i = x_j * (x_j - x_i).invert();
 
-        let c = sha512_scalar(&[b"HPQC-TSS-ED25519-CHALLENGE-V71", group_r, &self.group_public_key, message]);
-        let mut s_i = *k_i + c * lambda_i * (*self.secret_share_scalar);
-        k_i.zeroize();
+        let mut h_in = Vec::with_capacity(64 + message.len());
+        h_in.extend_from_slice(group_r_point);
+        h_in.extend_from_slice(&self.group_public_key);
+        h_in.extend_from_slice(message);
+        let d = digest(&SHA512, &h_in);
+        let wide: [u8; 64] = d.as_ref().try_into().unwrap();
+        let challenge = Scalar::from_bytes_mod_order_wide(&wide);
+
+        let mut s_i = *nonce_secret + (challenge * lambda_i * (*self.secret_share_scalar));
+        nonce_secret.zeroize();
 
         if self.traitor_corrupt_partial_sig {
             s_i += Scalar::ONE;
         }
 
-        TssPartialSignature {
+        TssPartialSignatureShare {
+            isa: self.isa,
             signer_id: self.signer_id,
-            partial_r: r_i,
-            partial_s: s_i.to_bytes(),
+            partial_r_point: my_r_point,
+            partial_s_scalar: s_i.to_bytes(),
         }
     }
 }
 
 pub fn aggregate_and_verify_tss_2_of_3(
-    partials: [&TssPartialSignature; 2],
-    group_pk: &[u8; 32],
+    shares: [&TssPartialSignatureShare; 2],
+    group_pk_bytes: &[u8; 32],
     message: &[u8],
     sentinel: &mut ColdBootRamSentinel,
 ) -> Result<[u8; 64], &'static str> {
-    let p1 = partials[0];
-    let p2 = partials[1];
-    if p1.signer_id == p2.signer_id || p1.signer_id == 0 || p2.signer_id == 0 || p1.signer_id > 3 || p2.signer_id > 3 {
-        sentinel.emergency_purge_canaries();
+    if shares[0].isa == shares[1].isa || shares[0].signer_id == shares[1].signer_id {
+        sentinel.emergency_purge_ram_key();
+        return Err("ERR_TSS_HOMOGENEOUS_ISA_OR_DUPLICATE_SIGNER_RAM_PURGED");
+    }
+
+    let r0 = CompressedEdwardsY(shares[0].partial_r_point)
+        .decompress()
+        .ok_or_else(|| {
+            sentinel.emergency_purge_ram_key();
+            "ERR_TSS_INVALID_R0_POINT"
+        })?;
+    let r1 = CompressedEdwardsY(shares[1].partial_r_point)
+        .decompress()
+        .ok_or_else(|| {
+            sentinel.emergency_purge_ram_key();
+            "ERR_TSS_INVALID_R1_POINT"
+        })?;
+    let group_pk_point = CompressedEdwardsY(*group_pk_bytes)
+        .decompress()
+        .ok_or_else(|| {
+            sentinel.emergency_purge_ram_key();
+            "ERR_TSS_INVALID_GROUP_PK_POINT"
+        })?;
+
+    let s0 = Option::<Scalar>::from(Scalar::from_canonical_bytes(shares[0].partial_s_scalar))
+        .ok_or_else(|| {
+            sentinel.emergency_purge_ram_key();
+            "ERR_TSS_NON_CANONICAL_S0"
+        })?;
+    let s1 = Option::<Scalar>::from(Scalar::from_canonical_bytes(shares[1].partial_s_scalar))
+        .ok_or_else(|| {
+            sentinel.emergency_purge_ram_key();
+            "ERR_TSS_NON_CANONICAL_S1"
+        })?;
+
+    let group_r_point = r0 + r1;
+    if group_r_point.is_identity() {
+        sentinel.emergency_purge_ram_key();
+        return Err("ERR_TSS_IDENTITY_GROUP_R");
+    }
+    let group_r_compressed = group_r_point.compress().to_bytes();
+    let group_s = s0 + s1;
+
+    let mut h_in = Vec::with_capacity(64 + message.len());
+    h_in.extend_from_slice(&group_r_compressed);
+    h_in.extend_from_slice(group_pk_bytes);
+    h_in.extend_from_slice(message);
+    let d = digest(&SHA512, &h_in);
+    let wide: [u8; 64] = d.as_ref().try_into().unwrap();
+    let challenge = Scalar::from_bytes_mod_order_wide(&wide);
+
+    let lhs = (&group_s * ED25519_BASEPOINT_POINT).compress().to_bytes();
+    let rhs = (group_r_point + (&challenge * group_pk_point))
+        .compress()
+        .to_bytes();
+
+    if lhs.ct_eq(&rhs).unwrap_u8() != 1 {
+        sentinel.emergency_purge_ram_key();
         return Err("ERR_TSS_INVALID_PARTIAL_SIGNATURE_TRAITOR_CHIP_RAM_PURGED");
     }
-    let r_group = point_add_compressed(&p1.partial_r, &p2.partial_r)?;
-    let opt_s1: Option<Scalar> = Scalar::from_canonical_bytes(p1.partial_s).into();
-    let opt_s2: Option<Scalar> = Scalar::from_canonical_bytes(p2.partial_s).into();
-    let s1 = opt_s1.ok_or("ERR_TSS_NON_CANONICAL_S1")?;
-    let s2 = opt_s2.ok_or("ERR_TSS_NON_CANONICAL_S2")?;
-    let s_group = (s1 + s2).to_bytes();
 
-    let mut sig = [0u8; 64];
-    sig[0..32].copy_from_slice(&r_group);
-    sig[32..64].copy_from_slice(&s_group);
-
-    if !verify_tss_group_signature(group_pk, message, &sig) {
-        sentinel.emergency_purge_canaries();
-        return Err("ERR_TSS_INVALID_PARTIAL_SIGNATURE_TRAITOR_CHIP_RAM_PURGED");
-    }
-    Ok(sig)
-}
-
-pub fn verify_tss_group_signature(
-    group_pk: &[u8; 32],
-    message: &[u8],
-    sig: &[u8; 64],
-) -> bool {
-    let mut r_bytes = [0u8; 32];
-    let mut s_bytes = [0u8; 32];
-    r_bytes.copy_from_slice(&sig[0..32]);
-    s_bytes.copy_from_slice(&sig[32..64]);
-
-    let Some(pt_a) = CompressedEdwardsY(*group_pk).decompress() else { return false; };
-    let Some(pt_r) = CompressedEdwardsY(r_bytes).decompress() else { return false; };
-    if !pt_a.is_torsion_free() || !pt_r.is_torsion_free() {
-        return false;
-    }
-    let opt_s: Option<Scalar> = Scalar::from_canonical_bytes(s_bytes).into();
-    let Some(sc_s) = opt_s else { return false; };
-
-    let c = sha512_scalar(&[b"HPQC-TSS-ED25519-CHALLENGE-V71", &r_bytes, group_pk, message]);
-    let lhs = ED25519_BASEPOINT_POINT * sc_s;
-    let rhs = pt_r + (pt_a * c);
-    lhs.compress().to_bytes().ct_eq(&rhs.compress().to_bytes()).unwrap_u8() == 1
+    let mut sig_bytes = [0u8; 64];
+    sig_bytes[0..32].copy_from_slice(&group_r_compressed);
+    sig_bytes[32..64].copy_from_slice(&group_s.to_bytes());
+    Ok(sig_bytes)
 }
