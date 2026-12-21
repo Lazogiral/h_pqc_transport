@@ -1,8 +1,8 @@
-//! Guardia Anti-DoS y Filtro de Admision de Enlace para DTN y Quórum TSS (V96.0.0)
+//! Guardia Anti-DoS y Filtro de Admision de Enlace para DTN y Quórum TSS (V98.0.0)
 //! - Filtra paquetes corruptos por ruido de canal o spam externo antes de ejecutar
 //!   operaciones costosas de curva eliptica o disparar purgas criticas de RAM.
 //! - Token Bucket continuo de memoria fija (cero asignaciones en heap) que elimina
-//!   el ataque de rafaga en frontera de ventana (boundary burst).
+//!   el ataque de rafaga en frontera de ventana (boundary burst) y rechaza retrocesos de reloj.
 
 use ring::hmac;
 use subtle::ConstantTimeEq;
@@ -21,7 +21,6 @@ impl LinkAdmissionFilter {
         }
     }
 
-    /// Calcula etiqueta de admision de enlace de 16 bytes sobre (sender_id || epoch || payload)
     pub fn compute_admission_tag(&self, sender_id: u32, epoch: u64, payload: &[u8]) -> [u8; 16] {
         let key = hmac::Key::new(hmac::HMAC_SHA384, &*self.link_auth_key);
         let mut ctx = hmac::Context::with_key(&key);
@@ -36,7 +35,6 @@ impl LinkAdmissionFilter {
         out
     }
 
-    /// Verifica en tiempo constante si un paquete pertenece autenticamente a la red tactica.
     pub fn should_admit_packet(
         &self,
         sender_id: u32,
@@ -57,11 +55,9 @@ struct TokenBucketSlot {
     active: bool,
     peer_id: u32,
     last_tick: u64,
-    /// Tokens escalados por 1000 (mili-tokens) para aritmetica entera exacta sin flotantes
     milli_tokens: u64,
 }
 
-/// Limitador Token Bucket continuo de memoria fija (cero heap, inmune a boundary bursts)
 pub struct TokenBucketPeerLimiter {
     buckets: [TokenBucketSlot; MAX_TRACKED_PEERS],
     capacity_tokens: u32,
@@ -82,15 +78,25 @@ impl TokenBucketPeerLimiter {
         }
     }
 
-    /// Consume 1 token para `peer_id` en el instante monotono `now_tick`, reponiendo
-    /// tokens de forma continua segun `(now_tick - last_tick) * refill_tokens_per_tick`.
+    pub fn try_consume_strict_monotonic(
+        &mut self,
+        peer_id: u32,
+        now_tick: u64,
+    ) -> Result<(), &'static str> {
+        for slot in self.buckets.iter() {
+            if slot.active && slot.peer_id == peer_id && now_tick < slot.last_tick {
+                return Err("ERR_DOS_NON_MONOTONIC_TICK_REPLAY");
+            }
+        }
+        self.try_consume(peer_id, now_tick)
+    }
+
     pub fn try_consume(&mut self, peer_id: u32, now_tick: u64) -> Result<(), &'static str> {
         if self.capacity_tokens == 0 {
             return Err("ERR_RATE_LIMIT_ZERO_QUOTA");
         }
         let max_milli = (self.capacity_tokens as u64) * 1000;
 
-        // 1. Buscar cubeta activa del emisor
         for slot in self.buckets.iter_mut() {
             if slot.active && slot.peer_id == peer_id {
                 let elapsed = now_tick.saturating_sub(slot.last_tick);
@@ -108,7 +114,6 @@ impl TokenBucketPeerLimiter {
             }
         }
 
-        // 2. Asignar cubeta libre o reciclar la cubeta mas inactiva
         let mut target_idx: Option<usize> = None;
         let mut oldest_tick = u64::MAX;
         for (idx, slot) in self.buckets.iter().enumerate() {
@@ -136,7 +141,6 @@ impl TokenBucketPeerLimiter {
     }
 }
 
-/// Wrapper de compatibilidad 100% con V93/V95 usando Token Bucket continuo bajo el capo
 pub struct BoundedPeerRateLimiter {
     inner: TokenBucketPeerLimiter,
 }
@@ -152,17 +156,3 @@ impl BoundedPeerRateLimiter {
         self.inner.try_consume(peer_id, current_window_id)
     }
 }
-
-    /// Variante estricta que rechaza retrocesos de reloj (anti-time-warp) antes de evaluar cuota
-    pub fn try_consume_strict_monotonic(
-        &mut self,
-        peer_id: u32,
-        now_tick: u64,
-    ) -> Result<(), &'static str> {
-        for slot in self.buckets.iter() {
-            if slot.active && slot.peer_id == peer_id && now_tick < slot.last_tick {
-                return Err("ERR_DOS_NON_MONOTONIC_TICK_REPLAY");
-            }
-        }
-        self.try_consume(peer_id, now_tick)
-    }
