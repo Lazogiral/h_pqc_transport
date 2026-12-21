@@ -4,30 +4,47 @@ use pqcrypto_mldsa::mldsa87;
 use pqcrypto_traits::sign::{PublicKey as SignPublicKey, SecretKey as SignSecretKey};
 use ring::{
     aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM},
+    pbkdf2,
     rand::{SecureRandom, SystemRandom},
     signature::{Ed25519KeyPair, KeyPair},
 };
 use std::fs::{self, OpenOptions};
 use std::io::Write;
+use std::num::NonZeroU32;
 use std::path::Path;
 use zeroize::Zeroizing;
 
-const KEYSTORE_MAGIC: &[u8; 8] = b"HPQCIDV4";
+const KEYSTORE_MAGIC: &[u8; 8] = b"HPQCIDV5";
 const SALT_LEN: usize = 32;
 const NONCE_LEN: usize = 12;
+const NIST_PBKDF2_ITERATIONS: u32 = 100_000;
 
 pub struct EncryptedKeystore;
 
 impl EncryptedKeystore {
-    /// Deriva una llave de cifrado de 32 bytes usando Argon2id (64 MiB RAM, 3 iteraciones)
+    /// Cascada Hibrida: Argon2id (64 MiB, RFC 9106) -> PBKDF2-HMAC-SHA384 (100k iter, NIST SP 800-132)
     fn derive_kek(passphrase: &[u8], salt: &[u8; SALT_LEN]) -> Result<Zeroizing<[u8; 32]>, &'static str> {
         let params = Params::new(65_536, 3, 4, Some(32)).map_err(|_| "ERR_ARGON2_PARAMS")?;
         let argon2 = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
 
-        let mut kek = Zeroizing::new([0u8; 32]);
+        let mut argon_out = Zeroizing::new([0u8; 32]);
         argon2
-            .hash_password_into(passphrase, salt, &mut *kek)
+            .hash_password_into(passphrase, salt, &mut *argon_out)
             .map_err(|_| "ERR_ARGON2_DERIVE")?;
+
+        let mut pbkdf2_salt = Vec::with_capacity(24 + SALT_LEN);
+        pbkdf2_salt.extend_from_slice(b"HPQC-V99-NIST-PBKDF2-384");
+        pbkdf2_salt.extend_from_slice(salt);
+
+        let mut kek = Zeroizing::new([0u8; 32]);
+        let iters = NonZeroU32::new(NIST_PBKDF2_ITERATIONS).ok_or("ERR_PBKDF2_ITERS")?;
+        pbkdf2::derive(
+            pbkdf2::PBKDF2_HMAC_SHA384,
+            iters,
+            &pbkdf2_salt,
+            &*argon_out,
+            &mut *kek,
+        );
         Ok(kek)
     }
 
@@ -35,21 +52,18 @@ impl EncryptedKeystore {
     pub fn generate_and_save<P: AsRef<Path>>(
         path: P,
         passphrase: &[u8],
-    ) -> Result<HybridNodeIdentity, &'static str> {
+    ) -> Result {
         let rng = SystemRandom::new();
 
-        // 1. Generar par Ed25519 PKCS#8 en memoria protegida
         let pkcs8_doc = Ed25519KeyPair::generate_pkcs8(&rng).map_err(|_| "ERR_ED25519_GEN")?;
         let ed_pkcs8_bytes = Zeroizing::new(pkcs8_doc.as_ref().to_vec());
         let ed_kp = Ed25519KeyPair::from_pkcs8(&ed_pkcs8_bytes).map_err(|_| "ERR_ED25519_PARSE")?;
         let _ed_pk_bytes = ed_kp.public_key().as_ref().to_vec();
 
-        // 2. Generar par Post-Cuántico ML-DSA-87
         let (mldsa_pk, mldsa_sk) = mldsa87::keypair();
         let mldsa_pk_bytes = mldsa_pk.as_bytes().to_vec();
         let mldsa_sk_bytes = Zeroizing::new(mldsa_sk.as_bytes().to_vec());
 
-        // 3. Empaquetar payload secreto: [u16 len | ed_pkcs8 | u16 len | mldsa_sk | u16 len | mldsa_pk]
         let mut plaintext = Zeroizing::new(Vec::new());
         plaintext.extend_from_slice(&(ed_pkcs8_bytes.len() as u16).to_be_bytes());
         plaintext.extend_from_slice(&ed_pkcs8_bytes);
@@ -58,7 +72,6 @@ impl EncryptedKeystore {
         plaintext.extend_from_slice(&(mldsa_pk_bytes.len() as u16).to_be_bytes());
         plaintext.extend_from_slice(&mldsa_pk_bytes);
 
-        // 4. Derivar KEK con Argon2id y cifrar con AES-256-GCM
         let mut salt = [0u8; SALT_LEN];
         let mut nonce_bytes = [0u8; NONCE_LEN];
         rng.fill(&mut salt).map_err(|_| "ERR_RNG_SALT")?;
@@ -81,7 +94,6 @@ impl EncryptedKeystore {
             )
             .map_err(|_| "ERR_KEYSTORE_SEAL")?;
 
-        // 5. Escribir archivo atómicamente con permisos restrictivos (0600 en Unix)
         let mut file_opts = OpenOptions::new();
         file_opts.write(true).create(true).truncate(true);
 
@@ -103,7 +115,7 @@ impl EncryptedKeystore {
     pub fn load_from_file<P: AsRef<Path>>(
         path: P,
         passphrase: &[u8],
-    ) -> Result<HybridNodeIdentity, &'static str> {
+    ) -> Result {
         let raw = fs::read(&path).map_err(|_| "ERR_KEYSTORE_READ")?;
         let header_len = KEYSTORE_MAGIC.len() + SALT_LEN + NONCE_LEN;
 

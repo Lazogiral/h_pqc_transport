@@ -1,12 +1,15 @@
 use argon2::{Algorithm, Argon2, Params, Version};
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
+use ring::pbkdf2;
 use ring::rand::{SecureRandom, SystemRandom};
 use std::fs::{self, OpenOptions};
 use std::io::{Seek, SeekFrom, Write};
+use std::num::NonZeroU32;
 use std::path::Path;
 use zeroize::{Zeroize, Zeroizing};
 
 const SLOT_CAPACITY: usize = 4096;
+const DURESS_PBKDF2_ITERATIONS: u32 = 65_000;
 
 pub enum DuressUnlockOutcome {
     OperationalSecret(Zeroizing<Vec<u8>>),
@@ -16,14 +19,28 @@ pub enum DuressUnlockOutcome {
 pub struct DualSlotDuressVault;
 
 impl DualSlotDuressVault {
+    /// Cascada Hibrida por ranura: Argon2id (32 MiB) -> PBKDF2-HMAC-SHA384 (NIST SP 800-132)
     fn derive_slot_key(password: &[u8], salt: &[u8; 16], domain: &[u8]) -> Result<Zeroizing<[u8; 32]>, &'static str> {
-        let params = Params::new(16_384, 2, 1, Some(32)).map_err(|_| "ERR_ARGON2_PARAMS")?;
+        let params = Params::new(32_768, 3, 2, Some(32)).map_err(|_| "ERR_ARGON2_PARAMS")?;
         let argon2 = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
         let mut full_salt = [0u8; 32];
         full_salt[..16].copy_from_slice(salt);
         full_salt[16..].copy_from_slice(&domain[..16]);
+
+        let mut argon_out = Zeroizing::new([0u8; 32]);
+        argon2
+            .hash_password_into(password, &full_salt, &mut *argon_out)
+            .map_err(|_| "ERR_ARGON2_HASH")?;
+
         let mut key = Zeroizing::new([0u8; 32]);
-        argon2.hash_password_into(password, &full_salt, &mut *key).map_err(|_| "ERR_ARGON2_HASH")?;
+        let iters = NonZeroU32::new(DURESS_PBKDF2_ITERATIONS).ok_or("ERR_PBKDF2_ITERS")?;
+        pbkdf2::derive(
+            pbkdf2::PBKDF2_HMAC_SHA384,
+            iters,
+            &full_salt,
+            &*argon_out,
+            &mut *key,
+        );
         Ok(key)
     }
 
@@ -85,7 +102,6 @@ impl DualSlotDuressVault {
 
         let k_duress = Self::derive_slot_key(candidate_pw, &salt, b"HPQC-DURESS-SL02")?;
         if let Ok(decoy) = Self::open_fixed_slot(&k_duress, &n2, s2) {
-            // AUTODESTRUCCION SILENCIOSA DE LA RANURA REAL EN DISCO (fsync)
             if let Ok(mut f) = OpenOptions::new().write(true).open(&path) {
                 let mut wipe_buf = vec![0x00u8; SLOT_CAPACITY];
                 let _ = f.seek(SeekFrom::Start(40));
