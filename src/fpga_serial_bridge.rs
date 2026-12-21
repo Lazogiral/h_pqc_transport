@@ -192,3 +192,97 @@ pub fn trigger_fpga_emergency_purge(port: &str, auth_key: &[u8; 32]) -> Result<b
         }
     }
 }
+
+// ============================================================================
+// V93.0.0: Enlace Autenticado Host-FPGA con Secuencia Monotonica Anti-Replay
+// ============================================================================
+
+pub struct AuthenticatedFpgaBusLink {
+    bus_mac_key: zeroize::Zeroizing<[u8; 32]>,
+    tx_seq: u64,
+    rx_expected_seq: u64,
+}
+
+impl AuthenticatedFpgaBusLink {
+    pub fn new(fpga_bus_auth_key: [u8; 32]) -> Self {
+        Self {
+            bus_mac_key: zeroize::Zeroizing::new(fpga_bus_auth_key),
+            tx_seq: 1,
+            rx_expected_seq: 1,
+        }
+    }
+
+    fn compute_bus_mac(&self, opcode: u8, seq: u64, payload: &[u8]) -> [u8; 16] {
+        use ring::hmac;
+        let key = hmac::Key::new(hmac::HMAC_SHA384, &*self.bus_mac_key);
+        let mut ctx = hmac::Context::with_key(&key);
+        ctx.update(b"HPQC-FPGA-BUS-V93\x00");
+        ctx.update(&[opcode]);
+        ctx.update(&seq.to_be_bytes());
+        ctx.update(&(payload.len() as u16).to_be_bytes());
+        ctx.update(payload);
+        let tag = ctx.sign();
+        let mut out = [0u8; 16];
+        out.copy_from_slice(&tag.as_ref()[..16]);
+        out
+    }
+
+    /// Empaqueta una trama hacia la FPGA: [MAGIC(2) | OPCODE(1) | SEQ(8) | LEN(2) | PAYLOAD | MAC(16)]
+    pub fn seal_host_to_fpga_frame(
+        &mut self,
+        opcode: u8,
+        payload: &[u8],
+    ) -> Result<Vec<u8>, &'static str> {
+        if payload.len() > u16::MAX as usize {
+            return Err("ERR_FPGA_BUS_PAYLOAD_TOO_LARGE");
+        }
+        let seq = self.tx_seq;
+        self.tx_seq = self
+            .tx_seq
+            .checked_add(1)
+            .ok_or("ERR_FPGA_BUS_SEQ_OVERFLOW_REKEY_REQUIRED")?;
+
+        let mac = self.compute_bus_mac(opcode, seq, payload);
+        let mut frame = Vec::with_capacity(2 + 1 + 8 + 2 + payload.len() + 16);
+        frame.extend_from_slice(b"\x55\xAA");
+        frame.push(opcode);
+        frame.extend_from_slice(&seq.to_be_bytes());
+        frame.extend_from_slice(&(payload.len() as u16).to_be_bytes());
+        frame.extend_from_slice(payload);
+        frame.extend_from_slice(&mac);
+        Ok(frame)
+    }
+
+    /// Verifica integridad, autenticidad y orden estricto de respuesta desde la FPGA
+    pub fn open_fpga_to_host_frame(&mut self, frame: &[u8]) -> Result<(u8, Vec<u8>), &'static str> {
+        use subtle::ConstantTimeEq;
+        if frame.len() < 29 || &frame[0..2] != b"\x55\xAA" {
+            return Err("ERR_FPGA_BUS_INVALID_HEADER");
+        }
+        let opcode = frame[2];
+        let seq = u64::from_be_bytes(frame[3..11].try_into().unwrap());
+        let payload_len = u16::from_be_bytes(frame[11..13].try_into().unwrap()) as usize;
+
+        if frame.len() != 13 + payload_len + 16 {
+            return Err("ERR_FPGA_BUS_LENGTH_MISMATCH");
+        }
+        if seq != self.rx_expected_seq {
+            return Err("ERR_FPGA_BUS_REPLAY_OR_OUT_OF_ORDER");
+        }
+
+        let payload = &frame[13..13 + payload_len];
+        let recv_mac = &frame[13 + payload_len..];
+        let expected_mac = self.compute_bus_mac(opcode, seq, payload);
+
+        if recv_mac.ct_eq(&expected_mac).unwrap_u8() != 1 {
+            return Err("ERR_FPGA_BUS_MAC_AUTH_FAILED");
+        }
+
+        self.rx_expected_seq = self
+            .rx_expected_seq
+            .checked_add(1)
+            .ok_or("ERR_FPGA_BUS_RX_SEQ_OVERFLOW")?;
+
+        Ok((opcode, payload.to_vec()))
+    }
+}

@@ -75,3 +75,5 @@ pub mod rekey;
 pub mod shield;
 pub mod transport;
 pub mod wire_handshake;
+pub mod transcript_kdf;
+pub mod anti_dos_guard;
