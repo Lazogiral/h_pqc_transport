@@ -1,10 +1,9 @@
-//! Firma Post-Cuantica Basada en Hash (Merkle-WOTS+ SHA-384, V93.0.0)
+//! Firma Post-Cuantica Basada en Hash (Merkle-WOTS+ SHA-384, V96.0.0)
 //! - Indice estrictamente monotono (AtomicU32) que impide reutilizar hojas WOTS+.
-//! - Mezcla automatica con entropia fresca de arranque (HKDF-SHA384) en `keygen` para
-//!   evitar colisiones tras reinicios/cortes de energia, mas constructor persistente
-//!   `keygen_with_persistent_index` para integracion con AntiRollbackStore.
-//! - Mantiene 100% de compatibilidad de firmas publicas con V92.0.0.
+//! - Hedged Boot Entropy (OS CSPRNG + Jitter fisico CPU + Timestamp ns) mediante HKDF-SHA384
+//!   para impedir reutilizacion tras reinicios incluso ante fallo del RNG hardware.
 
+use crate::entropy_mixer::SovereignEntropyMixer;
 use core::sync::atomic::{AtomicU32, Ordering};
 use ring::{
     digest::{digest, SHA384},
@@ -12,6 +11,7 @@ use ring::{
     hmac,
     rand::{SecureRandom, SystemRandom},
 };
+use std::time::{SystemTime, UNIX_EPOCH};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
@@ -33,7 +33,6 @@ pub struct StatefulMerkleHashSigner {
     pub merkle_root: [u8; 48],
 }
 
-/// Alias de compatibilidad con las pruebas y binarios existentes
 pub type StatelessMerkleHashSigner = StatefulMerkleHashSigner;
 
 pub struct StatelessMerkleSignature {
@@ -97,20 +96,28 @@ impl StatefulMerkleHashSigner {
         sha384_pair(&left, &right)
     }
 
-    /// Constructor estandar (compatible con API previa):
-    /// Mezcla `master_seed` con 256 bits de entropia fresca de arranque mediante HKDF-SHA384
-    /// para garantizar que un reinicio de nodo nunca reutilice hojas del mismo arbol Merkle.
+    /// Constructor estandar con Hedged Entropy (OS CSPRNG + Jitter fisico CPU + Timestamp ns)
     pub fn keygen(master_seed: [u8; 32]) -> Self {
-        let mut boot_nonce = [0u8; 32];
-        let mut derived_seed = Zeroizing::new(master_seed);
+        let mut os_nonce = Zeroizing::new([0u8; 32]);
+        let _ = SystemRandom::new().fill(&mut *os_nonce);
+        let cpu_jitter = SovereignEntropyMixer::harvest_cpu_clock_jitter();
+        let boot_ns = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+            .to_le_bytes();
 
-        if SystemRandom::new().fill(&mut boot_nonce).is_ok() {
-            let salt = Salt::new(HKDF_SHA384, &boot_nonce);
-            let prk = salt.extract(&master_seed);
-            let info = [b"HPQC-NEXUS-V93-WOTS-BOOT-EPOCH".as_slice()];
-            if let Ok(okm) = prk.expand(&info, KeyLen32) {
-                let _ = okm.fill(&mut *derived_seed);
-            }
+        let mut salt_material = Zeroizing::new(Vec::with_capacity(32 + 48 + 16));
+        salt_material.extend_from_slice(&*os_nonce);
+        salt_material.extend_from_slice(&*cpu_jitter);
+        salt_material.extend_from_slice(&boot_ns);
+
+        let mut derived_seed = Zeroizing::new(master_seed);
+        let salt = Salt::new(HKDF_SHA384, &salt_material);
+        let prk = salt.extract(&master_seed);
+        let info = [b"HPQC-NEXUS-V96-WOTS-HEDGED-BOOT".as_slice()];
+        if let Ok(okm) = prk.expand(&info, KeyLen32) {
+            let _ = okm.fill(&mut *derived_seed);
         }
 
         let root = Self::compute_subtree_root(&derived_seed, 0, TREE_HEIGHT);
@@ -121,9 +128,7 @@ impl StatefulMerkleHashSigner {
         }
     }
 
-    /// Constructor persistente para acoplamiento con AntiRollbackStore / NVRAM:
-    /// Mantiene la raiz determinista de `master_seed` y reanuda estrictamente desde
-    /// `persisted_next_leaf` (que debe haber sido incrementado y flusheado antes de firmar).
+    /// Constructor persistente para acoplamiento con AntiRollbackStore / NVRAM
     pub fn keygen_with_persistent_index(
         master_seed: [u8; 32],
         persisted_next_leaf: u32,
@@ -140,7 +145,6 @@ impl StatefulMerkleHashSigner {
         })
     }
 
-    /// Devuelve el siguiente indice de hoja reservado (util para persistir antes de firmar)
     pub fn current_leaf_index(&self) -> u32 {
         self.next_leaf_index.load(Ordering::SeqCst)
     }
@@ -165,7 +169,6 @@ impl StatefulMerkleHashSigner {
     }
 
     pub fn sign_stateless(&self, message: &[u8]) -> Result<StatelessMerkleSignature, &'static str> {
-        // Reserva atomica estricta antes de derivar cualquier secreto WOTS+
         let leaf_idx_u32 = self.next_leaf_index.fetch_add(1, Ordering::SeqCst);
         let leaf_index = leaf_idx_u32 as usize;
         if leaf_index >= TREE_LEAVES {

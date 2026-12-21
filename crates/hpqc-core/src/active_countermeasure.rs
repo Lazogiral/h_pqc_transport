@@ -100,10 +100,12 @@ pub fn evaluate_permuted_dual_share_em_shield(
 }
 
 /// 3. Quorum Algebraico Triple Anti-Clock-Glitching + Contraofensiva Honeytoken
+/// Discriminantes con distancia de Hamming maxima (32 bits invertidos) contra bit-flips
+#[repr(u32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GlitchCountermeasureVerdict {
-    AuthenticKeyReleased([u8; 32]),
-    GlitchDetectedHoneytokenDeployed([u8; 32]),
+    AuthenticKeyReleased([u8; 32]) = 0x5A5A_A5A5,
+    GlitchDetectedHoneytokenDeployed([u8; 32]) = 0xA5A5_5A5A,
 }
 
 #[inline(never)]
@@ -133,7 +135,12 @@ pub fn verify_triple_algebraic_quorum_or_poison(
     }
     fence(Ordering::SeqCst);
 
-    if black_box(acc) == EXPECTED_SUM {
+    // Doble verificacion redundante (directa e inversa) para bloquear saltos de instruccion
+    let sum_forward_ok = black_box(acc) == EXPECTED_SUM;
+    fence(Ordering::SeqCst);
+    let sum_inverse_ok = black_box(!acc) == !EXPECTED_SUM;
+
+    if sum_forward_ok && sum_inverse_ok {
         GlitchCountermeasureVerdict::AuthenticKeyReleased(*real_key)
     } else {
         // Contraofensiva activa: purgar la clave real y entregar un Honeytoken rastreable envenenado

@@ -1,7 +1,8 @@
-//! Guardia Anti-DoS y Filtro de Admision de Enlace para DTN y Quórum TSS (V93.0.0)
+//! Guardia Anti-DoS y Filtro de Admision de Enlace para DTN y Quórum TSS (V96.0.0)
 //! - Filtra paquetes corruptos por ruido de canal o spam externo antes de ejecutar
 //!   operaciones costosas de curva eliptica o disparar purgas criticas de RAM.
-//! - Aplica limitacion de tasa (rate-limiting) acotada por emisor para evitar inundacion DTN.
+//! - Token Bucket continuo de memoria fija (cero asignaciones en heap) que elimina
+//!   el ataque de rafaga en frontera de ventana (boundary burst).
 
 use ring::hmac;
 use subtle::ConstantTimeEq;
@@ -24,7 +25,7 @@ impl LinkAdmissionFilter {
     pub fn compute_admission_tag(&self, sender_id: u32, epoch: u64, payload: &[u8]) -> [u8; 16] {
         let key = hmac::Key::new(hmac::HMAC_SHA384, &*self.link_auth_key);
         let mut ctx = hmac::Context::with_key(&key);
-        ctx.update(b"HPQC-LINK-ADMISSION-V93\x00");
+        ctx.update(b"HPQC-LINK-ADMISSION-V96\x00");
         ctx.update(&sender_id.to_be_bytes());
         ctx.update(&epoch.to_be_bytes());
         ctx.update(&(payload.len() as u32).to_be_bytes());
@@ -36,7 +37,6 @@ impl LinkAdmissionFilter {
     }
 
     /// Verifica en tiempo constante si un paquete pertenece autenticamente a la red tactica.
-    /// Si retorna `false`, debe descartarse como ruido/spam SIN purgar el ColdBootRamSentinel.
     pub fn should_admit_packet(
         &self,
         sender_id: u32,
@@ -53,67 +53,102 @@ impl LinkAdmissionFilter {
 }
 
 #[derive(Clone, Copy, Default)]
-struct PeerBucket {
+struct TokenBucketSlot {
     active: bool,
     peer_id: u32,
-    window_id: u64,
-    packet_count: u32,
+    last_tick: u64,
+    /// Tokens escalados por 1000 (mili-tokens) para aritmetica entera exacta sin flotantes
+    milli_tokens: u64,
 }
 
-/// Limitador de tasa con memoria fija (cero asignaciones en heap) para proteger colas DTN y TSS.
+/// Limitador Token Bucket continuo de memoria fija (cero heap, inmune a boundary bursts)
+pub struct TokenBucketPeerLimiter {
+    buckets: [TokenBucketSlot; MAX_TRACKED_PEERS],
+    capacity_tokens: u32,
+    refill_tokens_per_tick: u32,
+}
+
+impl TokenBucketPeerLimiter {
+    pub const fn new(capacity_tokens: u32, refill_tokens_per_tick: u32) -> Self {
+        Self {
+            buckets: [TokenBucketSlot {
+                active: false,
+                peer_id: 0,
+                last_tick: 0,
+                milli_tokens: 0,
+            }; MAX_TRACKED_PEERS],
+            capacity_tokens,
+            refill_tokens_per_tick,
+        }
+    }
+
+    /// Consume 1 token para `peer_id` en el instante monotono `now_tick`, reponiendo
+    /// tokens de forma continua segun `(now_tick - last_tick) * refill_tokens_per_tick`.
+    pub fn try_consume(&mut self, peer_id: u32, now_tick: u64) -> Result<(), &'static str> {
+        if self.capacity_tokens == 0 {
+            return Err("ERR_RATE_LIMIT_ZERO_QUOTA");
+        }
+        let max_milli = (self.capacity_tokens as u64) * 1000;
+
+        // 1. Buscar cubeta activa del emisor
+        for slot in self.buckets.iter_mut() {
+            if slot.active && slot.peer_id == peer_id {
+                let elapsed = now_tick.saturating_sub(slot.last_tick);
+                let added = elapsed
+                    .saturating_mul(self.refill_tokens_per_tick as u64)
+                    .saturating_mul(1000);
+                slot.milli_tokens = slot.milli_tokens.saturating_add(added).min(max_milli);
+                slot.last_tick = now_tick;
+
+                if slot.milli_tokens < 1000 {
+                    return Err("ERR_DOS_PEER_RATE_LIMIT_EXCEEDED");
+                }
+                slot.milli_tokens -= 1000;
+                return Ok(());
+            }
+        }
+
+        // 2. Asignar cubeta libre o reciclar la cubeta mas inactiva
+        let mut target_idx: Option<usize> = None;
+        let mut oldest_tick = u64::MAX;
+        for (idx, slot) in self.buckets.iter().enumerate() {
+            if !slot.active {
+                target_idx = Some(idx);
+                break;
+            }
+            if slot.last_tick < oldest_tick {
+                oldest_tick = slot.last_tick;
+                target_idx = Some(idx);
+            }
+        }
+
+        if let Some(idx) = target_idx {
+            self.buckets[idx] = TokenBucketSlot {
+                active: true,
+                peer_id,
+                last_tick: now_tick,
+                milli_tokens: max_milli.saturating_sub(1000),
+            };
+            return Ok(());
+        }
+
+        Err("ERR_DOS_PEER_TABLE_SATURATED")
+    }
+}
+
+/// Wrapper de compatibilidad 100% con V93/V95 usando Token Bucket continuo bajo el capo
 pub struct BoundedPeerRateLimiter {
-    buckets: [PeerBucket; MAX_TRACKED_PEERS],
-    max_packets_per_window: u32,
+    inner: TokenBucketPeerLimiter,
 }
 
 impl BoundedPeerRateLimiter {
     pub const fn new(max_packets_per_window: u32) -> Self {
         Self {
-            buckets: [PeerBucket {
-                active: false,
-                peer_id: 0,
-                window_id: 0,
-                packet_count: 0,
-            }; MAX_TRACKED_PEERS],
-            max_packets_per_window,
+            inner: TokenBucketPeerLimiter::new(max_packets_per_window, max_packets_per_window),
         }
     }
 
-    /// Evalua si `peer_id` tiene cuota disponible en `current_window_id`.
     pub fn check_and_record(&mut self, peer_id: u32, current_window_id: u64) -> Result<(), &'static str> {
-        if self.max_packets_per_window == 0 {
-            return Err("ERR_RATE_LIMIT_ZERO_QUOTA");
-        }
-
-        // 1. Buscar si el emisor ya tiene una cubeta activa
-        for bucket in self.buckets.iter_mut() {
-            if bucket.active && bucket.peer_id == peer_id {
-                if bucket.window_id != current_window_id {
-                    bucket.window_id = current_window_id;
-                    bucket.packet_count = 1;
-                    return Ok(());
-                }
-                if bucket.packet_count >= self.max_packets_per_window {
-                    return Err("ERR_DOS_PEER_RATE_LIMIT_EXCEEDED");
-                }
-                bucket.packet_count += 1;
-                return Ok(());
-            }
-        }
-
-        // 2. Asignar una cubeta libre o reciclar una de una ventana antigua
-        for bucket in self.buckets.iter_mut() {
-            if !bucket.active || bucket.window_id < current_window_id {
-                *bucket = PeerBucket {
-                    active: true,
-                    peer_id,
-                    window_id: current_window_id,
-                    packet_count: 1,
-                };
-                return Ok(());
-            }
-        }
-
-        Err("ERR_DOS_PEER_TABLE_SATURATED")
+        self.inner.try_consume(peer_id, current_window_id)
     }
 }
