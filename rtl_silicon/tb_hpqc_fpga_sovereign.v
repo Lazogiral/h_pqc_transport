@@ -5,7 +5,11 @@ module tb_hpqc_fpga_sovereign;
     reg tamper = 0, photon = 0, thermal = 0, vdd_crit_n = 1, vdd_warn_n = 1;
     wire [63:0] comms_data; wire comms_valid; wire [63:0] sca_bus; wire [63:0] sca_comp; wire zeroized;
 
-    hpqc_fpga_top #(.CLK_FREQ_HZ(1_000_000), .BAUD_RATE(100_000)) dut (
+    hpqc_fpga_top #(
+        .CLK_FREQ_HZ(1_000_000),
+        .BAUD_RATE(100_000),
+        .DEVICE_FACTORY_KEY(128'hA3F19C4B28E705D6_71C8E4A93B52F019)
+    ) dut (
         .clk(clk), .rst_n(rst_n), .uart_rx_pin(uart_rx), .uart_tx_pin(uart_tx),
         .chassis_tamper_in(tamper), .photon_sensor_hit(photon), .thermal_shock_alarm(thermal),
         .vdd_critical_drop_n(vdd_crit_n), .vdd_brownout_warning_n(vdd_warn_n),

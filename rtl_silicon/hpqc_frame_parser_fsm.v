@@ -1,6 +1,6 @@
 module hpqc_frame_parser_fsm #(
     parameter integer INTER_BYTE_TIMEOUT_TICKS = 50_000,
-    parameter [127:0] DEVICE_FACTORY_KEY = 128'hA3F19C4B28E705D6_71C8E4A93B52F019
+    parameter [127:0] DEVICE_FACTORY_KEY = 128'd0
 )(
     input  wire         clk,
     input  wire         rst_n,
@@ -14,6 +14,8 @@ module hpqc_frame_parser_fsm #(
     output wire         key_provisioned_out,
     output reg          parser_alarm_drop
 );
+    localparam factory_key_configured = (DEVICE_FACTORY_KEY != 128'd0);
+
     reg [3:0]   state;
     reg [15:0]  timeout_cnt;
     reg [7:0]   declared_len;
@@ -29,7 +31,6 @@ module hpqc_frame_parser_fsm #(
     reg [127:0] session_mac_key;
     reg         key_provisioned;
 
-    // Registros de segmentacion (pipeline) para cumplir timing > 18 MHz en Lattice iCE40
     reg         mac_ok_reg;
     reg         seq_ok_reg;
 
@@ -138,7 +139,7 @@ module hpqc_frame_parser_fsm #(
                         end else byte_idx <= byte_idx + 8'd1;
                     end
                     4'd7: if (rx_byte == 8'h55) begin
-                        mac_ok_reg <= (recv_mac == expected_mac);
+                        mac_ok_reg <= (recv_mac == expected_mac) && factory_key_configured;
                         seq_ok_reg <= (!seq_initialized || (seq_acc > highest_seq));
                         state <= 4'd8;
                     end else begin
@@ -146,7 +147,7 @@ module hpqc_frame_parser_fsm #(
                         state <= 4'd0;
                     end
                     4'd8: begin
-                        if (rx_byte == 8'hAA && mac_ok_reg && seq_ok_reg) begin
+                        if (rx_byte == 8'hAA && mac_ok_reg && seq_ok_reg && factory_key_configured) begin
                             if (!key_provisioned && (cmd_out == 8'h03) && (declared_len == 8'd0)) begin
                                 seq_initialized <= 1'b1;
                                 highest_seq <= seq_acc;

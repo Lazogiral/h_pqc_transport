@@ -1,7 +1,7 @@
 module hpqc_fpga_top #(
     parameter integer CLK_FREQ_HZ = 50_000_000,
     parameter integer BAUD_RATE   = 115_200,
-    parameter [127:0] DEVICE_FACTORY_KEY = 128'hA3F19C4B28E705D6_71C8E4A93B52F019
+    parameter [127:0] DEVICE_FACTORY_KEY = 128'd0
 )(
     input  wire clk, input wire rst_n, input wire uart_rx_pin, output wire uart_tx_pin,
     input  wire chassis_tamper_in, input wire photon_sensor_hit, input wire thermal_shock_alarm,

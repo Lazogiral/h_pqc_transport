@@ -233,3 +233,48 @@ fn test_v98_6_tss_guarded_drops_channel_noise_without_false_ram_purge() {
     .unwrap();
     assert_eq!(sig.len(), 64);
 }
+
+#[test]
+fn test_v99_7_tme_unique_nonce_per_overwrite_at_same_physical_address() {
+    use hpqc_core::tme_ram_encryption::TmeMemoryController;
+
+    let tme = TmeMemoryController::new([0x3Au8; 32]);
+    let phys_addr = 0xFFFF_8000_0020_1000;
+
+    // Sobrescribir dos veces la MISMA direccion fisica debe generar nonces y ciphertexts distintos
+    let line1 = tme.store_authenticated_to_ram(phys_addr, &[0x11u8; 32]);
+    let line2 = tme.store_authenticated_to_ram(phys_addr, &[0x11u8; 32]);
+
+    assert_ne!(
+        line1.write_generation, line2.write_generation,
+        "Cada escritura en la misma direccion debe avanzar write_generation"
+    );
+    assert_ne!(
+        line1.ciphertext, line2.ciphertext,
+        "Reutilizacion de nonce AES-GCM detectada al sobrescribir misma direccion fisica"
+    );
+
+    assert_eq!(tme.load_authenticated_from_ram(phys_addr, &line1).unwrap(), [0x11u8; 32]);
+    assert_eq!(tme.load_authenticated_from_ram(phys_addr, &line2).unwrap(), [0x11u8; 32]);
+}
+
+#[test]
+fn test_v99_8_rtl_verilog_has_no_hardcoded_default_factory_key() {
+    let top = std::fs::read_to_string("rtl_silicon/hpqc_fpga_top.v").unwrap();
+    let fsm = std::fs::read_to_string("rtl_silicon/hpqc_frame_parser_fsm.v").unwrap();
+
+    assert!(top.contains("parameter [127:0] DEVICE_FACTORY_KEY = 128'd0"));
+    assert!(fsm.contains("parameter [127:0] DEVICE_FACTORY_KEY = 128'd0"));
+    assert!(fsm.contains("factory_key_configured"));
+    assert!(!top.contains("A3F19C4B28E705D6"));
+    assert!(!fsm.contains("A3F19C4B28E705D6"));
+}
+
+#[test]
+fn test_v99_9_pinned_secret_box_strict_swap_or_mlock_verification() {
+    use h_pqc_transport::memory_guard::PinnedSecretBox;
+
+    let strict_box = PinnedSecretBox::try_from_slice_strict(b"CLAVE_PRIVADA_MLDSA87_ESTRICTO")
+        .expect("Debe aprobar cuando mlock esta activo o swap=0");
+    assert_eq!(strict_box.as_bytes(), b"CLAVE_PRIVADA_MLDSA87_ESTRICTO");
+}

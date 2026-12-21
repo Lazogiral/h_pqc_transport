@@ -1,6 +1,10 @@
-//! Defensa SCA "Piedra Negra" (V42.0.0):
-//! 1. Capa Logica: Enmascaramiento Aritmetico Modular (k + m mod 256) con rotacion de mascara.
+//! Defensa SCA "Piedra Negra" (V99.0.0):
+//! 1. Capa Logica: Enmascaramiento Aritmetico Modular (k + m mod 256) con rotacion de mascara
+//!    y borrado volátil inmediato (`zeroize`) de vistas temporales en pila.
 //! 2. Capa Electrica: Carga fantasma balanceada + instrucciones dummy sin saltos condicionales.
+
+use core::sync::atomic::{compiler_fence, Ordering};
+use zeroize::Zeroize;
 
 #[derive(Clone, zeroize::Zeroize, zeroize::ZeroizeOnDrop)]
 pub struct ArithmeticMaskedRegister32 {
@@ -39,7 +43,7 @@ impl ArithmeticMaskedRegister32 {
     }
 
     /// Ejecuta la operacion critica rodeada de instrucciones dummy y carga fantasma balanceada
-    /// para romper la alineacion temporal en el osciloscopio DPA.
+    /// y destruye `key_view` en la pila inmediatamente despues de operar.
     #[inline(never)]
     pub fn compute_with_active_power_blinding<F>(
         &mut self,
@@ -58,10 +62,13 @@ impl ArithmeticMaskedRegister32 {
             phantom_acc = core::hint::black_box(phantom_acc.rotate_left(7) ^ pattern);
         }
 
-        // Fase 2: Rotar mascara antes de operar y ejecutar funcion critica en tiempo constante
+        // Fase 2: Rotar mascara antes de operar, ejecutar funcion critica y borrar vista en pila
         self.refresh_mask_in_place(refresh_delta);
-        let key_view = self.unmask_constant_time();
+        let mut key_view = self.unmask_constant_time();
         let result = op(&key_view);
+        key_view.zeroize();
+        core::hint::black_box(&key_view);
+        compiler_fence(Ordering::SeqCst);
 
         // Fase 3: Carga fantasma posterior complementaria para aplanar la traza de salida
         let post_rounds = 32 - dummy_rounds;
