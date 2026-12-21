@@ -1,23 +1,23 @@
 //! Cifrado de Memoria en Tiempo Real (TME/SME - Capa A, V99.0.0)
 //! Cifra y autentica cada linea de cache de 32B con AES-256-GCM ligado a la direccion fisica
-//! y a un contador monotono de escritura (`write_generation`) que impide colisiones de nonce
-//! al sobrescribir la misma direccion fisica multiples veces.
+//! y a un contador monotono de escritura (`write_generation`, AtomicU32 compatible con 32/64 bits)
+//! que impide colisiones de nonce al sobrescribir la misma direccion fisica multiples veces.
 
 use aes_gcm::{
     aead::{AeadInPlace, KeyInit},
     Aes256Gcm, Nonce, Tag,
 };
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicU32, Ordering};
 
 #[derive(zeroize::Zeroize, zeroize::ZeroizeOnDrop)]
 pub struct TmeMemoryController {
     cpu_register_key: [u8; 32],
     #[zeroize(skip)]
-    write_epoch_counter: AtomicU64,
+    write_epoch_counter: AtomicU32,
 }
 
 pub struct TmeAuthenticatedLine {
-    pub write_generation: u64,
+    pub write_generation: u32,
     pub ciphertext: [u8; 32],
     pub integrity_tag: [u8; 16],
 }
@@ -26,23 +26,23 @@ impl TmeMemoryController {
     pub fn new(cpu_register_key: [u8; 32]) -> Self {
         Self {
             cpu_register_key,
-            write_epoch_counter: AtomicU64::new(1),
+            write_epoch_counter: AtomicU32::new(1),
         }
     }
 
-    /// Construye un Nonce unico de 96 bits: [32 bits bajos de write_generation | 64 bits de phys_addr]
-    fn build_unique_addr_nonce(phys_addr: u64, write_generation: u64) -> [u8; 12] {
+    /// Construye un Nonce unico de 96 bits: [32 bits write_generation | 64 bits phys_addr]
+    fn build_unique_addr_nonce(phys_addr: u64, write_generation: u32) -> [u8; 12] {
         let mut nonce = [0u8; 12];
-        nonce[..4].copy_from_slice(&(write_generation as u32).to_be_bytes());
+        nonce[..4].copy_from_slice(&write_generation.to_be_bytes());
         nonce[4..12].copy_from_slice(&phys_addr.to_be_bytes());
         nonce
     }
 
-    /// Construye AAD autenticado de 16 bytes: [64 bits write_generation | 64 bits phys_addr]
-    fn build_authenticated_aad(phys_addr: u64, write_generation: u64) -> [u8; 16] {
-        let mut aad = [0u8; 16];
-        aad[..8].copy_from_slice(&write_generation.to_be_bytes());
-        aad[8..16].copy_from_slice(&phys_addr.to_be_bytes());
+    /// Construye AAD autenticado de 12 bytes: [32 bits write_generation | 64 bits phys_addr]
+    fn build_authenticated_aad(phys_addr: u64, write_generation: u32) -> [u8; 12] {
+        let mut aad = [0u8; 12];
+        aad[..4].copy_from_slice(&write_generation.to_be_bytes());
+        aad[4..12].copy_from_slice(&phys_addr.to_be_bytes());
         aad
     }
 
