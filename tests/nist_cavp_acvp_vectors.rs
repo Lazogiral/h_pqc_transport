@@ -1,3 +1,4 @@
+use curve25519_dalek::montgomery::MontgomeryPoint;
 use h_pqc_transport::{
     handshake::HybridNodeIdentity,
     keystore::EncryptedKeystore,
@@ -8,7 +9,6 @@ use pqcrypto_traits::kem::{Ciphertext, PublicKey as KemPk, SharedSecret};
 use pqcrypto_traits::sign::{DetachedSignature, PublicKey as SignPk};
 use ring::{
     aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM},
-    agreement::{self, UnparsedPublicKey, X25519},
     digest::{digest, SHA384},
     hmac, pbkdf2,
 };
@@ -170,20 +170,26 @@ fn cavp_05_nist_fips204_mldsa87_acvp_siggen_and_sigver_modifications() {
 
 #[test]
 fn cavp_06_nist_sp800_186_x25519_rfc7748_official_vector() {
-    // Vector Oficial RFC 7748 Seccion 6.1 (X25519)
-    let alice_sk_bytes =
+    // Vector Oficial RFC 7748 Seccion 6.1 / NIST SP 800-186 (X25519)
+    let alice_sk_vec =
         decode_hex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a");
-    let bob_pk_bytes =
+    let bob_pk_vec =
         decode_hex("de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f");
     let expected_shared =
         decode_hex("4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742");
 
-    let alice_sk = agreement::PrivateKey::from_private_key(&X25519, &alice_sk_bytes).unwrap();
-    let bob_pk = UnparsedPublicKey::new(&X25519, &bob_pk_bytes);
+    let mut sk_bytes = [0u8; 32];
+    sk_bytes.copy_from_slice(&alice_sk_vec);
 
-    let shared = agreement::agree(&alice_sk, &bob_pk, |ss| ss.to_vec()).unwrap();
+    let mut pk_bytes = [0u8; 32];
+    pk_bytes.copy_from_slice(&bob_pk_vec);
+
+    let bob_point = MontgomeryPoint(pk_bytes);
+    let shared_point = bob_point.mul_clamped(sk_bytes);
+
     assert_eq!(
-        shared, expected_shared,
+        shared_point.0.as_slice(),
+        expected_shared.as_slice(),
         "Fallo vector oficial NIST SP 800-186 / RFC 7748 X25519"
     );
 }
