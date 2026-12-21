@@ -3,6 +3,7 @@ use crate::handshake::{
 };
 use crate::obfuscator::{WireObfuscator, OBFUSCATED_INNER_MTU};
 use crate::shield::AeadEngine;
+use crate::transcript_kdf::HandshakeTranscript;
 use crate::transport::WIRE_MTU;
 use ring::hmac;
 use ring::rand::{SecureRandom, SystemRandom};
@@ -22,11 +23,35 @@ const SUB_CLIENT_AUTH_KEM: u8 = 0x01;
 const SUB_SERVER_AUTH_CONFIRM: u8 = 0x02;
 const SUB_CLIENT_AUTH_ACK: u8 = 0x03;
 
-const HANDSHAKE_FRAG_HEADER: usize = 12; // [1B type][1B subtype][4B sess][2B idx][2B data_total][2B fec_total]
-const MAX_HANDSHAKE_FRAG_PAYLOAD: usize = OBFUSCATED_INNER_MTU - HANDSHAKE_FRAG_HEADER; // 980B
+const HANDSHAKE_FRAG_HEADER: usize = 12;
+const MAX_HANDSHAKE_FRAG_PAYLOAD: usize = OBFUSCATED_INNER_MTU - HANDSHAKE_FRAG_HEADER;
 const COOKIE_TTL_SECS: u64 = 15;
 
-/// Caché Anti-Replay que impide reutilizar un `client_nonce` dentro del TTL de la Cookie
+fn build_session_bound_transcript(
+    session_id: u32,
+    client_nonce: &[u8; 16],
+    server_nonce: &[u8; 16],
+    init_ed_pk: &[u8],
+    init_mldsa_pk: &[u8],
+    resp_ed_pk: &[u8],
+    resp_mldsa_pk: &[u8],
+    init_x25519_pk: &[u8],
+    init_mlkem_pk: &[u8],
+    resp_x25519_pk: &[u8],
+    mlkem_ct: &[u8],
+) -> [u8; 48] {
+    let mut tx = HandshakeTranscript::new("HPQC-NEXUS-V98.0.0-UDP-WIRE");
+    tx.append_message(b"SESSION_ID", &session_id.to_be_bytes());
+    tx.append_message(b"CLIENT_NONCE", client_nonce);
+    tx.append_message(b"SERVER_NONCE", server_nonce);
+    tx.append_message(b"INIT_ED25519_PK", init_ed_pk);
+    tx.append_message(b"INIT_MLDSA87_PK", init_mldsa_pk);
+    tx.append_message(b"RESP_ED25519_PK", resp_ed_pk);
+    tx.append_message(b"RESP_MLDSA87_PK", resp_mldsa_pk);
+    tx.append_ephemeral_keys(init_mlkem_pk, init_x25519_pk, mlkem_ct, resp_x25519_pk);
+    tx.finalize_hash()
+}
+
 pub struct HandshakeReplayCache {
     seen_nonces: Mutex<HashMap<[u8; 16], Instant>>,
 }
@@ -113,8 +138,6 @@ impl StatelessCookieManager {
     }
 }
 
-/// Genera N fragmentos de datos + 2 paquetes de paridad FEC entrelazada (P_even y P_odd).
-/// Permite reconstruir en O(1) hasta 2 paquetes consecutivos perdidos por jamming/interferencia RF.
 fn fragment_obfuscated_blob(
     obfuscator: &WireObfuscator,
     subtype: u8,
@@ -135,9 +158,6 @@ fn fragment_obfuscated_blob(
         data_blocks.push(blk);
     }
 
-    // Paridad Entrelazada:
-    // parity_even = XOR de bloques pares (0, 2, 4, ...)
-    // parity_odd  = XOR de bloques impares (1, 3, 5, ...)
     let mut parity_even = Zeroizing::new([0u8; MAX_HANDSHAKE_FRAG_PAYLOAD]);
     let mut parity_odd = Zeroizing::new([0u8; MAX_HANDSHAKE_FRAG_PAYLOAD]);
 
@@ -174,7 +194,6 @@ fn fragment_obfuscated_blob(
     Ok(out)
 }
 
-/// Reconstrucción FEC O(1): recupera 1 pérdida cualquiera o 2 pérdidas consecutivas (1 par + 1 impar)
 fn try_fec_reconstruct(
     frags: &mut BTreeMap<u16, Zeroizing<Vec<u8>>>,
     data_total: u16,
@@ -193,7 +212,6 @@ fn try_fec_reconstruct(
         }
     }
 
-    // Recuperar bloque par faltante usando parity_even (idx == data_total)
     if missing_even.len() == 1 {
         let m = missing_even[0];
         if let Some(p_even) = frags.get(&data_total) {
@@ -212,7 +230,6 @@ fn try_fec_reconstruct(
         }
     }
 
-    // Recuperar bloque impar faltante usando parity_odd (idx == data_total + 1)
     if missing_odd.len() == 1 {
         let m = missing_odd[0];
         if let Some(p_odd) = frags.get(&(data_total + 1)) {
@@ -334,7 +351,6 @@ async fn receive_assembled_obfuscated_blob(
 pub struct WireHandshake;
 
 impl WireHandshake {
-    /// CLIENTE (Initiator): Handshake Anti-DPI con retransmisión exponencial ante pérdida UDP
     pub async fn connect_over_udp(
         socket: &UdpSocket,
         server_addr: SocketAddr,
@@ -353,7 +369,6 @@ impl WireHandshake {
 
         let init_session = HybridInitiatorSession::initiate();
 
-        // VUELO 1: ClientHello ofuscado (992B -> 1024B) con reintentos ante pérdida UDP
         let mut inner_hello = Zeroizing::new([0u8; OBFUSCATED_INNER_MTU]);
         rng.fill(&mut *inner_hello).map_err(|_| "ERR_RNG")?;
         inner_hello[0] = MSG_CLIENT_HELLO;
@@ -363,17 +378,19 @@ impl WireHandshake {
 
         let cloaked_hello = obfuscator.cloak_packet(&inner_hello)?;
         let mut retry_buf = [0u8; WIRE_MTU];
-        let mut server_nonce = [0u8; 16]; let mut cookie = Vec::new();
+        let mut server_nonce = [0u8; 16];
+        let mut cookie = Vec::new();
 
         for attempt in 0..4u32 {
             socket.send_to(&cloaked_hello, server_addr).await.map_err(|_| "ERR_SEND_HELLO")?;
-            let wait_ms = 300 * (1 << attempt); // Backoff: 300ms, 600ms, 1200ms, 2400ms
+            let wait_ms = 300 * (1 << attempt);
 
             if let Ok(Ok((n, addr))) = timeout(Duration::from_millis(wait_ms), socket.recv_from(&mut retry_buf)).await {
                 if addr == server_addr && n == WIRE_MTU {
                     if let Ok(inner_retry) = obfuscator.uncloak_packet(&retry_buf) {
                         if inner_retry[0] == MSG_SERVER_RETRY {
-                            server_nonce.copy_from_slice(&inner_retry[1..17]); cookie = inner_retry[17..73].to_vec();
+                            server_nonce.copy_from_slice(&inner_retry[1..17]);
+                            cookie = inner_retry[17..73].to_vec();
                             break;
                         }
                     }
@@ -384,7 +401,6 @@ impl WireHandshake {
             return Err("ERR_HANDSHAKE_NO_RETRY_RESPONSE");
         }
 
-        // VUELO 3: Enviar Cookie + Identidad + ML-KEM-1024 con retransmisión ante pérdida UDP
         let mut client_blob = Zeroizing::new(Vec::new());
         push_len_prefixed(&mut client_blob, &client_nonce);
         push_len_prefixed(&mut client_blob, &server_nonce);
@@ -402,7 +418,7 @@ impl WireHandshake {
                 socket.send_to(frag, server_addr).await.map_err(|_| "ERR_SEND_CLIENT_KEM")?;
             }
 
-            let wait_ms = 500 * (1 << attempt); // Backoff: 500ms, 1000ms, 2000ms, 4000ms
+            let wait_ms = 500 * (1 << attempt);
             if let Ok(Ok((resp_addr, blob))) = timeout(
                 Duration::from_millis(wait_ms),
                 receive_assembled_obfuscated_blob(socket, obfuscator, SUB_SERVER_AUTH_CONFIRM, session_id),
@@ -424,9 +440,10 @@ impl WireHandshake {
         let srv_ed_sig = read_len_prefixed(&server_blob, &mut cur)?;
         let srv_mldsa_sig = read_len_prefixed(&server_blob, &mut cur)?;
 
-        let mut sb = [0u8; 32]; sb[..16].copy_from_slice(&client_nonce); sb[16..].copy_from_slice(&server_nonce);
-        let bound_transcript = HybridNodeIdentity::build_bound_transcript(
-            &sb,
+        let bound_transcript = build_session_bound_transcript(
+            session_id,
+            &client_nonce,
+            &server_nonce,
             &local_id.ed25519_pk_bytes,
             &local_id.mldsa_pk_bytes,
             expected_server_ed_pk,
@@ -451,7 +468,6 @@ impl WireHandshake {
             return Err("ERR_SERVER_HYBRID_SIGNATURE_INVALID");
         }
 
-        // VUELO 5: Confirmación mutua con doble envío táctico anti-pérdida
         let client_sig = local_id.sign_transcript(&bound_transcript);
         let mut auth_ack_blob = Zeroizing::new(Vec::new());
         push_len_prefixed(&mut auth_ack_blob, &client_sig.ed25519_sig);
@@ -469,8 +485,7 @@ impl WireHandshake {
         Ok(AeadEngine::initialize(tx_key, rx_key))
     }
 
-    /// SERVIDOR (Responder): Anti-DPI + Anti-DDoS Stateless + Anti-Replay Cache + Zero-Trust ACL
-    pub async fn accept_over_udp(
+        pub async fn accept_over_udp(
         socket: &UdpSocket,
         local_id: &HybridNodeIdentity,
         cookie_mgr: &StatelessCookieManager,
@@ -481,7 +496,6 @@ impl WireHandshake {
         let rng = SystemRandom::new();
         let mut wire_buf = [0u8; WIRE_MTU];
 
-        // 1. Esperar ClientHello desenmascarado (ignora ruido externo sin revelar el servicio)
         let (peer_addr, session_id) = loop {
             let (n, addr) = socket.recv_from(&mut wire_buf).await.map_err(|_| "ERR_RECV_HELLO")?;
             if n != WIRE_MTU {
@@ -496,7 +510,8 @@ impl WireHandshake {
                 let mut client_nonce = [0u8; 16];
                 client_nonce.copy_from_slice(&inner[5..21]);
 
-                let mut server_nonce = [0u8; 16]; rng.fill(&mut server_nonce).map_err(|_| "ERR_RNG")?;
+                let mut server_nonce = [0u8; 16];
+                rng.fill(&mut server_nonce).map_err(|_| "ERR_RNG")?;
                 let cookie = cookie_mgr.generate_cookie(addr, &client_nonce, &server_nonce);
                 let mut inner_retry = Zeroizing::new([0u8; OBFUSCATED_INNER_MTU]);
                 rng.fill(&mut *inner_retry).map_err(|_| "ERR_RNG")?;
@@ -510,7 +525,6 @@ impl WireHandshake {
             }
         };
 
-        // 2. Recibir ClientAuthKEM ofuscado y validar Cookie + Nonce Replay + Lista Blanca
         let (addr2, client_blob) =
             receive_assembled_obfuscated_blob(socket, obfuscator, SUB_CLIENT_AUTH_KEM, session_id).await?;
         if addr2 != peer_addr {
@@ -535,26 +549,23 @@ impl WireHandshake {
             return Err("ERR_INVALID_OR_EXPIRED_COOKIE");
         }
 
-        // DEFENSA ANTI-REPLAY: Bloquea repetición de Vuelo 3 dentro de los 15s de validez de Cookie
         if !replay_cache.check_and_insert(client_nonce) {
             return Err("ERR_HANDSHAKE_NONCE_REPLAY_DETECTED");
         }
 
-        // DEFENSA ZERO-TRUST: Verificar NodeID en lista blanca ANTES de gastar CPU en PQC
         let peer_node_id = HybridNodeIdentity::compute_node_id(cli_ed_pk, cli_mldsa_pk);
         if !authorized_peers.contains(&peer_node_id) {
             return Err("ERR_UNAUTHORIZED_PEER_IDENTITY");
         }
-            crate::hybrid_downgrade_guard::enforce_strict_hybrid_kem_offer(cli_x25519_pk, cli_mlkem_pk)?;
+        crate::hybrid_downgrade_guard::enforce_strict_hybrid_kem_offer(cli_x25519_pk, cli_mlkem_pk)?;
 
-
-        // 3. Ejecutar KEM Post-Cuántico + ECDHE y firmar transcript
         let (resp_x25519_pk, mlkem_ct, ss_cl, ss_pq) =
             HybridResponderSession::respond(cli_x25519_pk, cli_mlkem_pk)?;
 
-        let mut sb = [0u8; 32]; sb[..16].copy_from_slice(&client_nonce); sb[16..].copy_from_slice(&server_nonce);
-        let bound_transcript = HybridNodeIdentity::build_bound_transcript(
-            &sb,
+        let bound_transcript = build_session_bound_transcript(
+            session_id,
+            &client_nonce,
+            &server_nonce,
             cli_ed_pk,
             cli_mldsa_pk,
             &local_id.ed25519_pk_bytes,
@@ -578,7 +589,6 @@ impl WireHandshake {
             socket.send_to(frag, peer_addr).await.map_err(|_| "ERR_SEND_SERVER_CONFIRM")?;
         }
 
-        // 4. Recibir y verificar Firma Híbrida del Cliente (SUB_CLIENT_AUTH_ACK)
         let (addr3, ack_blob) =
             receive_assembled_obfuscated_blob(socket, obfuscator, SUB_CLIENT_AUTH_ACK, session_id).await?;
         if addr3 != peer_addr {
@@ -595,12 +605,11 @@ impl WireHandshake {
         };
 
         crate::hybrid_downgrade_guard::enforce_strict_hybrid_identity_and_sig(
-           cli_ed_pk,
-           cli_mldsa_pk,
-           cli_ed_sig,
-           cli_mldsa_sig,
+            cli_ed_pk,
+            cli_mldsa_pk,
+            cli_ed_sig,
+            cli_mldsa_sig,
         )?;
-
 
         if !HybridNodeIdentity::verify_transcript(
             cli_ed_pk,

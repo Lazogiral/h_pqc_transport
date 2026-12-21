@@ -139,3 +139,97 @@ fn test_v93_4_anti_dos_link_filter_and_bounded_rate_limiter() {
     // Al avanzar la ventana temporal se renueva la cuota del nodo
     assert!(limiter.check_and_record(101, 2).is_ok());
 }
+
+#[test]
+fn test_v98_5_token_bucket_anti_boundary_burst_and_monotonic_time_warp() {
+    use h_pqc_transport::anti_dos_guard::TokenBucketPeerLimiter;
+
+    // Capacidad maxima = 3 tokens, recarga = 1 token por tick
+    let mut tb = TokenBucketPeerLimiter::new(3, 1);
+
+    // En tick 10 consume los 3 tokens iniciales de rafaga
+    assert!(tb.try_consume_strict_monotonic(7, 10).is_ok());
+    assert!(tb.try_consume_strict_monotonic(7, 10).is_ok());
+    assert!(tb.try_consume_strict_monotonic(7, 10).is_ok());
+    assert_eq!(
+        tb.try_consume_strict_monotonic(7, 10),
+        Err("ERR_DOS_PEER_RATE_LIMIT_EXCEEDED")
+    );
+
+    // Al avanzar 1 solo tick (tick 11), solo recarga 1 token (no toda la capacidad -> inmune a boundary burst)
+    assert!(tb.try_consume_strict_monotonic(7, 11).is_ok());
+    assert_eq!(
+        tb.try_consume_strict_monotonic(7, 11),
+        Err("ERR_DOS_PEER_RATE_LIMIT_EXCEEDED")
+    );
+
+    // Intento de retroceso de reloj (time-warp) -> rechazado explicitamente
+    assert_eq!(
+        tb.try_consume_strict_monotonic(7, 9),
+        Err("ERR_DOS_NON_MONOTONIC_TICK_REPLAY")
+    );
+}
+
+#[test]
+fn test_v98_6_tss_guarded_drops_channel_noise_without_false_ram_purge() {
+    use h_pqc_transport::{
+        anti_dos_guard::{LinkAdmissionFilter, TokenBucketPeerLimiter},
+        ram_sentinel::ColdBootRamSentinel,
+        threshold_signature_tss::{
+            aggregate_and_verify_tss_guarded, point_add_compressed, TssSignerChipNode,
+        },
+    };
+
+    let (chips, group_pk) = TssSignerChipNode::generate_distributed_2_of_3_cluster();
+    let msg = b"ORDEN_TSS_PROTEGIDA_CONTRA_RUIDO_DE_CANAL";
+    let mut centinela = ColdBootRamSentinel::seal_in_ram(b"CLAVE_MAESTRA_INTACTA").unwrap();
+
+    let (k1, r1) = chips[0].commit_ephemeral_nonce();
+    let (k2, r2) = chips[1].commit_ephemeral_nonce();
+    let group_r = point_add_compressed(&r1, &r2).unwrap();
+    let p1 = chips[0].sign_partial_share(k1, r1, &group_r, chips[1].signer_id, msg);
+    let p2 = chips[1].sign_partial_share(k2, r2, &group_r, chips[0].signer_id, msg);
+
+    let filter = LinkAdmissionFilter::new([0x55u8; 32]);
+    let mut limiter = TokenBucketPeerLimiter::new(5, 1);
+
+    let tag1_ok = filter.compute_admission_tag(p1.signer_id as u32, 1, &p1.partial_s_scalar);
+    let mut tag2_noise = filter.compute_admission_tag(p2.signer_id as u32, 1, &p2.partial_s_scalar);
+    tag2_noise[0] ^= 0xFF; // Simula ruido electromagnetico o paquete spam no autenticado
+
+    // 1. El paquete con etiqueta invalida se descarta SIN purgar el ColdBootRamSentinel
+    let err = aggregate_and_verify_tss_guarded(
+        [&p1, &p2],
+        &group_pk,
+        msg,
+        &filter,
+        &mut limiter,
+        1,
+        100,
+        [&tag1_ok, &tag2_noise],
+        &mut centinela,
+    )
+    .unwrap_err();
+    assert_eq!(err, "ERR_TSS_UNAUTHENTICATED_CHANNEL_NOISE_DROPPED_NO_PURGE");
+    assert_eq!(
+        &*centinela.unseal_temporarily().unwrap(),
+        b"CLAVE_MAESTRA_INTACTA",
+        "El centinela de RAM NO debe purgarse por ruido de canal no autenticado"
+    );
+
+    // 2. Con ambas etiquetas de admision validas -> firma agregada verificada con exito
+    let tag2_ok = filter.compute_admission_tag(p2.signer_id as u32, 1, &p2.partial_s_scalar);
+    let sig = aggregate_and_verify_tss_guarded(
+        [&p1, &p2],
+        &group_pk,
+        msg,
+        &filter,
+        &mut limiter,
+        1,
+        101,
+        [&tag1_ok, &tag2_ok],
+        &mut centinela,
+    )
+    .unwrap();
+    assert_eq!(sig.len(), 64);
+}

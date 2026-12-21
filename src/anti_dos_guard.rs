@@ -152,3 +152,17 @@ impl BoundedPeerRateLimiter {
         self.inner.try_consume(peer_id, current_window_id)
     }
 }
+
+    /// Variante estricta que rechaza retrocesos de reloj (anti-time-warp) antes de evaluar cuota
+    pub fn try_consume_strict_monotonic(
+        &mut self,
+        peer_id: u32,
+        now_tick: u64,
+    ) -> Result<(), &'static str> {
+        for slot in self.buckets.iter() {
+            if slot.active && slot.peer_id == peer_id && now_tick < slot.last_tick {
+                return Err("ERR_DOS_NON_MONOTONIC_TICK_REPLAY");
+            }
+        }
+        self.try_consume(peer_id, now_tick)
+    }

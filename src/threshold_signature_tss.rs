@@ -214,3 +214,33 @@ pub fn aggregate_and_verify_tss_2_of_3(
     sig_bytes[32..64].copy_from_slice(&group_s.to_bytes());
     Ok(sig_bytes)
 }
+
+/// Agregacion TSS 2-de-3 protegida contra DoS de red:
+/// Filtra ruido de canal y rafagas mediante `LinkAdmissionFilter` + `TokenBucketPeerLimiter`
+/// ANTES de tocar el `ColdBootRamSentinel`, evitando purgas falsas de RAM por spam externo.
+pub fn aggregate_and_verify_tss_guarded(
+    shares: [&TssPartialSignatureShare; 2],
+    group_pk_bytes: &[u8; 32],
+    message: &[u8],
+    admission_filter: &crate::anti_dos_guard::LinkAdmissionFilter,
+    rate_limiter: &mut crate::anti_dos_guard::TokenBucketPeerLimiter,
+    epoch: u64,
+    now_tick: u64,
+    admission_tags: [&[u8; 16]; 2],
+    sentinel: &mut ColdBootRamSentinel,
+) -> Result<[u8; 64], &'static str> {
+    for idx in 0..2 {
+        let sender_id = shares[idx].signer_id as u32;
+        rate_limiter.try_consume_strict_monotonic(sender_id, now_tick)?;
+        if !admission_filter.should_admit_packet(
+            sender_id,
+            epoch,
+            &shares[idx].partial_s_scalar,
+            admission_tags[idx],
+        ) {
+            // Descartar como ruido/spam externo SIN destruir la clave maestra en RAM
+            return Err("ERR_TSS_UNAUTHENTICATED_CHANNEL_NOISE_DROPPED_NO_PURGE");
+        }
+    }
+    aggregate_and_verify_tss_2_of_3(shares, group_pk_bytes, message, sentinel)
+}
