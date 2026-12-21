@@ -1,4 +1,4 @@
-# Especificación de Objetivos de Seguridad Inspirada en Common Criteria (`HPQC-NEXUS V95.0.0`)
+# Especificación de Objetivos de Seguridad Inspirada en Common Criteria (`HPQC-NEXUS V96.0.0`)
 
 **Nota:** Este documento organiza los objetivos de diseño del proyecto siguiendo la estructura metodológica de *Common Criteria (ISO/IEC 15408)* como guía de ingeniería interna. **Este software no ha sido sometido a evaluación formal ante un laboratorio ITSEF ni posee sello EAL.**
 
@@ -11,7 +11,7 @@
 * **Verificación Formal Interna:** `140` teoremas demostrados en Lean 4, verificación simbólica Kani y modelos ProVerif/Verifpal.
 
 
-### Registro Automático de Cambios (`V95.0.0`)
+### Registro Automático de Cambios (`V96.0.0`)
 **Archivos modificados:** `.github/workflows/auto_sync.yml`, `rtl_silicon/hpqc_fpga_top.v`
 
 * `8e9fda0`: fix(rtl): separar reset asincrono rst_n de global_zeroize para sintesis Yosys
