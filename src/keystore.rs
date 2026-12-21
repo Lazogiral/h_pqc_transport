@@ -52,7 +52,7 @@ impl EncryptedKeystore {
     pub fn generate_and_save<P: AsRef<Path>>(
         path: P,
         passphrase: &[u8],
-    ) -> Result + < + HybridNodeIdentity, &'static str + > +  {
+    ) -> Result<HybridNodeIdentity, &'static str> {
         let rng = SystemRandom::new();
 
         let pkcs8_doc = Ed25519KeyPair::generate_pkcs8(&rng).map_err(|_| "ERR_ED25519_GEN")?;
@@ -115,7 +115,7 @@ impl EncryptedKeystore {
     pub fn load_from_file<P: AsRef<Path>>(
         path: P,
         passphrase: &[u8],
-    ) -> Result + < + HybridNodeIdentity, &'static str + > +  {
+    ) -> Result<HybridNodeIdentity, &'static str> {
         let raw = fs::read(&path).map_err(|_| "ERR_KEYSTORE_READ")?;
         let header_len = KEYSTORE_MAGIC.len() + SALT_LEN + NONCE_LEN;
 
