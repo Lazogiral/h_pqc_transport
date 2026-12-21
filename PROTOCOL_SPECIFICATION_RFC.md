@@ -1,4 +1,4 @@
-# Especificación Técnica del Protocolo (`HPQC-NEXUS V96.0.0`)
+# Especificación Técnica del Protocolo (`HPQC-NEXUS V97.0.0`)
 
 ## 1. Transporte Isócrono, Morfismo Gaussiano y Camuflaje Espectral
 * **Celda Base (`WIRE_MTU`):** `1,024` bytes con entropía uniforme verificada (`audit_03`, `lethal_04`).
@@ -11,7 +11,7 @@
 * **Control Plane Soberano (`voltage_drop_cold_boot.rs` + `resilient_snitch_quorum.rs` + `mpc_heterogeneous_isa.rs`):** Disparadores firmados, borrado selectivo por caída de voltaje, histéresis 3-de-5, MPC 3-partes y lockstep heterogéneo RISC-V vs ARM (`audit_88`–`audit_93`, `chaos_28`, `chaos_29`).
 
 
-### Registro Automático de Cambios (`V96.0.0`)
+### Registro Automático de Cambios (`V97.0.0`)
 **Archivos modificados:** `.github/workflows/auto_sync.yml`, `rtl_silicon/hpqc_fpga_top.v`
 
 * `8e9fda0`: fix(rtl): separar reset asincrono rst_n de global_zeroize para sintesis Yosys
