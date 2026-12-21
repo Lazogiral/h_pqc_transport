@@ -248,7 +248,7 @@ async fn main() {
     }
 
       if mode.is_empty() {
-      eprintln!("Uso Tactico HPQC-NEXUS V100.0.0:");
+      eprintln!("Uso Tactico HPQC-NEXUS V101.0.0:");
       eprintln!("  1) Generar TRANSEC Key: nexus_live gen-transec");
       eprintln!("  2) Generar identidad:   nexus_live init <archivo.hpqc_id> <clave>");
       eprintln!("  3) Modo Servidor:       nexus_live server <bind_ip:port> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
@@ -294,7 +294,7 @@ async fn main() {
 
 
             let sock = UdpSocket::bind(bind_str).await.expect("No se pudo abrir socket mesh-relay");
-            println!("[MESH-RELAY V100.0.0] Dron/Repetidor ciego activo en {} -> reenviando hacia {}", bind_str, next_hop);
+            println!("[MESH-RELAY V101.0.0] Dron/Repetidor ciego activo en {} -> reenviando hacia {}", bind_str, next_hop);
             let mut buf = [0u8; WIRE_MTU];
             loop {
                 let Ok((n, src)) = sock.recv_from(&mut buf).await else { continue };
@@ -795,7 +795,7 @@ async fn main() {
             use h_pqc_transport::stateless_hash_sig::StatelessMerkleHashSigner;
             use ring::hmac;
 
-            println!("=== HPQC-NEXUS V100.0.0: INTEGRACION EN VIVO DE LOS 3 REFUERZOS ===");
+            println!("=== HPQC-NEXUS V101.0.0: INTEGRACION EN VIVO DE LOS 3 REFUERZOS ===");
             // 1. Contenedor con paginas guardia PROT_NONE + mlock + MADV_DONTDUMP
             let semilla_maestra = [0x54u8; 32];
             let mut guard_vault = GuardPageSecretBox::allocate_and_seal(&semilla_maestra).unwrap();
@@ -830,7 +830,7 @@ async fn main() {
             };
             use h_pqc_transport::ram_sentinel::ColdBootRamSentinel;
 
-            println!("=== HPQC-NEXUS V100.0.0: DEMOSTRACION TACTICA CHAOS + EM + CASCADA CUANTICA ===");
+            println!("=== HPQC-NEXUS V101.0.0: DEMOSTRACION TACTICA CHAOS + EM + CASCADA CUANTICA ===");
             let mut cluster = ChaosBattlefieldCluster::deploy_6_node_swarm(EmPowerAnomalyDetector::new(500, 40));
             let mut centinela = ColdBootRamSentinel::seal_in_ram(b"CLAVE_MAESTRA_ENJAMBRE_V52").unwrap();
 
@@ -883,7 +883,7 @@ async fn main() {
             };
             use std::time::Duration;
 
-            println!("=== HPQC-NEXUS V100.0.0: EJECUCION INTEGRAL AL UNISONO ===");
+            println!("=== HPQC-NEXUS V101.0.0: EJECUCION INTEGRAL AL UNISONO ===");
             let mut centinela = ColdBootRamSentinel::seal_in_ram(b"NUCLEO_UNISONO_V48").unwrap();
 
             // 1. Subordinacion Silicio Dual-ISA (RISC-V vs ARM Lockstep)
@@ -929,7 +929,7 @@ async fn main() {
                 establish_timed_pqc_mesh_hop, BusProbeNanosecondSentry,
             };
 
-            println!("=== HPQC-NEXUS V100.0.0: DEMOSTRACION TACTICA EN VIVO ===");
+            println!("=== HPQC-NEXUS V101.0.0: DEMOSTRACION TACTICA EN VIVO ===");
             // 1. Firma de umbral TSS 2-de-3 (RISC-V + ARM) sin reconstruir clave privada maestra
             let (chips, group_pk) = TssSignerChipNode::generate_distributed_2_of_3_cluster();
             let orden = b"MISION_ENJAMBRE_PQC_V46_SIN_CLAVE_MAESTRA";
