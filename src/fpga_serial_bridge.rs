@@ -175,3 +175,64 @@ pub fn trigger_fpga_emergency_purge(port_path: &str, auth_key: &[u8; 32]) -> Res
     };
     port.send_frame(&purge_frame, auth_key)
 }
+
+use crate::fpga_uart_protocol::compute_fpga_hardware_arx64_mac;
+use subtle::ConstantTimeEq;
+
+/// Canal autenticado punto a punto Host <-> FPGA con verificacion MAC hardware ARX-64
+/// y contador monotono estricto anti-replay y anti-rollback.
+pub struct AuthenticatedFpgaBusLink {
+    session_key: Zeroizing<[u8; 32]>,
+    tx_seq: u64,
+    rx_highest_seq: u64,
+}
+
+impl AuthenticatedFpgaBusLink {
+    pub fn establish_with_session_key(session_key: [u8; 32]) -> Self {
+        Self {
+            session_key: Zeroizing::new(session_key),
+            tx_seq: 1,
+            rx_highest_seq: 0,
+        }
+    }
+
+    pub fn build_authenticated_host_frame(
+        &mut self,
+        cmd: FpgaCommand,
+        payload: &[u8],
+    ) -> Result<Vec<u8>, &'static str> {
+        let frame = FpgaUartFrame {
+            command: cmd,
+            sequence: self.tx_seq,
+            payload: payload.to_vec(),
+        };
+        let wire = frame.encode_wire(&self.session_key)?;
+        self.tx_seq = self
+            .tx_seq
+            .checked_add(1)
+            .ok_or("ERR_FPGA_BUS_TX_SEQ_OVERFLOW")?;
+        Ok(wire)
+    }
+
+    pub fn verify_fpga_reply_frame(
+        &mut self,
+        reply_seq: u64,
+        reply_payload: &[u8],
+        reply_mac_8: &[u8; 8],
+    ) -> Result<(), &'static str> {
+        if reply_seq <= self.rx_highest_seq {
+            return Err("ERR_FPGA_REPLY_REPLAY_OR_ROLLBACK");
+        }
+        let mut msg = Vec::with_capacity(9 + reply_payload.len());
+        msg.push(reply_payload.len() as u8);
+        msg.extend_from_slice(&reply_seq.to_be_bytes());
+        msg.extend_from_slice(reply_payload);
+
+        let expected = compute_fpga_hardware_arx64_mac(&self.session_key, &msg);
+        if expected.ct_eq(reply_mac_8).unwrap_u8() != 1 {
+            return Err("ERR_FPGA_REPLY_MAC_MISMATCH");
+        }
+        self.rx_highest_seq = reply_seq;
+        Ok(())
+    }
+}
