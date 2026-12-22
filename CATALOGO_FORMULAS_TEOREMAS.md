@@ -1,4 +1,4 @@
-# Catálogo Maestro de Fórmulas Matemáticas y Teoremas Formales (`HPQC-NEXUS V103.0.0`)
+# Catálogo Maestro de Fórmulas Matemáticas y Teoremas Formales (`HPQC-NEXUS V104.0.0`)
 
 Este documento reúne las **140 fórmulas matemáticas exactas** demostradas formalmente en **Lean 4** (`0` axiomas personalizados, `0` huecos `sorry`), junto con las demostraciones complementarias en **Microsoft Z3** y **Cálculo Exponencial/Matricial**.
 
