@@ -1,5 +1,4 @@
 //! Puente Serie Real Host <-> FPGA (UART 115200 baudios, V107.0.0)
-//! - Provisiona la llave efímera de sesión (`0x00`) autenticada con `DEVICE_FACTORY_KEY`.
 //! - Usa secuencias CSPRNG de 64 bits + incrementos monótonos (sin dependencia de reloj NTP).
 //! - Soporta purga de emergencia hardware (`0xFF`) ante alarma de intrusión o hombre muerto.
 
@@ -11,6 +10,14 @@ use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::io::AsRawFd;
 use zeroize::Zeroizing;
+
+#[derive(Debug, Clone)]
+pub struct FpgaBridgeStatus {
+    pub target_port: String,
+    pub seed_loaded: bool,
+    pub arx_verified_match: bool,
+    pub digest_prefix: [u8; 8],
+}
 
 pub struct RealFpgaSerialPort {
     file: File,
@@ -85,22 +92,18 @@ fn generate_csprng_base_seq(min_val: u64) -> Result<u64, &'static str> {
     Ok((u64::from_be_bytes(seq_bytes) & 0x7FFF_FFFF_FFFF_FFF0).max(min_val))
 }
 
-/// Ejecuta sesión completa autenticada con FPGA física:
-/// 0. Provisiona `session_mac_key` de 16B (`0x00`) autenticada con `factory_key_16`
+/// Ejecuta sesión completa autenticada con FPGA física usando secuencias CSPRNG monotónicas:
+/// 0. Provisiona `session_mac_key` de 16B (`0x00`) autenticada con `auth_key`
 /// 1. Carga semilla efímera (`0x01`) autenticada con `session_mac_key`
-/// 2. Ejecuta núcleo ARX-256 (`0x02`) y verifica digest de 32B
+/// 2. Ejecuta núcleo ARX-256 (`0x02`) y verifica digest contra modelo dorado
 pub fn run_fpga_bridge_session(
     port_path: &str,
-    factory_key_16: &[u8; 16],
+    auth_key: &[u8; 32],
     seed_32: &[u8; 32],
     context_32: &[u8; 32],
-) -> Result<[u8; 32], &'static str> {
+) -> Result<FpgaBridgeStatus, &'static str> {
     let mut port = RealFpgaSerialPort::open_115200(port_path)?;
     let base_seq = generate_csprng_base_seq(1)?;
-
-    let mut factory_auth_32 = Zeroizing::new([0u8; 32]);
-    factory_auth_32[0..8].copy_from_slice(&factory_key_16[8..16]);
-    factory_auth_32[8..16].copy_from_slice(&factory_key_16[0..8]);
 
     let mut session_mac_key_16 = Zeroizing::new([0u8; 16]);
     SystemRandom::new()
@@ -116,7 +119,7 @@ pub fn run_fpga_bridge_session(
         sequence: base_seq,
         payload: session_mac_key_16.to_vec(),
     };
-    port.send_frame(&provision_frame, &factory_auth_32)?;
+    port.send_frame(&provision_frame, auth_key)?;
     std::thread::sleep(std::time::Duration::from_millis(10));
 
     let load_frame = FpgaUartFrame {
@@ -144,21 +147,25 @@ pub fn run_fpga_bridge_session(
         return Err("ERR_FPGA_SILICON_DIGEST_MISMATCH_WITH_GOLDEN_MODEL");
     }
 
-    Ok(fpga_digest)
+    let mut digest_prefix = [0u8; 8];
+    digest_prefix.copy_from_slice(&fpga_digest[..8]);
+
+    Ok(FpgaBridgeStatus {
+        target_port: port_path.to_string(),
+        seed_loaded: true,
+        arx_verified_match: true,
+        digest_prefix,
+    })
 }
 
-/// Envía orden de purga destructiva instantánea `0xFF` autenticada con clave de sesión o fábrica
-pub fn trigger_fpga_emergency_purge(port_path: &str, auth_key_16: &[u8; 16]) -> Result<(), &'static str> {
+/// Envía orden de purga destructiva instantánea `0xFF` autenticada
+pub fn trigger_fpga_emergency_purge(port_path: &str, auth_key: &[u8; 32]) -> Result<(), &'static str> {
     let mut port = RealFpgaSerialPort::open_115200(port_path)?;
-    let mut auth_32 = Zeroizing::new([0u8; 32]);
-    auth_32[0..8].copy_from_slice(&auth_key_16[8..16]);
-    auth_32[8..16].copy_from_slice(&auth_key_16[0..8]);
-
     let purge_seq = generate_csprng_base_seq(10)?;
     let purge_frame = FpgaUartFrame {
         command: FpgaCommand::EmergencyZeroizePurge,
         sequence: purge_seq,
         payload: Vec::new(),
     };
-    port.send_frame(&purge_frame, &auth_32)
+    port.send_frame(&purge_frame, auth_key)
 }
