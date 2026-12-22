@@ -188,12 +188,36 @@ pub struct AuthenticatedFpgaBusLink {
 }
 
 impl AuthenticatedFpgaBusLink {
+    pub fn new(session_key: [u8; 32]) -> Self {
+        Self::establish_with_session_key(session_key)
+    }
+
     pub fn establish_with_session_key(session_key: [u8; 32]) -> Self {
         Self {
             session_key: Zeroizing::new(session_key),
             tx_seq: 1,
             rx_highest_seq: 0,
         }
+    }
+
+    pub fn seal_bus_frame(
+        &mut self,
+        cmd: FpgaCommand,
+        payload: &[u8],
+    ) -> Result<Vec<u8>, &'static str> {
+        self.build_authenticated_host_frame(cmd, payload)
+    }
+
+    pub fn open_bus_frame(&mut self, wire: &[u8]) -> Result<FpgaUartFrame, &'static str> {
+        let mut gate = crate::perimeter_lockdown::PerimeterAntiReplayGate::new(self.rx_highest_seq);
+        let frame = FpgaUartFrame::decode_and_verify_wire(
+            wire,
+            0,
+            &self.session_key,
+            &mut gate,
+        )?;
+        self.rx_highest_seq = frame.sequence;
+        Ok(frame)
     }
 
     pub fn build_authenticated_host_frame(
