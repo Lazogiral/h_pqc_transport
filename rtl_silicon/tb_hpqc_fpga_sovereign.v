@@ -45,11 +45,11 @@ module tb_hpqc_fpga_sovereign;
         end
     endtask
 
-    task send_mac_footer;
+    task send_mac_footer(input [7:0] msg_len);
         reg [63:0] fa, fb, mac;
         integer idx;
         begin
-            fa = (tb_v0 ^ 64'hFF) + tb_v1;
+            fa = (tb_v0 ^ {56'd0, msg_len}) + tb_v1;
             fb = rotl64(tb_v1, 6'd21) ^ fa;
             mac = (fa + fb) ^ rotl64(fb, 6'd29);
             for (idx = 7; idx >= 0; idx = idx - 1) send_uart_byte(mac[idx*8 +: 8]);
@@ -78,7 +78,7 @@ module tb_hpqc_fpga_sovereign;
         send_auth_byte(8'd16); send_auth_byte(8'h00);
         for (k = 0; k < 7; k = k + 1) send_auth_byte(8'h00); send_auth_byte(8'h01);
         for (k = 0; k < 16; k = k + 1) send_auth_byte(test_session_key[k*8 +: 8]);
-        send_mac_footer(); #500;
+        send_mac_footer(8'd16); #500;
 
         // 1. Trama autenticada 0x01 (Cargar semilla)
         tb_v0 = test_session_key[127:64]; tb_v1 = test_session_key[63:0];
@@ -86,7 +86,7 @@ module tb_hpqc_fpga_sovereign;
         send_auth_byte(8'd32); send_auth_byte(8'h01);
         for (k = 0; k < 7; k = k + 1) send_auth_byte(8'h00); send_auth_byte(8'h02);
         for (k = 0; k < 32; k = k + 1) send_auth_byte(8'h12);
-        send_mac_footer(); #500;
+        send_mac_footer(8'd32); #500;
 
         // 2. Trama autenticada 0x02 (Ejecutar ARX-256)
         tb_v0 = test_session_key[127:64]; tb_v1 = test_session_key[63:0];
@@ -94,7 +94,7 @@ module tb_hpqc_fpga_sovereign;
         send_auth_byte(8'd32); send_auth_byte(8'h02);
         for (k = 0; k < 7; k = k + 1) send_auth_byte(8'h00); send_auth_byte(8'h03);
         for (k = 0; k < 32; k = k + 1) send_auth_byte(8'h34);
-        send_mac_footer(); #1000;
+        send_mac_footer(8'd32); #1000;
 
         // 3. Purga 0xFF con MAC falso debe ser rechazada
         send_uart_byte(8'hA5); send_uart_byte(8'h5A); send_uart_byte(8'd0); send_uart_byte(8'hFF);

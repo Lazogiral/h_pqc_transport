@@ -1,10 +1,25 @@
-//! Controlador Real de Contador Monotónico Hardware TPM 2.0 (/dev/tpmrm0) — V26.0.0
+//! Controlador Real de Contador Monotónico Hardware TPM 2.0 (/dev/tpmrm0) — V106.0.0
 //! Opera directamente contra chips físicos Infineon OPTIGA SLB 9670 / Nuvoton NPCT750
-//! mediante índices NV con atributo atómico TPMA_NV_COUNTER (inmune a brown-out y rollback).
+//! con validación estricta del identificador de índice NV contra inyección de flags.
 
 use crate::hardware_hsm_provider::SiliconOtpCounter;
 use std::path::Path;
 use std::process::Command;
+
+pub fn validate_tpm2_nv_index_hex(nv_index_hex: &str) -> Result<(), &'static str> {
+    let hex_digits = nv_index_hex
+        .strip_prefix("0x")
+        .or_else(|| nv_index_hex.strip_prefix("0X"))
+        .ok_or("ERR_INVALID_TPM2_NV_INDEX_PREFIX")?;
+
+    if hex_digits.is_empty()
+        || hex_digits.len() > 8
+        || !hex_digits.chars().all(|c| c.is_ascii_hexdigit())
+    {
+        return Err("ERR_INVALID_TPM2_NV_INDEX_FORMAT");
+    }
+    Ok(())
+}
 
 #[derive(Debug)]
 pub struct LinuxTpm2NvCounter {
@@ -14,6 +29,8 @@ pub struct LinuxTpm2NvCounter {
 
 impl LinuxTpm2NvCounter {
     pub fn connect(nv_index_hex: &str) -> Result<Self, &'static str> {
+        validate_tpm2_nv_index_hex(nv_index_hex)?;
+
         let dev = if Path::new("/dev/tpmrm0").exists() {
             "/dev/tpmrm0"
         } else if Path::new("/dev/tpm0").exists() {
@@ -33,8 +50,8 @@ impl LinuxTpm2NvCounter {
         })
     }
 
-    /// Provisiona en el silicio TPM 2.0 un índice NV de tipo contador monotónico irreversible
     pub fn provision_hardware_nv_counter(&self) -> Result<(), &'static str> {
+        validate_tpm2_nv_index_hex(&self.nv_index_hex)?;
         let status = Command::new("tpm2_nvdefine")
             .env("TPM2TOOLS_TCTI", format!("device:{}", self.device_path))
             .args([
@@ -58,6 +75,7 @@ impl LinuxTpm2NvCounter {
 
 impl SiliconOtpCounter for LinuxTpm2NvCounter {
     fn read_monotonic_fuse(&self) -> Result<u64, &'static str> {
+        validate_tpm2_nv_index_hex(&self.nv_index_hex)?;
         let output = Command::new("tpm2_nvread")
             .env("TPM2TOOLS_TCTI", format!("device:{}", self.device_path))
             .args([&self.nv_index_hex, "-C", "o", "-s", "8"])
@@ -73,6 +91,7 @@ impl SiliconOtpCounter for LinuxTpm2NvCounter {
     }
 
     fn burn_next_fuse(&mut self) -> Result<u64, &'static str> {
+        validate_tpm2_nv_index_hex(&self.nv_index_hex)?;
         let status = Command::new("tpm2_nvincrement")
             .env("TPM2TOOLS_TCTI", format!("device:{}", self.device_path))
             .args([&self.nv_index_hex, "-C", "o"])
@@ -86,8 +105,6 @@ impl SiliconOtpCounter for LinuxTpm2NvCounter {
     }
 }
 
-/// Política adaptable de despliegue rápido: usa TPM 2.0 real si existe /dev/tpmrm0,
-/// o conmuta de forma explícita y auditada a respaldo sellado por misión si el hardware carece de TPM.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TpmDeploymentPolicy {
     StrictHardwareOnly,
@@ -105,6 +122,7 @@ impl AdaptiveOtpBackend {
         policy: TpmDeploymentPolicy,
         fallback_initial_seq: u64,
     ) -> Result<Self, &'static str> {
+        validate_tpm2_nv_index_hex(nv_index_hex)?;
         match LinuxTpm2NvCounter::connect(nv_index_hex) {
             Ok(tpm) => Ok(Self::PhysicalTpm2(tpm)),
             Err(e) => match policy {

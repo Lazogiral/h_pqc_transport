@@ -488,7 +488,7 @@ impl WireHandshake {
         Ok(AeadEngine::initialize(tx_key, rx_key))
     }
 
-        pub async fn accept_over_udp(
+            pub async fn accept_over_udp(
         socket: &UdpSocket,
         local_id: &HybridNodeIdentity,
         cookie_mgr: &StatelessCookieManager,
@@ -500,7 +500,9 @@ impl WireHandshake {
         let mut wire_buf = [0u8; WIRE_MTU];
         let mut frags: BTreeMap<(SocketAddr, u32, u16), Zeroizing<Vec<u8>>> = BTreeMap::new();
         let mut meta: HashMap<(SocketAddr, u32), (u16, u16, Instant)> = HashMap::new();
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut ip_limiter = crate::anti_dos_guard::TokenBucketPeerLimiter::new(16, 4);
+        let start_inst = Instant::now();
+        let deadline = start_inst + Duration::from_secs(10);
 
         let (peer_addr, session_id, client_blob) = loop {
             let rem = deadline.checked_duration_since(Instant::now()).ok_or("ERR_HANDSHAKE_TIMEOUT")?;
@@ -511,7 +513,19 @@ impl WireHandshake {
             if n != WIRE_MTU { continue; }
             let Ok(inner) = obfuscator.uncloak_packet(&wire_buf) else { continue; };
 
+            let ip_hash = match addr.ip() {
+                std::net::IpAddr::V4(v4) => u32::from_be_bytes(v4.octets()),
+                std::net::IpAddr::V6(v6) => {
+                    let b = v6.octets();
+                    u32::from_be_bytes([b[12], b[13], b[14], b[15]])
+                }
+            };
+            let tick_sec = start_inst.elapsed().as_secs();
+
             if inner.first() == Some(&MSG_CLIENT_HELLO) {
+                if ip_limiter.try_consume(ip_hash, tick_sec).is_err() {
+                    continue;
+                }
                 let mut c_nonce = [0u8; 16];
                 c_nonce.copy_from_slice(inner.get(5..21).unwrap());
                 let mut s_nonce = [0u8; 16];
@@ -540,6 +554,9 @@ impl WireHandshake {
             meta.retain(|_, (_, _, t)| now.duration_since(*t) <= Duration::from_secs(4));
             let key = (addr, sid);
             if !meta.contains_key(&key) {
+                if idx != 0 || ip_limiter.try_consume(ip_hash, tick_sec).is_err() {
+                    continue;
+                }
                 meta.insert(key, (d_tot, f_tot, now));
             }
             let Some(&(ed, ef, _)) = meta.get(&key) else { continue; };
@@ -647,4 +664,4 @@ impl WireHandshake {
 
         Ok((peer_addr, peer_node_id, AeadEngine::initialize(tx_key, rx_key)))
     }
-}
+

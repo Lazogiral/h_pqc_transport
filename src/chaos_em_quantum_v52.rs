@@ -23,7 +23,6 @@ impl EmPowerAnomalyDetector {
     pub const fn new(baseline_mw: u32, tolerance_mw: u32) -> Self {
         Self { baseline_mw, tolerance_mw }
     }
-    /// Doble validacion algebraica simetrica (directa e inversa con SeqCst) anti-Clock-Glitching
     pub fn is_em_signature_honest(&self, observed_mw: u32) -> bool {
         use core::hint::black_box;
         use core::sync::atomic::{fence, Ordering};
@@ -104,7 +103,7 @@ pub struct QuantumRedundantCascadeCipher {
 impl QuantumRedundantCascadeCipher {
     pub fn from_hybrid_pqc_secret(master: &[u8; 32]) -> Result<Self, &'static str> {
         let derive = |label: &[u8]| -> Result<Zeroizing<[u8; 32]>, &'static str> {
-            let salt = Salt::new(HKDF_SHA384, b"HPQC-NEXUS-V92-QUANTUM-CASCADE");
+            let salt = Salt::new(HKDF_SHA384, b"HPQC-NEXUS-V106-QUANTUM-CASCADE");
             let prk = salt.extract(master);
             let info = [label];
             let okm = prk.expand(&info, KeyLen32).map_err(|_| "ERR_HKDF")?;
@@ -120,14 +119,19 @@ impl QuantumRedundantCascadeCipher {
         })
     }
 
-    fn arx_xor(&self, nonce: &[u8; 12], data: &mut [u8]) {
-        let mut s_in = Vec::with_capacity(44);
+    /// Esponja de flujo SHA-384 de estado completo (48 bytes por bloque, sin truncamiento) y nonce exclusivo n3
+    fn arx_xor(&self, nonce_arx: &[u8; 12], data: &mut [u8]) {
+        let mut s_in = Zeroizing::new(Vec::with_capacity(52));
+        s_in.extend_from_slice(b"ARX-L3\x00\x00");
         s_in.extend_from_slice(&*self.k_arx);
-        s_in.extend_from_slice(nonce);
-        let mut blk = digest(&SHA384, &s_in).as_ref().to_vec();
+        s_in.extend_from_slice(nonce_arx);
+        let mut blk = Zeroizing::new(digest(&SHA384, &s_in).as_ref().to_vec());
         for (i, b) in data.iter_mut().enumerate() {
-            if i > 0 && i % 32 == 0 { blk = digest(&SHA384, &blk).as_ref().to_vec(); }
-            *b ^= blk[i % 32];
+            if i > 0 && i % 48 == 0 {
+                let next = digest(&SHA384, &blk).as_ref().to_vec();
+                *blk = next;
+            }
+            *b ^= blk[i % 48];
         }
     }
 
@@ -141,9 +145,10 @@ impl QuantumRedundantCascadeCipher {
 
     pub fn seal_triple_cascade(&self, pt: &[u8]) -> Result<Vec<u8>, &'static str> {
         let rng = SystemRandom::new();
-        let (mut n1, mut n2) = ([0u8; 12], [0u8; 12]);
+        let (mut n1, mut n2, mut n3) = ([0u8; 12], [0u8; 12], [0u8; 12]);
         rng.fill(&mut n1).map_err(|_| "ERR_RNG")?;
         rng.fill(&mut n2).map_err(|_| "ERR_RNG")?;
+        rng.fill(&mut n3).map_err(|_| "ERR_RNG")?;
 
         let mut buf1 = pt.to_vec();
         let k1 = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, &*self.k_aes).map_err(|_| "ERR_AES")?);
@@ -153,10 +158,11 @@ impl QuantumRedundantCascadeCipher {
         let k2 = LessSafeKey::new(UnboundKey::new(&CHACHA20_POLY1305, &*self.k_chacha).map_err(|_| "ERR_CHACHA")?);
         k2.seal_in_place_append_tag(Nonce::assume_unique_for_key(n2), Aad::empty(), &mut buf2).map_err(|_| "ERR_CHACHA")?;
 
-        self.arx_xor(&n2, &mut buf2);
-        let mut pkt = Vec::with_capacity(24 + buf2.len() + 16);
+        self.arx_xor(&n3, &mut buf2);
+        let mut pkt = Vec::with_capacity(36 + buf2.len() + 16);
         pkt.extend_from_slice(&n1);
         pkt.extend_from_slice(&n2);
+        pkt.extend_from_slice(&n3);
         pkt.extend_from_slice(&buf2);
         let outer_tag = self.compute_outer_etm_tag(&pkt);
         pkt.extend_from_slice(&outer_tag);
@@ -164,16 +170,18 @@ impl QuantumRedundantCascadeCipher {
     }
 
     pub fn open_triple_cascade(&self, pkt: &[u8]) -> Result<Vec<u8>, &'static str> {
-        if pkt.len() < 72 { return Err("ERR_SHORT"); }
+        if pkt.len() < 84 { return Err("ERR_SHORT"); }
         let (body, recv_outer_tag) = pkt.split_at(pkt.len() - 16);
         let expected_outer_tag = self.compute_outer_etm_tag(body);
         if recv_outer_tag.ct_eq(&expected_outer_tag).unwrap_u8() != 1 {
             return Err("ERR_OUTER_CASCADE_MAC_MISMATCH");
         }
 
-        let (n1, n2) = (body[0..12].try_into().unwrap(), body[12..24].try_into().unwrap());
-        let mut buf2 = body[24..].to_vec();
-        self.arx_xor(&n2, &mut buf2);
+        let n1: [u8; 12] = body[0..12].try_into().unwrap();
+        let n2: [u8; 12] = body[12..24].try_into().unwrap();
+        let n3: [u8; 12] = body[24..36].try_into().unwrap();
+        let mut buf2 = body[36..].to_vec();
+        self.arx_xor(&n3, &mut buf2);
 
         let k2 = LessSafeKey::new(UnboundKey::new(&CHACHA20_POLY1305, &*self.k_chacha).map_err(|_| "ERR_CHACHA")?);
         let b1 = k2.open_in_place(Nonce::assume_unique_for_key(n2), Aad::empty(), &mut buf2).map_err(|_| "ERR_CHACHA")?;

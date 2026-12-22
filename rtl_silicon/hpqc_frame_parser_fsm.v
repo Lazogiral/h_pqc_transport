@@ -58,7 +58,7 @@ module hpqc_frame_parser_fsm #(
         end
     endfunction
 
-    wire [63:0] mac_fin_a = (mac_v0 ^ 64'hFF) + mac_v1;
+    wire [63:0] mac_fin_a = (mac_v0 ^ {56'd0, declared_len}) + mac_v1;
     wire [63:0] mac_fin_b = rotl64(mac_v1, 6'd21) ^ mac_fin_a;
     wire [63:0] expected_mac = (mac_fin_a + mac_fin_b) ^ rotl64(mac_fin_b, 6'd29);
 

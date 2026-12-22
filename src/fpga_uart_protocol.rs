@@ -58,7 +58,8 @@ pub fn compute_fpga_hardware_arx64_mac(auth_key: &[u8; 32], header_and_payload: 
         v1 = b1;
     }
 
-    let fin_a = (v0 ^ 0xFF).wrapping_add(v1);
+    let declared_len = header_and_payload.first().copied().unwrap_or(0) as u64;
+    let fin_a = (v0 ^ declared_len).wrapping_add(v1);
     let fin_b = v1.rotate_left(21) ^ fin_a;
     let mac = fin_a.wrapping_add(fin_b) ^ fin_b.rotate_left(29);
     mac.to_be_bytes()

@@ -55,12 +55,13 @@ module hpqc_fpga_top #(
         end
     end
 
+    // Latch sincronizado con alu_busy para evitar ventanas de 1 ciclo en ram_burner
     reg signed_auth_latch;
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) signed_auth_latch <= 1'b0;
         else if (global_zeroize) signed_auth_latch <= 1'b0;
         else if (frame_valid && (cmd_opcode == 8'h02)) signed_auth_latch <= 1'b1;
-        else if (arx_done) signed_auth_latch <= 1'b0;
+        else if (!alu_busy) signed_auth_latch <= 1'b0;
     end
 
     hpqc_uart_rx_tx #(.CLK_FREQ_HZ(CLK_FREQ_HZ), .BAUD_RATE(BAUD_RATE)) u_uart (
@@ -94,6 +95,6 @@ module hpqc_fpga_top #(
     );
     hpqc_voltage_drop_ram_burner u_burner (
         .clk(clk), .rst_n(rst_n), .vdd_critical_drop_n(vdd_critical_drop_n || !por_rails_stable), .vdd_brownout_warning_n(vdd_brownout_warning_n),
-        .signed_trigger_valid(signed_auth_latch), .hw_bus_request(alu_busy), .selective_volatile_wipe(selective_wipe), .ram_zeroize_crowbar_n(ram_crowbar_n)
+        .signed_trigger_valid(signed_auth_latch || (frame_valid && (cmd_opcode == 8'h02))), .hw_bus_request(alu_busy), .selective_volatile_wipe(selective_wipe), .ram_zeroize_crowbar_n(ram_crowbar_n)
     );
 endmodule

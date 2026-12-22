@@ -52,16 +52,16 @@ fn from_hex(hex: &str) -> Result<Vec<u8>, &'static str> {
         .collect()
 }
 
-fn derive_transec_seed(passphrase_or_hex: &str) -> [u8; 32] {
+fn derive_transec_seed(passphrase_or_hex: &str) -> Zeroizing<[u8; 32]> {
     if let Ok(raw) = from_hex(passphrase_or_hex) {
         if raw.len() == 32 {
-            let mut out = [0u8; 32];
+            let mut out = Zeroizing::new([0u8; 32]);
             out.copy_from_slice(&raw);
             return out;
         }
     }
     let d = digest(&SHA384, passphrase_or_hex.as_bytes());
-    let mut out = [0u8; 32];
+    let mut out = Zeroizing::new([0u8; 32]);
     out.copy_from_slice(&d.as_ref()[..32]);
     out
 }
@@ -280,8 +280,12 @@ async fn main() {
             let id_file = args.get(3).unwrap();
             let pass = args.get(4).unwrap();
             let dest_hex = from_hex(args.get(5).unwrap()).expect("dest_node_id_hex invalido");
+            if dest_hex.len() != 48 {
+                eprintln!("[ERROR] dest_node_id_hex debe tener exactamente 48 bytes (96 caracteres hex).");
+                return;
+            }
             let mut dest_nid = [0u8; 48];
-            dest_nid.copy_from_slice(&dest_hex[..48]);
+            dest_nid.copy_from_slice(&dest_hex);
             let next_hop: SocketAddr = args.get(6).unwrap().parse().expect("next_hop ip:port invalido");
             let transec_seed = derive_transec_seed(args.get(7).unwrap());
 

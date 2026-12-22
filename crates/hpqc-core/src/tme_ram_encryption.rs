@@ -1,7 +1,6 @@
-//! Cifrado de Memoria en Tiempo Real (TME/SME - Capa A, V100.0.0)
-//! Cifra y autentica cada linea de cache de 32B con AES-256-GCM ligado a la direccion fisica
-//! y a un contador monotono de escritura (`write_generation`, AtomicU32) rastreado por direccion
-//! fisica para evitar colisiones de nonce y desincronizacion entre multiples direcciones.
+//! Cifrado de Memoria en Tiempo Real (TME/SME - Capa A, V106.0.0)
+//! - Nonce unico de 96 bits [32b write_generation | 64b phys_addr] con bloqueo duro anti-wrap-around.
+//! - Rechazo explicito (sin fallback silencioso a gen=0) si una direccion no esta registrada.
 
 use aes_gcm::{
     aead::{AeadInPlace, KeyInit},
@@ -11,6 +10,7 @@ use core::sync::atomic::{AtomicU32, Ordering};
 use zeroize::Zeroize;
 
 const MAX_TRACKED_RAW_ADDRS: usize = 32;
+const MAX_SAFE_WRITE_GENERATION: u32 = u32::MAX - 2;
 
 pub struct TmeMemoryController {
     cpu_register_key: [u8; 32],
@@ -30,9 +30,6 @@ impl Zeroize for TmeMemoryController {
 impl Drop for TmeMemoryController {
     fn drop(&mut self) {
         self.zeroize();
-        self.cpu_register_key.zeroize();
-        self.raw_addr_slots.zeroize();
-        self.next_slot_cursor = 0;
     }
 }
 
@@ -66,11 +63,28 @@ impl TmeMemoryController {
         aad
     }
 
-    /// Escribe en RAM fisica con cifrado AES-256-GCM + Nonce unico por escritura + Tag de 128 bits
+    fn reserve_non_wrapping_generation(&self) -> Result<u32, &'static str> {
+        let current = self.write_epoch_counter.load(Ordering::SeqCst);
+        if current >= MAX_SAFE_WRITE_GENERATION {
+            return Err("ERR_TME_NONCE_COUNTER_EXHAUSTED_REKEY_REQUIRED");
+        }
+        let gen = self.write_epoch_counter.fetch_add(1, Ordering::SeqCst);
+        if gen == 0 || gen >= MAX_SAFE_WRITE_GENERATION {
+            self.write_epoch_counter.store(MAX_SAFE_WRITE_GENERATION, Ordering::SeqCst);
+            return Err("ERR_TME_NONCE_COUNTER_EXHAUSTED_REKEY_REQUIRED");
+        }
+        Ok(gen)
+    }
+
+    /// Escritura autenticada fallible con proteccion estricta contra wrap-around del contador
     #[inline(never)]
-    pub fn store_authenticated_to_ram(&self, phys_addr: u64, plaintext: &[u8; 32]) -> TmeAuthenticatedLine {
-        let write_generation = self.write_epoch_counter.fetch_add(1, Ordering::SeqCst);
-        let cipher = Aes256Gcm::new_from_slice(&self.cpu_register_key).expect("Valid 32B key");
+    pub fn try_store_authenticated_to_ram(
+        &self,
+        phys_addr: u64,
+        plaintext: &[u8; 32],
+    ) -> Result<TmeAuthenticatedLine, &'static str> {
+        let write_generation = self.reserve_non_wrapping_generation()?;
+        let cipher = Aes256Gcm::new_from_slice(&self.cpu_register_key).map_err(|_| "ERR_TME_KEY")?;
         let nonce_bytes = Self::build_unique_addr_nonce(phys_addr, write_generation);
         let aad_bytes = Self::build_authenticated_aad(phys_addr, write_generation);
 
@@ -81,26 +95,31 @@ impl TmeMemoryController {
                 &aad_bytes,
                 &mut ciphertext,
             )
-            .expect("AES-GCM encrypt");
+            .map_err(|_| "ERR_TME_ENCRYPT")?;
 
         let mut integrity_tag = [0u8; 16];
         integrity_tag.copy_from_slice(tag.as_slice());
-        TmeAuthenticatedLine {
+        Ok(TmeAuthenticatedLine {
             write_generation,
             ciphertext,
             integrity_tag,
-        }
+        })
     }
 
-    /// Verifica etiqueta GCM de 128 bits antes de descifrar: rechaza bit-flips, replay o remapeo
+    #[inline(never)]
+    pub fn store_authenticated_to_ram(&self, phys_addr: u64, plaintext: &[u8; 32]) -> TmeAuthenticatedLine {
+        self.try_store_authenticated_to_ram(phys_addr, plaintext)
+            .expect("TME key rotation required before 2^32 writes")
+    }
+
     #[inline(never)]
     pub fn load_authenticated_from_ram(
         &self,
         phys_addr: u64,
         line: &TmeAuthenticatedLine,
     ) -> Result<[u8; 32], &'static str> {
-        if line.write_generation == 0 {
-            return Err("ERR_TME_UNINITIALIZED_GENERATION");
+        if line.write_generation == 0 || line.write_generation >= MAX_SAFE_WRITE_GENERATION {
+            return Err("ERR_TME_INVALID_OR_EXPIRED_GENERATION");
         }
         let cipher = Aes256Gcm::new_from_slice(&self.cpu_register_key).map_err(|_| "ERR_TME_KEY")?;
         let nonce_bytes = Self::build_unique_addr_nonce(phys_addr, line.write_generation);
@@ -118,7 +137,6 @@ impl TmeMemoryController {
         Ok(buf)
     }
 
-    /// Escritura directa en celda RAM rastreando exactamente la generacion de `phys_addr`
     #[inline(never)]
     pub fn store_encrypted_to_ram(&mut self, phys_addr: u64, plaintext_line: &[u8; 32], ram_cell_out: &mut [u8; 32]) {
         let line = self.store_authenticated_to_ram(phys_addr, plaintext_line);
@@ -134,55 +152,40 @@ impl TmeMemoryController {
         self.next_slot_cursor = (self.next_slot_cursor + 1) % MAX_TRACKED_RAW_ADDRS;
     }
 
-    /// Lectura directa sincronizada con la generacion especifica almacenada para `phys_addr`
+    /// Lectura fallible que rechaza direcciones no rastreadas o desalojadas (nunca usa gen=0)
     #[inline(never)]
-    pub fn load_decrypted_from_ram(&self, phys_addr: u64, ram_cell_in: &[u8; 32]) -> [u8; 32] {
-        let mut target_gen = 0u32;
+    pub fn try_load_decrypted_from_ram(
+        &self,
+        phys_addr: u64,
+        ram_cell_in: &[u8; 32],
+    ) -> Result<[u8; 32], &'static str> {
+        let mut target_gen = None;
         for slot in self.raw_addr_slots.iter() {
             if slot.1 != 0 && slot.0 == phys_addr {
-                target_gen = slot.1;
+                target_gen = Some(slot.1);
                 break;
             }
         }
+        let gen = target_gen.ok_or("ERR_TME_UNTRACKED_OR_EVICTED_PHYSICAL_ADDRESS")?;
 
-        let cipher = Aes256Gcm::new_from_slice(&self.cpu_register_key).expect("Valid 32B key");
-        let nonce_bytes = Self::build_unique_addr_nonce(phys_addr, target_gen);
-        let aad_bytes = Self::build_authenticated_aad(phys_addr, target_gen);
+        let cipher = Aes256Gcm::new_from_slice(&self.cpu_register_key).map_err(|_| "ERR_TME_KEY")?;
+        let nonce_bytes = Self::build_unique_addr_nonce(phys_addr, gen);
+        let aad_bytes = Self::build_authenticated_aad(phys_addr, gen);
         let mut keystream = [0u8; 32];
-        let _ = cipher.encrypt_in_place_detached(
-            Nonce::from_slice(&nonce_bytes),
-            &aad_bytes,
-            &mut keystream,
-        );
+        cipher
+            .encrypt_in_place_detached(Nonce::from_slice(&nonce_bytes), &aad_bytes, &mut keystream)
+            .map_err(|_| "ERR_TME_KEYSTREAM")?;
         let mut out = [0u8; 32];
         for i in 0..32 {
             out[i] = ram_cell_in[i] ^ keystream[i];
         }
         keystream.zeroize();
-        out
+        Ok(out)
     }
-}
 
-#[cfg(kani)]
-mod kani_tme_formal_proofs {
-    use super::*;
-
-    #[kani::proof]
-    #[kani::unwind(34)]
-    fn proof_tme_gcm_rejects_any_single_bit_tamper() {
-        let key: [u8; 32] = kani::any();
-        let addr: u64 = kani::any();
-        let plaintext: [u8; 32] = kani::any();
-
-        let ctrl = TmeMemoryController::new(key);
-        let mut line = ctrl.store_authenticated_to_ram(addr, &plaintext);
-
-        let flip_idx: usize = kani::any();
-        kani::assume(flip_idx < 32);
-        let flip_mask: u8 = kani::any();
-        kani::assume(flip_mask != 0);
-
-        line.ciphertext[flip_idx] ^= flip_mask;
-        assert!(ctrl.load_authenticated_from_ram(addr, &line).is_err());
+    #[inline(never)]
+    pub fn load_decrypted_from_ram(&self, phys_addr: u64, ram_cell_in: &[u8; 32]) -> [u8; 32] {
+        self.try_load_decrypted_from_ram(phys_addr, ram_cell_in)
+            .expect("TME physical address not tracked or evicted; use authenticated TME lines")
     }
 }

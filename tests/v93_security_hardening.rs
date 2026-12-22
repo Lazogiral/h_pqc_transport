@@ -326,3 +326,40 @@ fn test_v100_12_rtl_board_wrappers_propagate_factory_key_and_gf256_rejects_zero_
         "ERR_ZERO_ESCROW_OFFICER_ID_FORBIDDEN"
     );
 }
+
+#[test]
+fn test_v106_13_tme_rejects_untracked_or_evicted_raw_addresses() {
+    use hpqc_core::tme_ram_encryption::TmeMemoryController;
+
+    let mut tme = TmeMemoryController::new([0x44u8; 32]);
+    let mut cell = [0u8; 32];
+    tme.store_encrypted_to_ram(0x9000, &[0xCCu8; 32], &mut cell);
+
+    // Una direccion nunca escrita o desalojada debe fallar explicitamente sin usar gen=0
+    assert_eq!(
+        tme.try_load_decrypted_from_ram(0xDEAD_BEEF, &cell).unwrap_err(),
+        "ERR_TME_UNTRACKED_OR_EVICTED_PHYSICAL_ADDRESS"
+    );
+}
+
+#[test]
+fn test_v106_14_cli_argument_sanitization_blocks_flag_injection() {
+    use h_pqc_transport::nvme_sanitize_purge::{is_valid_nvme_block_device, trigger_nvme_hardware_crypto_erase};
+    use h_pqc_transport::tpm2_real_nv_counter::LinuxTpm2NvCounter;
+
+    assert_eq!(
+        LinuxTpm2NvCounter::connect("--help").unwrap_err(),
+        "ERR_INVALID_TPM2_NV_INDEX_PREFIX"
+    );
+    assert_eq!(
+        LinuxTpm2NvCounter::connect("0x123456789ABCDEF").unwrap_err(),
+        "ERR_INVALID_TPM2_NV_INDEX_FORMAT"
+    );
+
+    assert!(is_valid_nvme_block_device("/dev/nvme0n1"));
+    assert!(!is_valid_nvme_block_device("/dev/nvme0n1 --malicious-flag"));
+    assert_eq!(
+        trigger_nvme_hardware_crypto_erase("/dev/nvme0n1; rm -rf /"),
+        "SOFTWARE_VOLATILE_KEK_CRYPTO_SHRED_ONLY"
+    );
+}
