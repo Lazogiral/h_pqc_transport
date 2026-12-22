@@ -16,7 +16,7 @@ pub struct FpgaBridgeStatus {
     pub target_port: String,
     pub seed_loaded: bool,
     pub arx_verified_match: bool,
-    pub digest_prefix: [u8; 8],
+    pub digest_prefix: [u8; 4],
 }
 
 pub struct RealFpgaSerialPort {
@@ -73,7 +73,7 @@ impl RealFpgaSerialPort {
         while read_total < len {
             let n = self
                 .file
-                .read(&mut buf[read_total..])
+                .read(buf.get_mut(read_total..).unwrap())
                 .map_err(|_| "ERR_FPGA_UART_READ_FAILED")?;
             if n == 0 {
                 return Err("ERR_FPGA_UART_RESPONSE_TIMEOUT_CHECK_WIRING");
@@ -111,8 +111,14 @@ pub fn run_fpga_bridge_session(
         .map_err(|_| "ERR_FPGA_SESSION_KEY_RNG")?;
 
     let mut session_auth_32 = Zeroizing::new([0u8; 32]);
-    session_auth_32[0..8].copy_from_slice(&session_mac_key_16[8..16]);
-    session_auth_32[8..16].copy_from_slice(&session_mac_key_16[0..8]);
+    session_auth_32
+        .get_mut(0..8)
+        .unwrap()
+        .copy_from_slice(session_mac_key_16.get(8..16).unwrap());
+    session_auth_32
+        .get_mut(8..16)
+        .unwrap()
+        .copy_from_slice(session_mac_key_16.get(0..8).unwrap());
 
     let provision_frame = FpgaUartFrame {
         command: FpgaCommand::ProvisionSessionMacKey,
@@ -147,8 +153,8 @@ pub fn run_fpga_bridge_session(
         return Err("ERR_FPGA_SILICON_DIGEST_MISMATCH_WITH_GOLDEN_MODEL");
     }
 
-    let mut digest_prefix = [0u8; 8];
-    digest_prefix.copy_from_slice(&fpga_digest[..8]);
+    let mut digest_prefix = [0u8; 4];
+    digest_prefix.copy_from_slice(fpga_digest.get(..4).unwrap());
 
     Ok(FpgaBridgeStatus {
         target_port: port_path.to_string(),
