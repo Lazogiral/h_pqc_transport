@@ -290,7 +290,7 @@ async fn main() {
             let transec_seed = derive_transec_seed(args.get(7).unwrap());
 
             let local_id = load_identity_smart(id_file, pass);
-            let obf = WireObfuscator::new(transec_seed);
+            let obf = WireObfuscator::new(*transec_seed)
             let mut router = TacticalMeshRouter::new_with_mesh_key(
                 local_id.node_id(),
                 derive_mesh_hop_key(&transec_seed),
@@ -374,7 +374,7 @@ async fn main() {
             let mut acl = HashSet::new();
             acl.insert(peer_node_id);
 
-            let obf = Arc::new(WireObfuscator::new(transec_seed));
+            let obf = Arc::new(WireObfuscator::new(*transec_seed))
             let hopper = Arc::new(TacticalPortHopper::new(&transec_seed));
             let is_hopping = mode.starts_with("hop-");
             let is_server = mode.ends_with("server");
@@ -411,12 +411,12 @@ async fn main() {
                 (s, engine, target_addr)
             };
 
-            let tpm_enclave = Tpm2HardwareEnclave::initialize_with_hardware_probe(transec_seed);
+            let tpm_enclave = Tpm2HardwareEnclave::initialize_with_hardware_probe(*transec_seed)
             println!("[HARDWARE ROOT] Backend de confianza: {}", tpm_enclave.hardware_backend_name());
             let vault_id_path = id_file.to_string();
             let vault_state_path = format!("{}.state", id_file);
             let mut rollback_store = AntiRollbackStore::open_or_create(&format!("{}.state", id_file), &transec_seed).expect("Error almacen anti-rollback");
-                        let _guarded_transec_vault = h_pqc_transport::guard_page_vault::GuardPageSecretBox::allocate_and_seal(&transec_seed)
+                        let _guarded_transec_vault = h_pqc_transport::guard_page_vault::GuardPageSecretBox::allocate_and_seal(&*transec_seed)
                 .expect("Error sellando transec_seed en pagina guardia PROT_NONE");
             let sas_code = compute_mutual_sas_words(
                 &local_id.ed25519_pk_bytes, &local_id.mldsa_pk_bytes, &peer_ed, &peer_mldsa,
@@ -430,7 +430,7 @@ async fn main() {
             )));
             let dms_pin = [0x42u8; 32];
             let watchdog = Arc::new(Mutex::new(DeadManWatchdog::arm(
-                &transec_seed, dms_pin, Duration::from_secs(120),
+                &*transec_seed, dms_pin, Duration::from_secs(120),
             )));
             let wd_monitor = watchdog.clone();
             tokio::spawn(async move {
