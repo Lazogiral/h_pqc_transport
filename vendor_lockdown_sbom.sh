@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-echo "=== HPQC-NEXUS V105.0.0: BUNKER DE DEPENDENCIAS OFFLINE (CARGO VENDOR + SBOM SHA-384) ==="
+echo "=== HPQC-NEXUS V106.0.0: BUNKER DE DEPENDENCIAS OFFLINE (CARGO VENDOR + SBOM SHA-384) ==="
 TMP_V="/tmp/hpqc_vendor_offline"
 rm -rf "$TMP_V"
 cargo vendor --locked "$TMP_V" >/dev/null
