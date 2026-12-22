@@ -662,6 +662,8 @@ impl WireHandshake {
         let (tx_key, rx_key) =
             HybridResponderSession::finalize_keys(&ss_cl, &ss_pq, &bound_transcript)?;
 
-        Ok((peer_addr, peer_node_id, AeadEngine::initialize(tx_key, rx_key)))
+                Ok((peer_addr, peer_node_id, AeadEngine::initialize(tx_key, rx_key)))
     }
+}
+
 
