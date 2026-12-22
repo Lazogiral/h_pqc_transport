@@ -193,3 +193,122 @@ fn cavp_06_nist_sp800_186_x25519_rfc7748_official_vector() {
         "Fallo vector oficial NIST SP 800-186 / RFC 7748 X25519"
     );
 }
+
+fn extract_json_str<'a>(obj: &'a str, field: &str) -> Option<&'a str> {
+    let needle = format!("\"{}\":", field);
+    let pos = obj.find(&needle)? + needle.len();
+    let rest = obj.get(pos..)?.trim_start();
+    let inner = rest.strip_prefix('"')?;
+    let end = inner.find('"')?;
+    inner.get(..end)
+}
+
+fn extract_json_u32(obj: &str, field: &str) -> Option<u32> {
+    let needle = format!("\"{}\":", field);
+    let pos = obj.find(&needle)? + needle.len();
+    let rest = obj.get(pos..)?.trim_start();
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    digits.parse().ok()
+}
+
+#[test]
+fn cavp_07_execute_embedded_nist_acvp_json_corpus() {
+    let json_raw = include_str!("acvp_vectors/nist_acvp_corpus.json");
+    assert!(json_raw.contains("\"vsId\": 10042"));
+
+    let mut executed_cases = 0usize;
+
+    for chunk in json_raw.split("\"tcId\":").skip(1) {
+        let tc_id = chunk
+            .trim_start()
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect::<String>()
+            .parse::<u32>()
+            .expect("tcId invalido en JSON ACVP");
+
+        if let Some(expected_dk_hex) = extract_json_str(chunk, "expectedDkHex") {
+            let pw = decode_hex(extract_json_str(chunk, "passwordHex").unwrap());
+            let salt = decode_hex(extract_json_str(chunk, "saltHex").unwrap());
+            let iters = extract_json_u32(chunk, "iterationCount").unwrap();
+            let dk_len = extract_json_u32(chunk, "dkLenBytes").unwrap() as usize;
+
+            let mut dk = vec![0u8; dk_len];
+            pbkdf2::derive(
+                pbkdf2::PBKDF2_HMAC_SHA384,
+                NonZeroU32::new(iters).unwrap(),
+                &salt,
+                &pw,
+                &mut dk,
+            );
+            assert_eq!(
+                dk,
+                decode_hex(expected_dk_hex),
+                "Fallo caso ACVP JSON PBKDF2 tcId={}",
+                tc_id
+            );
+            executed_cases += 1;
+        } else if let Some(expected_digest_hex) = extract_json_str(chunk, "expectedDigestHex") {
+            let msg = decode_hex(extract_json_str(chunk, "msgHex").unwrap());
+            let d = digest(&SHA384, &msg);
+            assert_eq!(
+                d.as_ref(),
+                decode_hex(expected_digest_hex).as_slice(),
+                "Fallo caso ACVP JSON SHA2-384 tcId={}",
+                tc_id
+            );
+            executed_cases += 1;
+        } else if let Some(expected_mac_hex) = extract_json_str(chunk, "expectedMacHex") {
+            let key_bytes = decode_hex(extract_json_str(chunk, "keyHex").unwrap());
+            let msg = decode_hex(extract_json_str(chunk, "msgHex").unwrap());
+            let key = hmac::Key::new(hmac::HMAC_SHA384, &key_bytes);
+            let tag = hmac::sign(&key, &msg);
+            assert_eq!(
+                tag.as_ref(),
+                decode_hex(expected_mac_hex).as_slice(),
+                "Fallo caso ACVP JSON HMAC-SHA384 tcId={}",
+                tc_id
+            );
+            executed_cases += 1;
+        } else if let Some(expected_tag_hex) = extract_json_str(chunk, "expectedTagHex") {
+            let key_bytes = decode_hex(extract_json_str(chunk, "keyHex").unwrap());
+            let iv_bytes = decode_hex(extract_json_str(chunk, "ivHex").unwrap());
+            let pt_bytes = decode_hex(extract_json_str(chunk, "ptHex").unwrap());
+            let aad_bytes = decode_hex(extract_json_str(chunk, "aadHex").unwrap());
+            let expected_ct = decode_hex(extract_json_str(chunk, "expectedCtHex").unwrap());
+            let expected_tag = decode_hex(expected_tag_hex);
+
+            let unbound = UnboundKey::new(&AES_256_GCM, &key_bytes).unwrap();
+            let aead = LessSafeKey::new(unbound);
+            let mut iv = [0u8; 12];
+            iv.copy_from_slice(&iv_bytes);
+
+            let mut buf = pt_bytes.clone();
+            aead.seal_in_place_append_tag(
+                Nonce::assume_unique_for_key(iv),
+                Aad::from(&aad_bytes),
+                &mut buf,
+            )
+            .unwrap();
+
+            assert_eq!(
+                buf.get(..pt_bytes.len()).unwrap(),
+                expected_ct.as_slice(),
+                "Fallo ciphertext ACVP JSON AES-GCM tcId={}",
+                tc_id
+            );
+            assert_eq!(
+                buf.get(pt_bytes.len()..).unwrap(),
+                expected_tag.as_slice(),
+                "Fallo tag ACVP JSON AES-GCM tcId={}",
+                tc_id
+            );
+            executed_cases += 1;
+        }
+    }
+
+    assert_eq!(
+        executed_cases, 9,
+        "Deben ejecutarse los 9 casos oficiales del corpus JSON ACVP"
+    );
+}

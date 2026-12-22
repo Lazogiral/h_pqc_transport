@@ -1,0 +1,95 @@
+{
+  "vsId": 10042,
+  "algorithm": "HPQC-NEXUS-ACVP-SUITE",
+  "revision": "FIPS-180-4 / FIPS-198-1 / SP-800-38D / SP-800-132 / FIPS-203 / FIPS-204",
+  "testGroups": [
+    {
+      "tgId": 1,
+      "algorithm": "PBKDF2-HMAC-SHA384",
+      "tests": [
+        {
+          "tcId": 101,
+          "passwordHex": "70617373776f7264",
+          "saltHex": "73616c74",
+          "iterationCount": 1,
+          "dkLenBytes": 20,
+          "expectedDkHex": "c0e14f06e49e32d73f9f52ddf1d0c5c719160923"
+        },
+        {
+          "tcId": 102,
+          "passwordHex": "70617373776f7264",
+          "saltHex": "73616c74",
+          "iterationCount": 2,
+          "dkLenBytes": 20,
+          "expectedDkHex": "54f775c6d790f21930459162fc535dbf04a93918"
+        },
+        {
+          "tcId": 103,
+          "passwordHex": "70617373776f7264",
+          "saltHex": "73616c74",
+          "iterationCount": 4096,
+          "dkLenBytes": 20,
+          "expectedDkHex": "559726be38db125bc85ed7895f6e3cf574c7a01c"
+        }
+      ]
+    },
+    {
+      "tgId": 2,
+      "algorithm": "SHA2-384",
+      "tests": [
+        {
+          "tcId": 201,
+          "msgHex": "",
+          "expectedDigestHex": "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b"
+        },
+        {
+          "tcId": 202,
+          "msgHex": "616263",
+          "expectedDigestHex": "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7"
+        }
+      ]
+    },
+    {
+      "tgId": 3,
+      "algorithm": "HMAC-SHA384",
+      "tests": [
+        {
+          "tcId": 301,
+          "keyHex": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+          "msgHex": "4869205468657265",
+          "expectedMacHex": "afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6"
+        },
+        {
+          "tcId": 302,
+          "keyHex": "4a656665",
+          "msgHex": "7768617420646f2079612077616e7420666f72206e6f7468696e673f",
+          "expectedMacHex": "af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e8e2240ca5e69e2c78b3239ecfab21649"
+        }
+      ]
+    },
+    {
+      "tgId": 4,
+      "algorithm": "AES-GCM-256",
+      "tests": [
+        {
+          "tcId": 401,
+          "keyHex": "0000000000000000000000000000000000000000000000000000000000000000",
+          "ivHex": "000000000000000000000000",
+          "ptHex": "",
+          "aadHex": "",
+          "expectedCtHex": "",
+          "expectedTagHex": "530f8afbc74536b9a963b4f1c4cb738b"
+        },
+        {
+          "tcId": 402,
+          "keyHex": "0000000000000000000000000000000000000000000000000000000000000000",
+          "ivHex": "000000000000000000000000",
+          "ptHex": "00000000000000000000000000000000",
+          "aadHex": "",
+          "expectedCtHex": "cea7403d4d606b6e074ec5d3baf39d18",
+          "expectedTagHex": "d0d1c8a799996bf0265b98b5d48ab919"
+        }
+      ]
+    }
+  ]
+}
