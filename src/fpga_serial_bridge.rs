@@ -208,14 +208,17 @@ impl AuthenticatedFpgaBusLink {
         self.build_authenticated_host_frame(cmd, payload)
     }
 
-    pub fn open_bus_frame(&mut self, wire: &[u8]) -> Result<FpgaUartFrame, &'static str> {
-        let mut gate = crate::perimeter_lockdown::PerimeterAntiReplayGate::new(self.rx_highest_seq);
+        pub fn open_bus_frame(&mut self, wire: &[u8]) -> Result<FpgaUartFrame, &'static str> {
+        let mut gate = crate::perimeter_lockdown::PerimeterAntiReplayGate::new(128);
         let frame = FpgaUartFrame::decode_and_verify_wire(
             wire,
             0,
             &self.session_key,
             &mut gate,
         )?;
+        if frame.sequence <= self.rx_highest_seq {
+            return Err("ERR_FPGA_BUS_REPLAY_OR_ROLLBACK");
+        }
         self.rx_highest_seq = frame.sequence;
         Ok(frame)
     }
