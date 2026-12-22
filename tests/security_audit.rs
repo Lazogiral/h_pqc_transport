@@ -1100,13 +1100,14 @@ fn audit_35_blind_multihop_tactical_mesh_routing() {
     let hq_command = HybridNodeIdentity::generate();
 
     let hq_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(10, 10, 1, 50)), 19500);
+    let mesh_key = [0x9Cu8; 32];
 
     // Configurar enrutador ciego en el Dron Rele (no tiene llaves E2E de Patrol <-> HQ)
-    let mut drone_router = TacticalMeshRouter::new(drone_relay.node_id());
+    let mut drone_router = TacticalMeshRouter::new_with_mesh_key(drone_relay.node_id(), mesh_key);
     drone_router.add_route(hq_command.node_id(), hq_addr);
 
     // Configurar enrutador destino en HQ
-    let mut hq_router = TacticalMeshRouter::new(hq_command.node_id());
+    let mut hq_router = TacticalMeshRouter::new_with_mesh_key(hq_command.node_id(), mesh_key);
 
     // Tunel cifrado E2E entre Patrol y HQ
     let k_tx = Zeroizing::new(vec![0x51u8; 32]);
@@ -1116,7 +1117,7 @@ fn audit_35_blind_multihop_tactical_mesh_routing() {
 
     let e2e_cipher = patrol_e2e.seal_frame(b"COORDENADAS_OBJETIVO_ALPHA_99").unwrap();
     let pkt_id = [0x11u8; 16];
-    let mesh_cell = TacticalMeshRouter::wrap_for_mesh(pkt_id, hq_command.node_id(), &e2e_cipher).unwrap();
+    let mesh_cell = TacticalMeshRouter::wrap_for_mesh_authenticated(&mesh_key, pkt_id, hq_command.node_id(), &e2e_cipher).unwrap();
 
     // Capa TRANSEC de red compartida por la malla
     let obf = WireObfuscator::new([0x88u8; 32]);
@@ -1124,14 +1125,11 @@ fn audit_35_blind_multihop_tactical_mesh_routing() {
 
     // 1. Dron Rele recibe paquete, valida TRANSEC y reenvia sin poder descifrar E2E
     let inner_at_drone = obf.uncloak_packet(&air_hop1).unwrap();
-    let forwarded_cell = match drone_router.process_incoming_cell(&inner_at_drone) {
-        MeshAction::ForwardTo { next_hop, cell_992 } => {
-            assert_eq!(next_hop, hq_addr);
-            assert_eq!(cell_992[1], MAX_MESH_TTL - 1);
-            cell_992
-        }
-        _ => panic!("Dron rele debio reenviar hacia HQ"),
+    let MeshAction::ForwardTo { next_hop, cell_992: forwarded_cell } = drone_router.process_incoming_cell(&inner_at_drone) else {
+        panic!("Dron rele debia reenviar hacia HQ");
     };
+    assert_eq!(next_hop, hq_addr);
+    assert_eq!(forwarded_cell[1], MAX_MESH_TTL - 1);
 
     // Re-ofuscacion en el salto 2 produce ciphertext completamente distinto en el aire
     let air_hop2 = obf.cloak_packet(&forwarded_cell).unwrap();
@@ -1147,7 +1145,7 @@ fn audit_35_blind_multihop_tactical_mesh_routing() {
     let inner_at_hq = obf.uncloak_packet(&air_hop2).unwrap();
     match hq_router.process_incoming_cell(&inner_at_hq) {
         MeshAction::DeliverLocal(extracted) => {
-            let plain = hq_e2e.open_frame(&extracted[..e2e_cipher.len()]).unwrap();
+            let plain = hq_e2e.open_frame(extracted.get(..e2e_cipher.len()).unwrap()).unwrap();
             assert_eq!(&*plain, b"COORDENADAS_OBJETIVO_ALPHA_99");
         }
         _ => panic!("HQ debio entregar localmente el paquete"),

@@ -152,10 +152,11 @@ fn redteam_04_os_memory_dump_lockdown_and_canary_breach() {
 fn redteam_05_mesh_routing_loop_storm_and_ttl_abuse() {
     let relay = HybridNodeIdentity::generate();
     let dest = HybridNodeIdentity::generate();
-    let mut router = TacticalMeshRouter::new(relay.node_id());
+    let mesh_key = [0x8Bu8; 32];
+    let mut router = TacticalMeshRouter::new_with_mesh_key(relay.node_id(), mesh_key);
     router.add_route(dest.node_id(), "10.0.0.2:9000".parse().unwrap());
 
-    let mut cell = TacticalMeshRouter::wrap_for_mesh([0x55u8; 16], dest.node_id(), b"DATA").unwrap();
+    let mut cell = TacticalMeshRouter::wrap_for_mesh_authenticated(&mesh_key, [0x55u8; 16], dest.node_id(), b"DATA").unwrap();
 
     // TTL fuera de rango o manipulado sin MAC valido -> rechazado
     cell[1] = 255;
@@ -164,7 +165,7 @@ fn redteam_05_mesh_routing_loop_storm_and_ttl_abuse() {
     assert!(matches!(router.process_incoming_cell(&cell), MeshAction::Drop));
 
     // Celda legitima con MAC intacto -> reenviada una sola vez y bloqueada en bucle
-    let valid_cell = TacticalMeshRouter::wrap_for_mesh([0x55u8; 16], dest.node_id(), b"DATA").unwrap();
+    let valid_cell = TacticalMeshRouter::wrap_for_mesh_authenticated(&mesh_key, [0x55u8; 16], dest.node_id(), b"DATA").unwrap();
     assert!(matches!(router.process_incoming_cell(&valid_cell), MeshAction::ForwardTo { .. }));
 
     for _ in 0..500 {
