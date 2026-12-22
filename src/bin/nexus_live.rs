@@ -416,7 +416,7 @@ async fn main() {
             let vault_id_path = id_file.to_string();
             let vault_state_path = format!("{}.state", id_file);
             let mut rollback_store = AntiRollbackStore::open_or_create(&format!("{}.state", id_file), &transec_seed).expect("Error almacen anti-rollback");
-                        let _guarded_transec_vault = h_pqc_transport::guard_page_vault::GuardPageSecretBox::allocate_and_seal(&*transec_seed);
+                        let _guarded_transec_vault = h_pqc_transport::guard_page_vault::GuardPageSecretBox::allocate_and_seal(&*transec_seed)
                 .expect("Error sellando transec_seed en pagina guardia PROT_NONE");
             let sas_code = compute_mutual_sas_words(
                 &local_id.ed25519_pk_bytes, &local_id.mldsa_pk_bytes, &peer_ed, &peer_mldsa,
