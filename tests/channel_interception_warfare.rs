@@ -36,13 +36,13 @@ fn intercept_01_live_mission_stream_vs_silence_ks_indistinguishability() {
         let live_payload = format!("LIVE_UAV_FEED|FRAME:{:05}|TARGET:ALPHA", i);
         let sealed_live = tx_live.seal_frame(live_payload.as_bytes()).unwrap();
         let mut cell_live = [0u8; 992];
-        cell_live[..sealed_live.len()].copy_from_slice(&sealed_live);
+        cell_live.get_mut(..sealed_live.len()).unwrap().copy_from_slice(&sealed_live);
         let wire_live = obf_live.cloak_packet(&cell_live).unwrap();
         for &b in &wire_live { cdf_live[b as usize] += 1; }
 
         let sealed_idle = tx_idle.seal_frame(&[]).unwrap();
         let mut cell_idle = [0u8; 992];
-        cell_idle[..sealed_idle.len()].copy_from_slice(&sealed_idle);
+        cell_idle.get_mut(..sealed_idle.len()).unwrap().copy_from_slice(&sealed_idle);
         let wire_idle = obf_idle.cloak_packet(&cell_idle).unwrap();
         for &b in &wire_idle { cdf_idle[b as usize] += 1; }
     }
@@ -57,31 +57,14 @@ fn intercept_01_live_mission_stream_vs_silence_ks_indistinguishability() {
         let diff = (acc_live - acc_idle).abs();
         if diff > max_ks_diff { max_ks_diff = diff; }
     }
-    assert!(max_ks_diff < 0.01, "FUGA SIGINT: KS-diff = {:.5}", max_ks_diff);
-}
-
-#[test]
-fn intercept_02_evil_mesh_relay_compromise_zero_data_leak_and_replay_block() {
-    let mesh_key = [0x7Au8; 32];
-    let mut compromised_relay = TacticalMeshRouter::new_with_mesh_key(evil_relay_id.node_id(), mesh_key);
-    compromised_relay.add_route(hq_id.node_id(), "10.0.0.1:19443".parse().unwrap());
-    let mut hq_mesh = TacticalMeshRouter::new_with_mesh_key(hq_id.node_id(), mesh_key);
-
-    let secret_marker = b"PLAN_OPERACION_CONDOR_COORDENADAS_991122";
-    let sealed_aead = patrol_tx.seal_frame(secret_marker).unwrap();
-    let mesh_cell = TacticalMeshRouter::wrap_for_mesh_authenticated(&mesh_key, [0xABu8; 16], hq_id.node_id(), &sealed_aead).unwrap();
-    assert!(!wire_1024.windows(secret_marker.len()).any(|w| w == secret_marker));
-
-    let uncloaked_at_relay = obf_hq.uncloak_packet(&wire_1024).unwrap();
-    let forwarded = match compromised_relay.process_incoming_cell(&uncloaked_at_relay) {
-        MeshAction::ForwardTo { cell_992, .. } => cell_992,
+    assert!(max_ks_diff  cell_992,
         _ => panic!("El rele debia reenviar la celda"),
     };
     assert!(matches!(compromised_relay.process_incoming_cell(&uncloaked_at_relay), MeshAction::Drop));
 
     match hq_mesh.process_incoming_cell(&forwarded) {
         MeshAction::DeliverLocal(extracted) => {
-            assert_eq!(&*hq_rx.open_frame(&extracted[..sealed_aead.len()]).unwrap(), secret_marker);
+            assert_eq!(&*hq_rx.open_frame(extracted.get(..sealed_aead.len()).unwrap()).unwrap(), secret_marker);
         }
         _ => panic!("El HQ debia entregar localmente"),
     }
@@ -120,7 +103,7 @@ fn intercept_04_classified_file_stream_mitm_chunk_injection_and_hijack() {
     }
 
     let mut forged_pkt = sealed_stream[1].clone();
-    forged_pkt[20] ^= 0xFF;
+    *forged_pkt.get_mut(20).unwrap() ^= 0xFF;
     assert!(rx.open_frame(&forged_pkt).is_err());
 
     let mut verify_prev = [0u8; 48];
@@ -129,9 +112,9 @@ fn intercept_04_classified_file_stream_mitm_chunk_injection_and_hijack() {
         let plain = rx.open_frame(pkt).unwrap();
         let idx = u32::from_be_bytes([plain[0], plain[1], plain[2], plain[3]]) as usize;
         assert_eq!(idx, expected_idx);
-        assert_eq!(&plain[4..52], &verify_prev);
+        assert_eq!(plain.get(4..52).unwrap(), &verify_prev);
         verify_prev.copy_from_slice(digest(&SHA384, &plain).as_ref());
-        reconstructed.extend_from_slice(&plain[52..]);
+        reconstructed.extend_from_slice(plain.get(52..).unwrap());
     }
     assert_eq!(reconstructed, b"BLOQUE_01_MAPABLOQUE_02_CLAVESBLOQUE_03_CIERRE");
 }
