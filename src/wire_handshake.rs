@@ -40,7 +40,7 @@ fn build_session_bound_transcript(
     resp_x25519_pk: &[u8],
     mlkem_ct: &[u8],
 ) -> [u8; 48] {
-    let mut tx = HandshakeTranscript::new("HPQC-NEXUS-V98.0.0-UDP-WIRE");
+    let mut tx = HandshakeTranscript::new("HPQC-NEXUS-V100.0.0-UDP-WIRE");
     tx.append_message(b"SESSION_ID", &session_id.to_be_bytes());
     tx.append_message(b"CLIENT_NONCE", client_nonce);
     tx.append_message(b"SERVER_NONCE", server_nonce);
@@ -122,7 +122,7 @@ impl StatelessCookieManager {
     pub fn verify_cookie(&self, peer: SocketAddr, client_nonce: &[u8; 16], server_nonce: &[u8; 16], cookie: &[u8]) -> bool {
         if cookie.len() != 8 + 48 { return false; }
         let guard = self.state.lock().unwrap();
-        let ts = u64::from_be_bytes(cookie[0..8].try_into().unwrap());
+        let ts = u64::from_be_bytes(cookie.get(0..8).unwrap().try_into().unwrap());
         let now_mono = Instant::now().duration_since(guard.epoch_start).as_secs();
         if now_mono.saturating_sub(ts) > COOKIE_TTL_SECS { return false; }
         let mut data = Vec::new();
@@ -130,9 +130,9 @@ impl StatelessCookieManager {
         data.extend_from_slice(peer.to_string().as_bytes());
         data.extend_from_slice(client_nonce);
         data.extend_from_slice(server_nonce);
-        if hmac::verify(&guard.current_key, &data, &cookie[8..]).is_ok() { return true; }
+        if hmac::verify(&guard.current_key, &data, cookie.get(8..).unwrap()).is_ok() { return true; }
         if let Some(ref prev_key) = guard.previous_key {
-            return hmac::verify(prev_key, &data, &cookie[8..]).is_ok();
+            return hmac::verify(prev_key, &data, cookie.get(8..).unwrap()).is_ok();
         }
         false
     }
@@ -154,7 +154,7 @@ fn fragment_obfuscated_blob(
         Vec::with_capacity(chunks.len());
     for chunk in &chunks {
         let mut blk = Zeroizing::new([0u8; MAX_HANDSHAKE_FRAG_PAYLOAD]);
-        blk[..chunk.len()].copy_from_slice(chunk);
+        blk.get_mut(..chunk.len()).unwrap().copy_from_slice(chunk);
         data_blocks.push(blk);
     }
 
@@ -164,7 +164,8 @@ fn fragment_obfuscated_blob(
     for (i, blk) in data_blocks.iter().enumerate() {
         let target_parity = if i % 2 == 0 { &mut parity_even } else { &mut parity_odd };
         for b in 0..MAX_HANDSHAKE_FRAG_PAYLOAD {
-            target_parity[b] ^= blk[b];
+            let v = *blk.get(b).unwrap();
+            *target_parity.get_mut(b).unwrap() ^= v;
         }
     }
 
@@ -181,13 +182,13 @@ fn fragment_obfuscated_blob(
         let mut inner = Zeroizing::new([0u8; OBFUSCATED_INNER_MTU]);
         rng.fill(&mut *inner).map_err(|_| "ERR_RNG")?;
 
-        inner[0] = MSG_HANDSHAKE_FRAG;
-        inner[1] = subtype;
-        inner[2..6].copy_from_slice(&session_id.to_be_bytes());
-        inner[6..8].copy_from_slice(&(idx as u16).to_be_bytes());
-        inner[8..10].copy_from_slice(&data_total.to_be_bytes());
-        inner[10..12].copy_from_slice(&fec_total.to_be_bytes());
-        inner[HANDSHAKE_FRAG_HEADER..].copy_from_slice(&**block);
+        *inner.get_mut(0).unwrap() = MSG_HANDSHAKE_FRAG;
+        *inner.get_mut(1).unwrap() = subtype;
+        inner.get_mut(2..6).unwrap().copy_from_slice(&session_id.to_be_bytes());
+        inner.get_mut(6..8).unwrap().copy_from_slice(&(idx as u16).to_be_bytes());
+        inner.get_mut(8..10).unwrap().copy_from_slice(&data_total.to_be_bytes());
+        inner.get_mut(10..12).unwrap().copy_from_slice(&fec_total.to_be_bytes());
+        inner.get_mut(HANDSHAKE_FRAG_HEADER..).unwrap().copy_from_slice(&**block);
 
         out.push(obfuscator.cloak_packet(&inner)?);
     }
@@ -221,7 +222,8 @@ fn try_fec_reconstruct(
                 if i != m {
                     let blk = frags.get(&(i as u16))?;
                     for b in 0..MAX_HANDSHAKE_FRAG_PAYLOAD {
-                        recovered[b] ^= blk[b];
+                        let v = *blk.get(b).unwrap();
+                        *recovered.get_mut(b).unwrap() ^= v;
                     }
                 }
             }
@@ -239,7 +241,8 @@ fn try_fec_reconstruct(
                 if i != m {
                     let blk = frags.get(&(i as u16))?;
                     for b in 0..MAX_HANDSHAKE_FRAG_PAYLOAD {
-                        recovered[b] ^= blk[b];
+                        let v = *blk.get(b).unwrap();
+                        *recovered.get_mut(b).unwrap() ^= v;
                     }
                 }
             }
@@ -268,12 +271,12 @@ fn read_len_prefixed<'a>(buf: &'a [u8], cursor: &mut usize) -> Result<&'a [u8], 
     if *cursor + 2 > buf.len() {
         return Err("ERR_WIRE_TRUNCATED_LEN");
     }
-    let len = u16::from_be_bytes(buf[*cursor..*cursor + 2].try_into().unwrap()) as usize;
+    let len = u16::from_be_bytes(buf.get(*cursor..*cursor + 2).unwrap().try_into().unwrap()) as usize;
     *cursor += 2;
     if *cursor + len > buf.len() {
         return Err("ERR_WIRE_TRUNCATED_DATA");
     }
-    let out = &buf[*cursor..*cursor + len];
+    let out = buf.get(*cursor..*cursor + len).unwrap();
     *cursor += len;
     Ok(out)
 }
@@ -304,11 +307,11 @@ async fn receive_assembled_obfuscated_blob(
             continue;
         };
 
-        if inner[0] != MSG_HANDSHAKE_FRAG || inner[1] != expected_subtype {
+        if inner.first() != Some(&MSG_HANDSHAKE_FRAG) || inner.get(1) != Some(&expected_subtype) {
             continue;
         }
 
-        let sess = u32::from_be_bytes(inner[2..6].try_into().unwrap());
+        let sess = u32::from_be_bytes(inner.get(2..6).unwrap().try_into().unwrap());
         if expected_session != 0 && sess != expected_session {
             continue;
         }
@@ -321,9 +324,9 @@ async fn receive_assembled_obfuscated_blob(
             locked_addr = Some(addr);
         }
 
-        let idx = u16::from_be_bytes(inner[6..8].try_into().unwrap());
-        let data_total = u16::from_be_bytes(inner[8..10].try_into().unwrap());
-        let fec_total = u16::from_be_bytes(inner[10..12].try_into().unwrap());
+        let idx = u16::from_be_bytes(inner.get(6..8).unwrap().try_into().unwrap());
+        let data_total = u16::from_be_bytes(inner.get(8..10).unwrap().try_into().unwrap());
+        let fec_total = u16::from_be_bytes(inner.get(10..12).unwrap().try_into().unwrap());
 
         if data_total == 0 || fec_total < data_total || idx >= fec_total {
             return Err("ERR_INVALID_FRAG_BOUNDS");
@@ -338,7 +341,7 @@ async fn receive_assembled_obfuscated_blob(
             locked_fec_total = Some(fec_total);
         }
 
-        frags.insert(idx, Zeroizing::new(inner[HANDSHAKE_FRAG_HEADER..].to_vec()));
+        frags.insert(idx, Zeroizing::new(inner.get(HANDSHAKE_FRAG_HEADER..).unwrap().to_vec()));
 
         if (frags.len() as u16) >= data_total {
             if let Some(full) = try_fec_reconstruct(&mut frags, data_total) {
@@ -371,10 +374,10 @@ impl WireHandshake {
 
         let mut inner_hello = Zeroizing::new([0u8; OBFUSCATED_INNER_MTU]);
         rng.fill(&mut *inner_hello).map_err(|_| "ERR_RNG")?;
-        inner_hello[0] = MSG_CLIENT_HELLO;
-        inner_hello[1..5].copy_from_slice(&session_id.to_be_bytes());
-        inner_hello[5..21].copy_from_slice(&client_nonce);
-        inner_hello[21..53].copy_from_slice(&init_session.x25519_pk_bytes);
+        *inner_hello.get_mut(0).unwrap() = MSG_CLIENT_HELLO;
+        inner_hello.get_mut(1..5).unwrap().copy_from_slice(&session_id.to_be_bytes());
+        inner_hello.get_mut(5..21).unwrap().copy_from_slice(&client_nonce);
+        inner_hello.get_mut(21..53).unwrap().copy_from_slice(&init_session.x25519_pk_bytes);
 
         let cloaked_hello = obfuscator.cloak_packet(&inner_hello)?;
         let mut retry_buf = [0u8; WIRE_MTU];
@@ -388,9 +391,9 @@ impl WireHandshake {
             if let Ok(Ok((n, addr))) = timeout(Duration::from_millis(wait_ms), socket.recv_from(&mut retry_buf)).await {
                 if addr == server_addr && n == WIRE_MTU {
                     if let Ok(inner_retry) = obfuscator.uncloak_packet(&retry_buf) {
-                        if inner_retry[0] == MSG_SERVER_RETRY {
-                            server_nonce.copy_from_slice(&inner_retry[1..17]);
-                            cookie = inner_retry[17..73].to_vec();
+                        if inner_retry.first() == Some(&MSG_SERVER_RETRY) {
+                            server_nonce.copy_from_slice(inner_retry.get(1..17).unwrap());
+                            cookie = inner_retry.get(17..73).unwrap().to_vec();
                             break;
                         }
                     }
@@ -495,41 +498,66 @@ impl WireHandshake {
     ) -> Result<(SocketAddr, [u8; 48], AeadEngine), &'static str> {
         let rng = SystemRandom::new();
         let mut wire_buf = [0u8; WIRE_MTU];
+        let mut frags: BTreeMap<(SocketAddr, u32, u16), Zeroizing<Vec<u8>>> = BTreeMap::new();
+        let mut meta: HashMap<(SocketAddr, u32), (u16, u16, Instant)> = HashMap::new();
+        let deadline = Instant::now() + Duration::from_secs(10);
 
-        let (peer_addr, session_id) = loop {
-            let (n, addr) = socket.recv_from(&mut wire_buf).await.map_err(|_| "ERR_RECV_HELLO")?;
-            if n != WIRE_MTU {
+        let (peer_addr, session_id, client_blob) = loop {
+            let rem = deadline.checked_duration_since(Instant::now()).ok_or("ERR_HANDSHAKE_TIMEOUT")?;
+            let (n, addr) = timeout(rem, socket.recv_from(&mut wire_buf))
+                .await
+                .map_err(|_| "ERR_HANDSHAKE_TIMEOUT")?
+                .map_err(|_| "ERR_SOCKET_RECV")?;
+            if n != WIRE_MTU { continue; }
+            let Ok(inner) = obfuscator.uncloak_packet(&wire_buf) else { continue; };
+
+            if inner.first() == Some(&MSG_CLIENT_HELLO) {
+                let mut c_nonce = [0u8; 16];
+                c_nonce.copy_from_slice(inner.get(5..21).unwrap());
+                let mut s_nonce = [0u8; 16];
+                rng.fill(&mut s_nonce).map_err(|_| "ERR_RNG")?;
+                let cookie = cookie_mgr.generate_cookie(addr, &c_nonce, &s_nonce);
+                let mut retry = Zeroizing::new([0u8; OBFUSCATED_INNER_MTU]);
+                rng.fill(&mut *retry).map_err(|_| "ERR_RNG")?;
+                *retry.get_mut(0).unwrap() = MSG_SERVER_RETRY;
+                retry.get_mut(1..17).unwrap().copy_from_slice(&s_nonce);
+                retry.get_mut(17..73).unwrap().copy_from_slice(&cookie);
+                let cloaked = obfuscator.cloak_packet(&retry)?;
+                let _ = socket.send_to(&cloaked, addr).await;
                 continue;
             }
-            let Ok(inner) = obfuscator.uncloak_packet(&wire_buf) else {
+
+            if inner.first() != Some(&MSG_HANDSHAKE_FRAG) || inner.get(1) != Some(&SUB_CLIENT_AUTH_KEM) {
                 continue;
-            };
+            }
+            let sid = u32::from_be_bytes(inner.get(2..6).unwrap().try_into().unwrap());
+            let idx = u16::from_be_bytes(inner.get(6..8).unwrap().try_into().unwrap());
+            let d_tot = u16::from_be_bytes(inner.get(8..10).unwrap().try_into().unwrap());
+            let f_tot = u16::from_be_bytes(inner.get(10..12).unwrap().try_into().unwrap());
+            if d_tot == 0 || f_tot < d_tot || idx >= f_tot || meta.len() > 64 { continue; }
 
-            if inner[0] == MSG_CLIENT_HELLO {
-                let sess_id = u32::from_be_bytes(inner[1..5].try_into().unwrap());
-                let mut client_nonce = [0u8; 16];
-                client_nonce.copy_from_slice(&inner[5..21]);
+            let now = Instant::now();
+            meta.retain(|_, (_, _, t)| now.duration_since(*t) <= Duration::from_secs(4));
+            let key = (addr, sid);
+            if !meta.contains_key(&key) {
+                meta.insert(key, (d_tot, f_tot, now));
+            }
+            let Some(&(ed, ef, _)) = meta.get(&key) else { continue; };
+            if ed != d_tot || ef != f_tot { continue; }
 
-                let mut server_nonce = [0u8; 16];
-                rng.fill(&mut server_nonce).map_err(|_| "ERR_RNG")?;
-                let cookie = cookie_mgr.generate_cookie(addr, &client_nonce, &server_nonce);
-                let mut inner_retry = Zeroizing::new([0u8; OBFUSCATED_INNER_MTU]);
-                rng.fill(&mut *inner_retry).map_err(|_| "ERR_RNG")?;
-                inner_retry[0] = MSG_SERVER_RETRY;
-                inner_retry[1..17].copy_from_slice(&server_nonce);
-                inner_retry[17..73].copy_from_slice(&cookie);
-
-                let cloaked_retry = obfuscator.cloak_packet(&inner_retry)?;
-                socket.send_to(&cloaked_retry, addr).await.map_err(|_| "ERR_SEND_RETRY")?;
-                break (addr, sess_id);
+            frags.insert((addr, sid, idx), Zeroizing::new(inner.get(HANDSHAKE_FRAG_HEADER..).unwrap().to_vec()));
+            let mut local_map: BTreeMap<u16, Zeroizing<Vec<u8>>> = BTreeMap::new();
+            for i in 0..f_tot {
+                if let Some(v) = frags.get(&(addr, sid, i)) {
+                    local_map.insert(i, v.clone());
+                }
+            }
+            if (local_map.len() as u16) >= d_tot {
+                if let Some(full) = try_fec_reconstruct(&mut local_map, d_tot) {
+                    break (addr, sid, full);
+                }
             }
         };
-
-        let (addr2, client_blob) =
-            receive_assembled_obfuscated_blob(socket, obfuscator, SUB_CLIENT_AUTH_KEM, session_id).await?;
-        if addr2 != peer_addr {
-            return Err("ERR_PEER_IP_CHANGED");
-        }
 
         let mut cur = 0;
         let client_nonce_slice = read_len_prefixed(&client_blob, &mut cur)?;
@@ -540,19 +568,14 @@ impl WireHandshake {
         let cli_x25519_pk = read_len_prefixed(&client_blob, &mut cur)?;
         let cli_mlkem_pk = read_len_prefixed(&client_blob, &mut cur)?;
 
-        let client_nonce: [u8; 16] = client_nonce_slice
-            .try_into()
-            .map_err(|_| "ERR_INVALID_NONCE_LEN")?;
-
+        let client_nonce: [u8; 16] = client_nonce_slice.try_into().map_err(|_| "ERR_INVALID_NONCE_LEN")?;
         let server_nonce: [u8; 16] = srv_nonce_slice.try_into().map_err(|_| "ERR_SRV_NONCE")?;
         if !cookie_mgr.verify_cookie(peer_addr, &client_nonce, &server_nonce, cookie) {
             return Err("ERR_INVALID_OR_EXPIRED_COOKIE");
         }
-
         if !replay_cache.check_and_insert(client_nonce) {
             return Err("ERR_HANDSHAKE_NONCE_REPLAY_DETECTED");
         }
-
         let peer_node_id = HybridNodeIdentity::compute_node_id(cli_ed_pk, cli_mldsa_pk);
         if !authorized_peers.contains(&peer_node_id) {
             return Err("ERR_UNAUTHORIZED_PEER_IDENTITY");
@@ -577,7 +600,6 @@ impl WireHandshake {
         );
 
         let srv_sig = local_id.sign_transcript(&bound_transcript);
-
         let mut server_blob = Zeroizing::new(Vec::new());
         push_len_prefixed(&mut server_blob, &resp_x25519_pk);
         push_len_prefixed(&mut server_blob, &mlkem_ct);

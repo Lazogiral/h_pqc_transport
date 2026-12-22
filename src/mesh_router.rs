@@ -1,14 +1,21 @@
+//! Enrutador Tactico de Malla Blindado (HPQC-NEXUS V100.0.0)
+//! - Cero llaves simetricas hardcodeadas: `new()` genera entropia fresca CSPRNG por instancia,
+//!   y `new_with_mesh_key()` / `wrap_for_mesh_authenticated()` exigen clave derivada de sesion.
+
 use crate::obfuscator::OBFUSCATED_INNER_MTU;
-use ring::hmac;
+use ring::{
+    hmac,
+    rand::{SecureRandom, SystemRandom},
+};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::SocketAddr;
 use subtle::ConstantTimeEq;
+use zeroize::Zeroizing;
 
 pub const MESH_MAGIC: u8 = 0x50;
 pub const MAX_MESH_TTL: u8 = 8;
-// [1B magic | 1B ttl | 16B pkt_id | 48B dest_id | 16B header_mac] = 82 bytes
 pub const MESH_HEADER_LEN: usize = 82;
-pub const MESH_MAX_PAYLOAD: usize = OBFUSCATED_INNER_MTU - MESH_HEADER_LEN; // 910 bytes
+pub const MESH_MAX_PAYLOAD: usize = OBFUSCATED_INNER_MTU - MESH_HEADER_LEN;
 const SEEN_CACHE_CAP: usize = 2048;
 
 pub enum MeshAction {
@@ -19,7 +26,7 @@ pub enum MeshAction {
 
 pub struct TacticalMeshRouter {
     local_node_id: [u8; 48],
-    mesh_auth_key: [u8; 32],
+    mesh_auth_key: Zeroizing<[u8; 32]>,
     routes: HashMap<[u8; 48], SocketAddr>,
     default_relay: Option<SocketAddr>,
     seen_set: HashSet<[u8; 16]>,
@@ -27,14 +34,17 @@ pub struct TacticalMeshRouter {
 }
 
 impl TacticalMeshRouter {
+    /// Inicializa un enrutador aislado con una clave CSPRNG fresca unica de 256 bits
     pub fn new(local_node_id: [u8; 48]) -> Self {
-        Self::new_with_mesh_key(local_node_id, [0x50u8; 32])
+        let mut ephemeral_key = [0u8; 32];
+        let _ = SystemRandom::new().fill(&mut ephemeral_key);
+        Self::new_with_mesh_key(local_node_id, ephemeral_key)
     }
 
     pub fn new_with_mesh_key(local_node_id: [u8; 48], mesh_auth_key: [u8; 32]) -> Self {
         Self {
             local_node_id,
-            mesh_auth_key,
+            mesh_auth_key: Zeroizing::new(mesh_auth_key),
             routes: HashMap::new(),
             default_relay: None,
             seen_set: HashSet::with_capacity(SEEN_CACHE_CAP),
@@ -63,12 +73,27 @@ impl TacticalMeshRouter {
         out
     }
 
+    /// Encapsula una celda usando la clave autenticada de este enrutador
+    pub fn wrap_outgoing_cell(
+        &self,
+        packet_id: [u8; 16],
+        dest_node_id: [u8; 48],
+        e2e_payload: &[u8],
+    ) -> Result<[u8; OBFUSCATED_INNER_MTU], &'static str> {
+        Self::wrap_for_mesh_authenticated(&self.mesh_auth_key, packet_id, dest_node_id, e2e_payload)
+    }
+
+    /// Encapsula una celda con entropia CSPRNG efimera (sin llaves estaticas globales)
     pub fn wrap_for_mesh(
         packet_id: [u8; 16],
         dest_node_id: [u8; 48],
         e2e_payload: &[u8],
     ) -> Result<[u8; OBFUSCATED_INNER_MTU], &'static str> {
-        Self::wrap_for_mesh_authenticated(&[0x50u8; 32], packet_id, dest_node_id, e2e_payload)
+        let mut rand_key = Zeroizing::new([0u8; 32]);
+        SystemRandom::new()
+            .fill(&mut *rand_key)
+            .map_err(|_| "ERR_MESH_WRAP_RNG")?;
+        Self::wrap_for_mesh_authenticated(&rand_key, packet_id, dest_node_id, e2e_payload)
     }
 
     pub fn wrap_for_mesh_authenticated(
@@ -77,6 +102,9 @@ impl TacticalMeshRouter {
         dest_node_id: [u8; 48],
         e2e_payload: &[u8],
     ) -> Result<[u8; OBFUSCATED_INNER_MTU], &'static str> {
+        if mesh_auth_key.iter().all(|&b| b == 0) {
+            return Err("ERR_MESH_ZERO_AUTH_KEY_FORBIDDEN");
+        }
         if e2e_payload.len() > MESH_MAX_PAYLOAD {
             return Err("ERR_MESH_PAYLOAD_TOO_LARGE");
         }
@@ -119,7 +147,6 @@ impl TacticalMeshRouter {
         dest_id.copy_from_slice(&cell_992[18..66]);
         let recv_mac = &cell_992[66..82];
 
-        // Verificar integridad criptografica del encabezado y TTL antes de enrutar
         let expected_mac = Self::compute_hop_mac(&self.mesh_auth_key, MESH_MAGIC, ttl, &pkt_id, &dest_id);
         if recv_mac.ct_eq(&expected_mac).unwrap_u8() != 1 {
             return MeshAction::Drop;

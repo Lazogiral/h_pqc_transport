@@ -1,6 +1,6 @@
-//! Custodia Dividida de Recuperación Soberana K-de-N (V26.0.0)
-//! Resuelve el dilema coacción vs. pérdida de misión: el nodo purga sus claves en terreno,
-//! pero el Mando Central puede reconstruir la clave de recuperación reuniendo K fragmentos.
+//! Custodia Dividida de Recuperación Soberana K-de-N (V100.0.0)
+//! Resuelve el dilema coacción vs. pérdida de misión con validación estricta en GF(256)
+//! (rechazo explícito de officer_id == 0 o duplicados antes de interpolación de Lagrange).
 
 use ring::{hkdf, hmac};
 use zeroize::Zeroizing;
@@ -12,7 +12,6 @@ pub struct SovereignEscrowShare {
     pub integrity_tag: [u8; 48],
 }
 
-/// Divide una llave maestra de recuperación de 32 bytes en N fragmentos autenticados (K-de-N sobre GF(256))
 pub fn split_recovery_key_k_of_n(
     master_key: &[u8; 32],
     threshold_k: u8,
@@ -26,7 +25,6 @@ pub fn split_recovery_key_k_of_n(
     let mut coeffs = vec![[0u8; 32]; threshold_k as usize];
     coeffs[0] = *master_key;
 
-    // Coeficientes deterministas derivados de HKDF para cada grado del polinomio
     let salt = hkdf::Salt::new(hkdf::HKDF_SHA384, b"HPQC-ESCROW-POLY-V17");
     let prk = salt.extract(master_key);
     for deg in 1..(threshold_k as usize) {
@@ -61,19 +59,21 @@ pub fn split_recovery_key_k_of_n(
     Ok(shares)
 }
 
-/// Reconstruye la llave maestra mediante interpolación de Lagrange en GF(256) con K fragmentos
 pub fn reconstruct_recovery_key(
     shares: &[SovereignEscrowShare],
     threshold_k: u8,
     escrow_auth_seed: &[u8; 32],
 ) -> Result<Zeroizing<[u8; 32]>, &'static str> {
-    if shares.len() < threshold_k as usize {
+    if threshold_k < 2 || shares.len() < threshold_k as usize {
         return Err("ERR_INSUFFICIENT_ESCROW_SHARES");
     }
     let mac_key = hmac::Key::new(hmac::HMAC_SHA384, escrow_auth_seed);
     let active = &shares[..(threshold_k as usize)];
 
     for s in active {
+        if s.officer_id == 0 {
+            return Err("ERR_ZERO_ESCROW_OFFICER_ID_FORBIDDEN");
+        }
         let mut auth_msg = Vec::with_capacity(33);
         auth_msg.push(s.officer_id);
         auth_msg.extend_from_slice(&*s.share_bytes);
@@ -92,7 +92,8 @@ pub fn reconstruct_recovery_key(
             num = gf256_mul(num, xj);
             den = gf256_mul(den, xi ^ xj);
         }
-        let lagrange = gf256_mul(num, gf256_inv(den));
+        let inv_den = gf256_inv(den)?;
+        let lagrange = gf256_mul(num, inv_den);
         for b in 0..32 {
             recovered[b] ^= gf256_mul(active[i].share_bytes[b], lagrange);
         }
@@ -112,7 +113,10 @@ fn gf256_mul(mut a: u8, mut b: u8) -> u8 {
     p
 }
 
-fn gf256_inv(a: u8) -> u8 {
+fn gf256_inv(a: u8) -> Result<u8, &'static str> {
+    if a == 0 {
+        return Err("ERR_GF256_DIVISION_BY_ZERO");
+    }
     let mut res = 1u8;
     let mut base = a;
     let mut exp = 254u8;
@@ -121,5 +125,5 @@ fn gf256_inv(a: u8) -> u8 {
         base = gf256_mul(base, base);
         exp >>= 1;
     }
-    res
+    Ok(res)
 }

@@ -1,19 +1,30 @@
-//! Cifrado de Memoria en Tiempo Real (TME/SME - Capa A, V99.0.0)
+//! Cifrado de Memoria en Tiempo Real (TME/SME - Capa A, V100.0.0)
 //! Cifra y autentica cada linea de cache de 32B con AES-256-GCM ligado a la direccion fisica
-//! y a un contador monotono de escritura (`write_generation`, AtomicU32 compatible con 32/64 bits)
-//! que impide colisiones de nonce al sobrescribir la misma direccion fisica multiples veces.
+//! y a un contador monotono de escritura (`write_generation`, AtomicU32) rastreado por direccion
+//! fisica para evitar colisiones de nonce y desincronizacion entre multiples direcciones.
 
 use aes_gcm::{
     aead::{AeadInPlace, KeyInit},
     Aes256Gcm, Nonce, Tag,
 };
 use core::sync::atomic::{AtomicU32, Ordering};
+use zeroize::Zeroize;
 
-#[derive(zeroize::Zeroize, zeroize::ZeroizeOnDrop)]
+const MAX_TRACKED_RAW_ADDRS: usize = 32;
+
 pub struct TmeMemoryController {
     cpu_register_key: [u8; 32],
-    #[zeroize(skip)]
     write_epoch_counter: AtomicU32,
+    raw_addr_slots: [(u64, u32); MAX_TRACKED_RAW_ADDRS],
+    next_slot_cursor: usize,
+}
+
+impl Drop for TmeMemoryController {
+    fn drop(&mut self) {
+        self.cpu_register_key.zeroize();
+        self.raw_addr_slots.zeroize();
+        self.next_slot_cursor = 0;
+    }
 }
 
 pub struct TmeAuthenticatedLine {
@@ -27,10 +38,11 @@ impl TmeMemoryController {
         Self {
             cpu_register_key,
             write_epoch_counter: AtomicU32::new(1),
+            raw_addr_slots: [(0u64, 0u32); MAX_TRACKED_RAW_ADDRS],
+            next_slot_cursor: 0,
         }
     }
 
-    /// Construye un Nonce unico de 96 bits: [32 bits write_generation | 64 bits phys_addr]
     fn build_unique_addr_nonce(phys_addr: u64, write_generation: u32) -> [u8; 12] {
         let mut nonce = [0u8; 12];
         nonce[..4].copy_from_slice(&write_generation.to_be_bytes());
@@ -38,7 +50,6 @@ impl TmeMemoryController {
         nonce
     }
 
-    /// Construye AAD autenticado de 12 bytes: [32 bits write_generation | 64 bits phys_addr]
     fn build_authenticated_aad(phys_addr: u64, write_generation: u32) -> [u8; 12] {
         let mut aad = [0u8; 12];
         aad[..4].copy_from_slice(&write_generation.to_be_bytes());
@@ -79,6 +90,9 @@ impl TmeMemoryController {
         phys_addr: u64,
         line: &TmeAuthenticatedLine,
     ) -> Result<[u8; 32], &'static str> {
+        if line.write_generation == 0 {
+            return Err("ERR_TME_UNINITIALIZED_GENERATION");
+        }
         let cipher = Aes256Gcm::new_from_slice(&self.cpu_register_key).map_err(|_| "ERR_TME_KEY")?;
         let nonce_bytes = Self::build_unique_addr_nonce(phys_addr, line.write_generation);
         let aad_bytes = Self::build_authenticated_aad(phys_addr, line.write_generation);
@@ -95,18 +109,36 @@ impl TmeMemoryController {
         Ok(buf)
     }
 
+    /// Escritura directa en celda RAM rastreando exactamente la generacion de `phys_addr`
     #[inline(never)]
-    pub fn store_encrypted_to_ram(&self, phys_addr: u64, plaintext_line: &[u8; 32], ram_cell_out: &mut [u8; 32]) {
+    pub fn store_encrypted_to_ram(&mut self, phys_addr: u64, plaintext_line: &[u8; 32], ram_cell_out: &mut [u8; 32]) {
         let line = self.store_authenticated_to_ram(phys_addr, plaintext_line);
         *ram_cell_out = line.ciphertext;
+
+        for slot in self.raw_addr_slots.iter_mut() {
+            if slot.1 != 0 && slot.0 == phys_addr {
+                slot.1 = line.write_generation;
+                return;
+            }
+        }
+        self.raw_addr_slots[self.next_slot_cursor] = (phys_addr, line.write_generation);
+        self.next_slot_cursor = (self.next_slot_cursor + 1) % MAX_TRACKED_RAW_ADDRS;
     }
 
+    /// Lectura directa sincronizada con la generacion especifica almacenada para `phys_addr`
     #[inline(never)]
     pub fn load_decrypted_from_ram(&self, phys_addr: u64, ram_cell_in: &[u8; 32]) -> [u8; 32] {
-        let last_gen = self.write_epoch_counter.load(Ordering::SeqCst).saturating_sub(1);
+        let mut target_gen = 0u32;
+        for slot in self.raw_addr_slots.iter() {
+            if slot.1 != 0 && slot.0 == phys_addr {
+                target_gen = slot.1;
+                break;
+            }
+        }
+
         let cipher = Aes256Gcm::new_from_slice(&self.cpu_register_key).expect("Valid 32B key");
-        let nonce_bytes = Self::build_unique_addr_nonce(phys_addr, last_gen);
-        let aad_bytes = Self::build_authenticated_aad(phys_addr, last_gen);
+        let nonce_bytes = Self::build_unique_addr_nonce(phys_addr, target_gen);
+        let aad_bytes = Self::build_authenticated_aad(phys_addr, target_gen);
         let mut keystream = [0u8; 32];
         let _ = cipher.encrypt_in_place_detached(
             Nonce::from_slice(&nonce_bytes),
@@ -117,6 +149,7 @@ impl TmeMemoryController {
         for i in 0..32 {
             out[i] = ram_cell_in[i] ^ keystream[i];
         }
+        keystream.zeroize();
         out
     }
 }

@@ -278,3 +278,51 @@ fn test_v99_9_pinned_secret_box_strict_swap_or_mlock_verification() {
         .expect("Debe aprobar cuando mlock esta activo o swap=0");
     assert_eq!(strict_box.as_bytes(), b"CLAVE_PRIVADA_MLDSA87_ESTRICTO");
 }
+
+#[test]
+fn test_v100_10_tme_multi_address_raw_read_write_consistency() {
+    use hpqc_core::tme_ram_encryption::TmeMemoryController;
+
+    let mut tme = TmeMemoryController::new([0x88u8; 32]);
+    let mut cell_a = [0u8; 32];
+    let mut cell_b = [0u8; 32];
+
+    tme.store_encrypted_to_ram(0x1000, &[0xAAu8; 32], &mut cell_a);
+    tme.store_encrypted_to_ram(0x2000, &[0xBBu8; 32], &mut cell_b);
+
+    // Leer cell_a despues de escribir cell_b debe recuperar [0xAA; 32] sin desincronizacion
+    assert_eq!(tme.load_decrypted_from_ram(0x1000, &cell_a), [0xAAu8; 32]);
+    assert_eq!(tme.load_decrypted_from_ram(0x2000, &cell_b), [0xBBu8; 32]);
+}
+
+#[test]
+fn test_v100_11_mesh_router_rejects_default_static_key_forgeries() {
+    use h_pqc_transport::mesh_router::{MeshAction, TacticalMeshRouter};
+
+    let mut router = TacticalMeshRouter::new([0x11u8; 48]);
+    let forged_with_old_default =
+        TacticalMeshRouter::wrap_for_mesh_authenticated(&[0x50u8; 32], [0x22u8; 16], [0x11u8; 48], b"SPOOF")
+            .unwrap();
+
+    assert!(matches!(
+        router.process_incoming_cell(&forged_with_old_default),
+        MeshAction::Drop
+    ));
+}
+
+#[test]
+fn test_v100_12_rtl_board_wrappers_propagate_factory_key_and_gf256_rejects_zero_id() {
+    use h_pqc_transport::escrow_recovery::{reconstruct_recovery_key, split_recovery_key_k_of_n};
+
+    let ice = std::fs::read_to_string("rtl_silicon/hpqc_icebreaker_board_top.v").unwrap();
+    let xil = std::fs::read_to_string("rtl_silicon/hpqc_xilinx_board_top.v").unwrap();
+    assert!(ice.contains(".DEVICE_FACTORY_KEY(DEVICE_FACTORY_KEY)"));
+    assert!(xil.contains(".DEVICE_FACTORY_KEY(DEVICE_FACTORY_KEY)"));
+
+    let mut shares = split_recovery_key_k_of_n(&[0x42u8; 32], 2, 3, &[0x99u8; 32]).unwrap();
+    shares[0].officer_id = 0;
+    assert_eq!(
+        reconstruct_recovery_key(&shares[0..2], 2, &[0x99u8; 32]).unwrap_err(),
+        "ERR_ZERO_ESCROW_OFFICER_ID_FORBIDDEN"
+    );
+}
