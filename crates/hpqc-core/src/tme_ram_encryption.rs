@@ -19,8 +19,17 @@ pub struct TmeMemoryController {
     next_slot_cursor: usize,
 }
 
+impl Zeroize for TmeMemoryController {
+    fn zeroize(&mut self) {
+        self.cpu_register_key.zeroize();
+        self.raw_addr_slots.zeroize();
+        self.next_slot_cursor = 0;
+    }
+}
+
 impl Drop for TmeMemoryController {
     fn drop(&mut self) {
+        self.zeroize();
         self.cpu_register_key.zeroize();
         self.raw_addr_slots.zeroize();
         self.next_slot_cursor = 0;
