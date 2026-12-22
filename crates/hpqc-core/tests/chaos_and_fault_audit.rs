@@ -457,7 +457,7 @@ fn chaos_22_data_diode_framed_integrity_checksum_and_sequence() {
 #[test]
 fn chaos_23_tme_realtime_ram_encryption_defeats_cold_boot_dump() {
     use hpqc_core::tme_ram_encryption::TmeMemoryController;
-    let tme = TmeMemoryController::new([0x7Du8; 32]);
+    let mut tme = TmeMemoryController::new([0x7Du8; 32]);
     let secreto = [0x42u8; 32];
     let mut ram_fisica = [0u8; 32];
     tme.store_encrypted_to_ram(0xFFFF_8000_0010_0040, &secreto, &mut ram_fisica);
