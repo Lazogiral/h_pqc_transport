@@ -281,20 +281,25 @@ fn read_len_prefixed<'a>(buf: &'a [u8], cursor: &mut usize) -> Result<&'a [u8], 
     Ok(out)
 }
 
-async fn receive_assembled_obfuscated_blob(
+async fn receive_assembled_obfuscated_blob_with_timeout(
     socket: &UdpSocket,
     obfuscator: &WireObfuscator,
     expected_subtype: u8,
     expected_session: u32,
+    max_wait: Duration,
 ) -> Result<(SocketAddr, Zeroizing<Vec<u8>>), &'static str> {
     let mut frags: BTreeMap<u16, Zeroizing<Vec<u8>>> = BTreeMap::new();
     let mut locked_data_total: Option<u16> = None;
     let mut locked_fec_total: Option<u16> = None;
     let mut locked_addr: Option<SocketAddr> = None;
     let mut wire_buf = [0u8; WIRE_MTU];
+    let deadline = Instant::now() + max_wait;
 
     loop {
-        let (n, addr) = timeout(Duration::from_secs(5), socket.recv_from(&mut wire_buf))
+        let rem = deadline
+            .checked_duration_since(Instant::now())
+            .ok_or("ERR_HANDSHAKE_TIMEOUT")?;
+        let (n, addr) = timeout(rem, socket.recv_from(&mut wire_buf))
             .await
             .map_err(|_| "ERR_HANDSHAKE_TIMEOUT")?
             .map_err(|_| "ERR_SOCKET_RECV")?;
@@ -302,20 +307,16 @@ async fn receive_assembled_obfuscated_blob(
         if n != WIRE_MTU {
             continue;
         }
-
         let Ok(inner) = obfuscator.uncloak_packet(&wire_buf) else {
             continue;
         };
-
         if inner.first() != Some(&MSG_HANDSHAKE_FRAG) || inner.get(1) != Some(&expected_subtype) {
             continue;
         }
-
         let sess = u32::from_be_bytes(inner.get(2..6).unwrap().try_into().unwrap());
         if expected_session != 0 && sess != expected_session {
             continue;
         }
-
         if let Some(first_addr) = locked_addr {
             if addr != first_addr {
                 continue;
@@ -331,7 +332,6 @@ async fn receive_assembled_obfuscated_blob(
         if data_total == 0 || fec_total < data_total || idx >= fec_total {
             return Err("ERR_INVALID_FRAG_BOUNDS");
         }
-
         if let (Some(prev_d), Some(prev_f)) = (locked_data_total, locked_fec_total) {
             if data_total != prev_d || fec_total != prev_f {
                 return Err("ERR_INCONSISTENT_FRAG_TOTAL");
@@ -342,13 +342,28 @@ async fn receive_assembled_obfuscated_blob(
         }
 
         frags.insert(idx, Zeroizing::new(inner.get(HANDSHAKE_FRAG_HEADER..).unwrap().to_vec()));
-
         if (frags.len() as u16) >= data_total {
             if let Some(full) = try_fec_reconstruct(&mut frags, data_total) {
                 return Ok((addr, full));
             }
         }
     }
+}
+
+async fn receive_assembled_obfuscated_blob(
+    socket: &UdpSocket,
+    obfuscator: &WireObfuscator,
+    expected_subtype: u8,
+    expected_session: u32,
+) -> Result<(SocketAddr, Zeroizing<Vec<u8>>), &'static str> {
+    receive_assembled_obfuscated_blob_with_timeout(
+        socket,
+        obfuscator,
+        expected_subtype,
+        expected_session,
+        Duration::from_secs(5),
+    )
+    .await
 }
 
 pub struct WireHandshake;
@@ -488,7 +503,7 @@ impl WireHandshake {
         Ok(AeadEngine::initialize(tx_key, rx_key))
     }
 
-            pub async fn accept_over_udp(
+    pub async fn accept_over_udp(
         socket: &UdpSocket,
         local_id: &HybridNodeIdentity,
         cookie_mgr: &StatelessCookieManager,
@@ -496,6 +511,9 @@ impl WireHandshake {
         authorized_peers: &HashSet<[u8; 48]>,
         obfuscator: &WireObfuscator,
     ) -> Result<(SocketAddr, [u8; 48], AeadEngine), &'static str> {
+        const MAX_GLOBAL_UNAUTH_SESSIONS: usize = 16;
+        const UNAUTH_ASSEMBLY_TTL: Duration = Duration::from_millis(1_500);
+
         let rng = SystemRandom::new();
         let mut wire_buf = [0u8; WIRE_MTU];
         let mut frags: BTreeMap<(SocketAddr, u32, u16), Zeroizing<Vec<u8>>> = BTreeMap::new();
@@ -548,14 +566,27 @@ impl WireHandshake {
             let idx = u16::from_be_bytes(inner.get(6..8).unwrap().try_into().unwrap());
             let d_tot = u16::from_be_bytes(inner.get(8..10).unwrap().try_into().unwrap());
             let f_tot = u16::from_be_bytes(inner.get(10..12).unwrap().try_into().unwrap());
-            if d_tot == 0 || f_tot < d_tot || idx >= f_tot || meta.len() > 64 { continue; }
+            if d_tot == 0 || d_tot > 16 || f_tot < d_tot || f_tot > 18 || idx >= f_tot { continue; }
 
             let now = Instant::now();
-            meta.retain(|_, (_, _, t)| now.duration_since(*t) <= Duration::from_secs(4));
+            meta.retain(|_, (_, _, t)| now.duration_since(*t) <= UNAUTH_ASSEMBLY_TTL);
+            frags.retain(|(a, s, _), _| meta.contains_key(&(*a, *s)));
+
             let key = (addr, sid);
             if !meta.contains_key(&key) {
                 if idx != 0 || ip_limiter.try_consume(ip_hash, tick_sec).is_err() {
                     continue;
+                }
+                // Maximo 1 ensamblaje pendiente por IP origen
+                if meta.keys().any(|(a, _)| a.ip() == addr.ip()) {
+                    continue;
+                }
+                // Eviccion LRU inmediata si se alcanza el tope global de 16 sesiones pre-auth
+                if meta.len() >= MAX_GLOBAL_UNAUTH_SESSIONS {
+                    if let Some((&oldest_k, _)) = meta.iter().min_by_key(|(_, (_, _, t))| *t) {
+                        meta.remove(&oldest_k);
+                        frags.retain(|(a, s, _), _| (*a, *s) != oldest_k);
+                    }
                 }
                 meta.insert(key, (d_tot, f_tot, now));
             }
@@ -571,6 +602,8 @@ impl WireHandshake {
             }
             if (local_map.len() as u16) >= d_tot {
                 if let Some(full) = try_fec_reconstruct(&mut local_map, d_tot) {
+                    meta.remove(&key);
+                    frags.retain(|(a, s, _), _| (*a, *s) != key);
                     break (addr, sid, full);
                 }
             }
@@ -628,8 +661,15 @@ impl WireHandshake {
             socket.send_to(frag, peer_addr).await.map_err(|_| "ERR_SEND_SERVER_CONFIRM")?;
         }
 
-        let (addr3, ack_blob) =
-            receive_assembled_obfuscated_blob(socket, obfuscator, SUB_CLIENT_AUTH_ACK, session_id).await?;
+        // Timeout acotado (1200ms) en Vuelo 5 para evitar secuestro sincrono del socket
+        let (addr3, ack_blob) = receive_assembled_obfuscated_blob_with_timeout(
+            socket,
+            obfuscator,
+            SUB_CLIENT_AUTH_ACK,
+            session_id,
+            Duration::from_millis(1_200),
+        )
+        .await?;
         if addr3 != peer_addr {
             return Err("ERR_PEER_IP_CHANGED");
         }
@@ -662,7 +702,7 @@ impl WireHandshake {
         let (tx_key, rx_key) =
             HybridResponderSession::finalize_keys(&ss_cl, &ss_pq, &bound_transcript)?;
 
-                Ok((peer_addr, peer_node_id, AeadEngine::initialize(tx_key, rx_key)))
+        Ok((peer_addr, peer_node_id, AeadEngine::initialize(tx_key, rx_key)))
     }
 }
 

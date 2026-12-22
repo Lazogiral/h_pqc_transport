@@ -83,7 +83,7 @@ unsafe impl Send for PinnedSecretBox {}
 unsafe impl Sync for PinnedSecretBox {}
 
 impl PinnedSecretBox {
-    pub fn from_slice(secret: &[u8]) -> Self {
+    fn allocate_aligned_internal(secret: &[u8]) -> Self {
         let secret_len = secret.len();
         let alloc_len = secret_len.max(1).div_ceil(PAGE_ALIGN_BYTES) * PAGE_ALIGN_BYTES;
 
@@ -131,12 +131,17 @@ impl PinnedSecretBox {
     }
 
     pub fn try_from_slice_strict(secret: &[u8]) -> Result<Self, &'static str> {
-        let box_inst = Self::from_slice(secret);
+        let box_inst = Self::allocate_aligned_internal(secret);
         if !box_inst.locked {
             crate::nvme_sanitize_purge::verify_zero_swap_to_ssd()
                 .map_err(|_| "ERR_MLOCK_FAILED_WITH_ACTIVE_SSD_SWAP_RISK")?;
         }
         Ok(box_inst)
+    }
+
+    pub fn from_slice(secret: &[u8]) -> Self {
+        Self::try_from_slice_strict(secret)
+            .expect("ERR_PINNED_SECRET_BOX_MLOCK_AND_SWAP_GUARD_FAILED")
     }
 
     pub fn as_bytes(&self) -> &[u8] {

@@ -11,7 +11,7 @@ module hpqc_icebreaker_board_top #(
     wire core_tx_valid; wire alarm_high;
     wire sca_balanced_ok = ((sca_dummy_bus ^ sca_comp_bus) == 64'hFFFFFFFFFFFFFFFF);
     assign led_zeroized_alarm_n = ~alarm_high;
-    assign led_comms_tx_valid_n = ~(core_tx_valid & sca_balanced_ok & (^comms_tx_data ^ ~^comms_tx_data));
+    assign led_comms_tx_valid_n = ~(core_tx_valid & sca_balanced_ok & (~alarm_high));
 
     hpqc_fpga_top #(
         .CLK_FREQ_HZ(CLK_FREQ_HZ),

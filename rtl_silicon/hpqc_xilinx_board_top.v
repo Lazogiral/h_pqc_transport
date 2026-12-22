@@ -10,7 +10,7 @@ module hpqc_xilinx_board_top #(
     wire [63:0] comms_tx_data; wire [63:0] sca_dummy_bus; wire [63:0] sca_comp_bus;
     wire core_tx_valid;
     wire sca_balanced_ok = ((sca_dummy_bus ^ sca_comp_bus) == 64'hFFFFFFFFFFFFFFFF);
-    assign led_comms_tx_valid = core_tx_valid & sca_balanced_ok & (^comms_tx_data ^ ~^comms_tx_data);
+    assign led_comms_tx_valid = core_tx_valid & sca_balanced_ok & (~led_zeroized_alarm);
 
     hpqc_fpga_top #(
         .CLK_FREQ_HZ(CLK_FREQ_HZ),

@@ -2,7 +2,6 @@ use ring::{
     aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM},
     hkdf::{Salt, HKDF_SHA384},
 };
-use std::collections::BTreeMap;
 use zeroize::{Zeroize, Zeroizing};
 
 struct Out64;
@@ -16,15 +15,45 @@ impl ring::hkdf::KeyType for KeyLen32 {
 }
 
 const REPLAY_WINDOW_SIZE: u64 = 128;
+const SKIPPED_SLOTS_CAP: usize = 128;
 pub const DEFAULT_HARD_PACKET_LIMIT: u64 = 1_048_576;
+
+#[derive(Clone, Copy)]
+struct FixedSkippedSlot {
+    active: bool,
+    seq: u64,
+    key: [u8; 32],
+}
+
+impl Default for FixedSkippedSlot {
+    fn default() -> Self {
+        Self { active: false, seq: 0, key: [0u8; 32] }
+    }
+}
+
+impl Zeroize for FixedSkippedSlot {
+    fn zeroize(&mut self) {
+        self.active = false;
+        self.seq = 0;
+        self.key.zeroize();
+    }
+}
 
 pub struct AeadEngine {
     tx_chain_key: Zeroizing<[u8; 32]>,
     rx_chain_key: Zeroizing<[u8; 32]>,
     tx_sequence: u64,
     rx_next_seq: u64,
-    rx_skipped_keys: BTreeMap<u64, Zeroizing<[u8; 32]>>,
+    rx_skipped_slots: [FixedSkippedSlot; SKIPPED_SLOTS_CAP],
     hard_packet_limit: u64,
+}
+
+impl Drop for AeadEngine {
+    fn drop(&mut self) {
+        for slot in self.rx_skipped_slots.iter_mut() {
+            slot.zeroize();
+        }
+    }
 }
 
 impl AeadEngine {
@@ -38,12 +67,11 @@ impl AeadEngine {
             rx_chain_key: Zeroizing::new(rx_arr),
             tx_sequence: 0,
             rx_next_seq: 0,
-            rx_skipped_keys: BTreeMap::new(),
+            rx_skipped_slots: [FixedSkippedSlot::default(); SKIPPED_SLOTS_CAP],
             hard_packet_limit: DEFAULT_HARD_PACKET_LIMIT,
         }
     }
 
-    /// Avanza un paso la cadena HKDF-SHA384 devolviendo (msg_key, next_chain_key)
     fn ratchet_step(chain_key: &[u8; 32], sequence: u64) -> Result<(Zeroizing<[u8; 32]>, Zeroizing<[u8; 32]>), &'static str> {
         let salt = Salt::new(HKDF_SHA384, &sequence.to_be_bytes());
         let prk = salt.extract(chain_key);
@@ -75,7 +103,6 @@ impl AeadEngine {
         let seq = self.tx_sequence;
         let (subkey, next_ck) = Self::ratchet_step(&self.tx_chain_key, seq)?;
 
-        // Destruccion inmediata de la clave de cadena anterior (Forward Secrecy por paquete)
         self.tx_chain_key.zeroize();
         *self.tx_chain_key = *next_ck;
         self.tx_sequence = self.tx_sequence.checked_add(1).ok_or("ERR_SEQUENCE_OVERFLOW")?;
@@ -104,28 +131,33 @@ impl AeadEngine {
         let seq = u64::from_be_bytes(seq_bytes.try_into().map_err(|_| "ERR_SEQ_BYTES")?);
 
         if seq < self.rx_next_seq {
-            // Paquete retrasado: buscar en claves saltadas (si ya se uso o expiro, es replay)
-            let subkey = self.rx_skipped_keys.get(&seq).ok_or("ERR_REPLAY_OR_WINDOW_EXCEEDED")?;
-            let unbound = UnboundKey::new(&AES_256_GCM, &**subkey).map_err(|_| "ERR_KEY_INIT")?;
+            let slot_idx = self
+                .rx_skipped_slots
+                .iter()
+                .position(|s| s.active && s.seq == seq)
+                .ok_or("ERR_REPLAY_OR_WINDOW_EXCEEDED")?;
+
+            let mut subkey = Zeroizing::new(self.rx_skipped_slots[slot_idx].key);
+            let unbound = UnboundKey::new(&AES_256_GCM, &*subkey).map_err(|_| "ERR_KEY_INIT")?;
             let cipher = LessSafeKey::new(unbound);
             let mut buffer = Zeroizing::new(ciphertext.to_vec());
             let pt_len = cipher
                 .open_in_place(Self::construct_nonce(seq), Aad::from(seq_bytes), &mut buffer)
                 .map_err(|_| "ERR_AUTHENTICATION_TAG_MISMATCH")?
                 .len();
-            // Destruir clave de un solo uso tras autenticar
-            self.rx_skipped_keys.remove(&seq);
+
+            // Destruccion in-situ en el slot fijo sin mover nodos en heap
+            self.rx_skipped_slots[slot_idx].zeroize();
+            subkey.zeroize();
             buffer.truncate(pt_len);
             return Ok(buffer);
         }
 
-        // Paquete actual o adelantado dentro de ventana
         let delta = seq - self.rx_next_seq;
         if delta >= REPLAY_WINDOW_SIZE {
             return Err("ERR_REPLAY_OR_WINDOW_EXCEEDED");
         }
 
-        // Simulamos avance de cadena sin comprometer estado hasta verificar etiqueta GCM (Anti-DoS)
         let mut temp_ck = Zeroizing::new(*self.rx_chain_key);
         let mut new_skipped: Vec<(u64, Zeroizing<[u8; 32]>)> = Vec::with_capacity(delta as usize);
         for s in self.rx_next_seq..seq {
@@ -143,17 +175,19 @@ impl AeadEngine {
             .map_err(|_| "ERR_AUTHENTICATION_TAG_MISMATCH")?
             .len();
 
-        // Autenticacion exitosa: destruir rx_chain_key anterior y confirmar avance
         self.rx_chain_key.zeroize();
         *self.rx_chain_key = *final_ck;
         self.rx_next_seq = seq + 1;
-        for (s, sk) in new_skipped {
-            if self.rx_skipped_keys.len() >= REPLAY_WINDOW_SIZE as usize {
-                if let Some((&oldest, _)) = self.rx_skipped_keys.first_key_value() {
-                    self.rx_skipped_keys.remove(&oldest);
-                }
-            }
-            self.rx_skipped_keys.insert(s, sk);
+
+        for (s, mut sk) in new_skipped {
+            let slot_idx = (s as usize) % SKIPPED_SLOTS_CAP;
+            self.rx_skipped_slots[slot_idx].zeroize();
+            self.rx_skipped_slots[slot_idx] = FixedSkippedSlot {
+                active: true,
+                seq: s,
+                key: *sk,
+            };
+            sk.zeroize();
         }
 
         buffer.truncate(pt_len);
@@ -167,7 +201,9 @@ impl AeadEngine {
         self.rx_chain_key.copy_from_slice(&new_rx_key[..32]);
         self.tx_sequence = 0;
         self.rx_next_seq = 0;
-        self.rx_skipped_keys.clear();
+        for slot in self.rx_skipped_slots.iter_mut() {
+            slot.zeroize();
+        }
     }
 
     pub fn current_tx_sequence(&self) -> u64 {

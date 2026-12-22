@@ -363,3 +363,28 @@ fn test_v106_14_cli_argument_sanitization_blocks_flag_injection() {
         "SOFTWARE_VOLATILE_KEK_CRYPTO_SHRED_ONLY"
     );
 }
+
+#[test]
+fn test_v107_15_tme_raw_cell_read_enforces_gcm_integrity_tag() {
+    use hpqc_core::tme_ram_encryption::TmeMemoryController;
+
+    let mut tme = TmeMemoryController::new([0x51u8; 32]);
+    let mut cell = [0u8; 32];
+    tme.store_encrypted_to_ram(0x7000, &[0x99u8; 32], &mut cell);
+    assert_eq!(tme.try_load_decrypted_from_ram(0x7000, &cell).unwrap(), [0x99u8; 32]);
+
+    // Flip 1 bit in raw RAM cell -> must be rejected by GCM tag verification
+    cell[12] ^= 0x01;
+    assert_eq!(
+        tme.try_load_decrypted_from_ram(0x7000, &cell).unwrap_err(),
+        "ERR_TME_RAM_INTEGRITY_BITFLIP_OR_REMAP_DETECTED"
+    );
+}
+
+#[test]
+fn test_v107_16_rtl_board_tops_free_of_boolean_tautology() {
+    let ice = std::fs::read_to_string("rtl_silicon/hpqc_icebreaker_board_top.v").unwrap();
+    let xil = std::fs::read_to_string("rtl_silicon/hpqc_xilinx_board_top.v").unwrap();
+    assert!(!ice.contains("^comms_tx_data ^ ~^comms_tx_data"));
+    assert!(!xil.contains("^comms_tx_data ^ ~^comms_tx_data"));
+}

@@ -1,6 +1,6 @@
-//! Cifrado de Memoria en Tiempo Real (TME/SME - Capa A, V106.0.0)
-//! - Nonce unico de 96 bits [32b write_generation | 64b phys_addr] con bloqueo duro anti-wrap-around.
-//! - Rechazo explicito (sin fallback silencioso a gen=0) si una direccion no esta registrada.
+//! Cifrado y Autenticacion de Memoria en Tiempo Real (TME/SME - Capa A, V107.0.0)
+//! - Toda escritura y lectura en RAM (autenticada o celda cruda) verifica etiqueta AES-256-GCM
+//!   de 128 bits ligada a (write_generation || phys_addr), bloqueando bit-flips por Rowhammer/EMFI.
 
 use aes_gcm::{
     aead::{AeadInPlace, KeyInit},
@@ -12,17 +12,34 @@ use zeroize::Zeroize;
 const MAX_TRACKED_RAW_ADDRS: usize = 32;
 const MAX_SAFE_WRITE_GENERATION: u32 = u32::MAX - 2;
 
+#[derive(Clone, Copy, Default)]
+struct RawTmeSlot {
+    phys_addr: u64,
+    write_generation: u32,
+    integrity_tag: [u8; 16],
+}
+
+impl Zeroize for RawTmeSlot {
+    fn zeroize(&mut self) {
+        self.phys_addr.zeroize();
+        self.write_generation.zeroize();
+        self.integrity_tag.zeroize();
+    }
+}
+
 pub struct TmeMemoryController {
     cpu_register_key: [u8; 32],
     write_epoch_counter: AtomicU32,
-    raw_addr_slots: [(u64, u32); MAX_TRACKED_RAW_ADDRS],
+    raw_addr_slots: [RawTmeSlot; MAX_TRACKED_RAW_ADDRS],
     next_slot_cursor: usize,
 }
 
 impl Zeroize for TmeMemoryController {
     fn zeroize(&mut self) {
         self.cpu_register_key.zeroize();
-        self.raw_addr_slots.zeroize();
+        for slot in self.raw_addr_slots.iter_mut() {
+            slot.zeroize();
+        }
         self.next_slot_cursor = 0;
     }
 }
@@ -44,7 +61,7 @@ impl TmeMemoryController {
         Self {
             cpu_register_key,
             write_epoch_counter: AtomicU32::new(1),
-            raw_addr_slots: [(0u64, 0u32); MAX_TRACKED_RAW_ADDRS],
+            raw_addr_slots: [RawTmeSlot::default(); MAX_TRACKED_RAW_ADDRS],
             next_slot_cursor: 0,
         }
     }
@@ -76,7 +93,6 @@ impl TmeMemoryController {
         Ok(gen)
     }
 
-    /// Escritura autenticada fallible con proteccion estricta contra wrap-around del contador
     #[inline(never)]
     pub fn try_store_authenticated_to_ram(
         &self,
@@ -137,55 +153,54 @@ impl TmeMemoryController {
         Ok(buf)
     }
 
+    /// Escritura autenticada en celda RAM: almacena ciphertext en RAM y sella (gen + GCM tag) en controlador
     #[inline(never)]
     pub fn store_encrypted_to_ram(&mut self, phys_addr: u64, plaintext_line: &[u8; 32], ram_cell_out: &mut [u8; 32]) {
         let line = self.store_authenticated_to_ram(phys_addr, plaintext_line);
         *ram_cell_out = line.ciphertext;
 
+        let new_slot = RawTmeSlot {
+            phys_addr,
+            write_generation: line.write_generation,
+            integrity_tag: line.integrity_tag,
+        };
+
         for slot in self.raw_addr_slots.iter_mut() {
-            if slot.1 != 0 && slot.0 == phys_addr {
-                slot.1 = line.write_generation;
+            if slot.write_generation != 0 && slot.phys_addr == phys_addr {
+                *slot = new_slot;
                 return;
             }
         }
-        self.raw_addr_slots[self.next_slot_cursor] = (phys_addr, line.write_generation);
+        self.raw_addr_slots[self.next_slot_cursor] = new_slot;
         self.next_slot_cursor = (self.next_slot_cursor + 1) % MAX_TRACKED_RAW_ADDRS;
     }
 
-    /// Lectura fallible que rechaza direcciones no rastreadas o desalojadas (nunca usa gen=0)
+    /// Lectura autenticada fallible: verifica la etiqueta GCM de 128 bits antes de devolver datos
     #[inline(never)]
     pub fn try_load_decrypted_from_ram(
         &self,
         phys_addr: u64,
         ram_cell_in: &[u8; 32],
     ) -> Result<[u8; 32], &'static str> {
-        let mut target_gen = None;
+        let mut matched_slot = None;
         for slot in self.raw_addr_slots.iter() {
-            if slot.1 != 0 && slot.0 == phys_addr {
-                target_gen = Some(slot.1);
+            if slot.write_generation != 0 && slot.phys_addr == phys_addr {
+                matched_slot = Some(*slot);
                 break;
             }
         }
-        let gen = target_gen.ok_or("ERR_TME_UNTRACKED_OR_EVICTED_PHYSICAL_ADDRESS")?;
-
-        let cipher = Aes256Gcm::new_from_slice(&self.cpu_register_key).map_err(|_| "ERR_TME_KEY")?;
-        let nonce_bytes = Self::build_unique_addr_nonce(phys_addr, gen);
-        let aad_bytes = Self::build_authenticated_aad(phys_addr, gen);
-        let mut keystream = [0u8; 32];
-        cipher
-            .encrypt_in_place_detached(Nonce::from_slice(&nonce_bytes), &aad_bytes, &mut keystream)
-            .map_err(|_| "ERR_TME_KEYSTREAM")?;
-        let mut out = [0u8; 32];
-        for i in 0..32 {
-            out[i] = ram_cell_in[i] ^ keystream[i];
-        }
-        keystream.zeroize();
-        Ok(out)
+        let slot = matched_slot.ok_or("ERR_TME_UNTRACKED_OR_EVICTED_PHYSICAL_ADDRESS")?;
+        let line = TmeAuthenticatedLine {
+            write_generation: slot.write_generation,
+            ciphertext: *ram_cell_in,
+            integrity_tag: slot.integrity_tag,
+        };
+        self.load_authenticated_from_ram(phys_addr, &line)
     }
 
     #[inline(never)]
     pub fn load_decrypted_from_ram(&self, phys_addr: u64, ram_cell_in: &[u8; 32]) -> [u8; 32] {
         self.try_load_decrypted_from_ram(phys_addr, ram_cell_in)
-            .expect("TME physical address not tracked or evicted; use authenticated TME lines")
+            .expect("TME integrity verification failed or address evicted")
     }
 }

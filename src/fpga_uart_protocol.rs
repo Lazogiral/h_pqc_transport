@@ -1,7 +1,6 @@
-//! Contrato Binario Inmutable UART / FPGA (HPQC-NEXUS V76.0.0)
-//! Alineado bit a bit con el motor MAC hardware ARX-64 de `rtl_silicon/hpqc_frame_parser_fsm.v`.
-//! Estructura de trama:
-//! [Inicio: 2B (0xA5, 0x5A)][Longitud: 1B (0..=64)][Comando: 1B][Secuencia: 8B][Datos: N B][MAC ARX-64: 8B][Fin: 2B (0x55, 0xAA)]
+//! Contrato Binario Inmutable UART / FPGA (HPQC-NEXUS V107.0.0)
+//! Alineado bit a bit con el motor MAC hardware ARX-64 con dominio de longitud
+//! de `rtl_silicon/hpqc_frame_parser_fsm.v` y limpieza volatil de subclaves.
 
 use crate::perimeter_lockdown::PerimeterAntiReplayGate;
 use subtle::ConstantTimeEq;
@@ -42,9 +41,7 @@ impl FpgaCommand {
 }
 
 /// Replica exacta bit a bit del acumulador MAC hardware ARX-64 en Verilog (`hpqc_frame_parser_fsm.v`)
-/// Orden Little-Endian alineado con `payload_buf[(byte_idx * 8) +: 8]` en silicio:
-/// - auth_key[0..8]  -> session_mac_key[63:0]   -> mac_v1
-/// - auth_key[8..16] -> session_mac_key[127:64] -> mac_v0
+/// con dominio de longitud explicito y limpieza volatil de registros de subclave al salir.
 pub fn compute_fpga_hardware_arx64_mac(auth_key: &[u8; 32], header_and_payload: &[u8]) -> [u8; 8] {
     let mut v1 = u64::from_le_bytes(auth_key[0..8].try_into().unwrap());
     let mut v0 = u64::from_le_bytes(auth_key[8..16].try_into().unwrap());
@@ -62,6 +59,13 @@ pub fn compute_fpga_hardware_arx64_mac(auth_key: &[u8; 32], header_and_payload: 
     let fin_a = (v0 ^ declared_len).wrapping_add(v1);
     let fin_b = v1.rotate_left(21) ^ fin_a;
     let mac = fin_a.wrapping_add(fin_b) ^ fin_b.rotate_left(29);
+
+    unsafe {
+        core::ptr::write_volatile(&mut v0, 0);
+        core::ptr::write_volatile(&mut v1, 0);
+    }
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+
     mac.to_be_bytes()
 }
 
@@ -84,7 +88,6 @@ impl FpgaUartFrame {
         wire.extend_from_slice(&self.sequence.to_be_bytes());
         wire.extend_from_slice(&self.payload);
 
-        // El hardware Verilog absorbe desde el byte 2 (Length) hasta el final del payload
         let mac = compute_fpga_hardware_arx64_mac(auth_key, &wire[2..]);
         wire.extend_from_slice(&mac);
         wire.extend_from_slice(&FRAME_END);
