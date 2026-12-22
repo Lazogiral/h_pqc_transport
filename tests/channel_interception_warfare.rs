@@ -57,16 +57,36 @@ fn intercept_01_live_mission_stream_vs_silence_ks_indistinguishability() {
         let diff = (acc_live - acc_idle).abs();
         if diff > max_ks_diff { max_ks_diff = diff; }
     }
-    assert!(max_ks_diff  cell_992,
-        _ => panic!("El rele debia reenviar la celda"),
+    assert!(!(max_ks_diff >= 0.01), "FUGA SIGINT: KS-diff = {:.5}", max_ks_diff);
+}
+
+#[test]
+fn intercept_02_evil_mesh_relay_compromise_zero_data_leak_and_replay_block() {
+    let (mut patrol_tx, mut hq_rx, obf_patrol, obf_hq) = establish_live_mission_channel();
+    let hq_id = HybridNodeIdentity::generate();
+    let evil_relay_id = HybridNodeIdentity::generate();
+    let mesh_key = [0x7Au8; 32];
+
+    let mut compromised_relay = TacticalMeshRouter::new_with_mesh_key(evil_relay_id.node_id(), mesh_key);
+    compromised_relay.add_route(hq_id.node_id(), "10.0.0.1:19443".parse().unwrap());
+    let mut hq_mesh = TacticalMeshRouter::new_with_mesh_key(hq_id.node_id(), mesh_key);
+
+    let secret_marker = b"PLAN_OPERACION_CONDOR_COORDENADAS_991122";
+    let sealed_aead = patrol_tx.seal_frame(secret_marker).unwrap();
+    let mesh_cell = TacticalMeshRouter::wrap_for_mesh_authenticated(&mesh_key, [0xABu8; 16], hq_id.node_id(), &sealed_aead).unwrap();
+    let wire_1024 = obf_patrol.cloak_packet(&mesh_cell).unwrap();
+    assert!(!wire_1024.windows(secret_marker.len()).any(|w| w == secret_marker));
+
+    let uncloaked_at_relay = obf_hq.uncloak_packet(&wire_1024).unwrap();
+    let MeshAction::ForwardTo { cell_992: forwarded, .. } = compromised_relay.process_incoming_cell(&uncloaked_at_relay) else {
+        panic!("El rele debia reenviar la celda");
     };
     assert!(matches!(compromised_relay.process_incoming_cell(&uncloaked_at_relay), MeshAction::Drop));
 
-    match hq_mesh.process_incoming_cell(&forwarded) {
-        MeshAction::DeliverLocal(extracted) => {
-            assert_eq!(&*hq_rx.open_frame(extracted.get(..sealed_aead.len()).unwrap()).unwrap(), secret_marker);
-        }
-        _ => panic!("El HQ debia entregar localmente"),
+    if let MeshAction::DeliverLocal(extracted) = hq_mesh.process_incoming_cell(&forwarded) {
+        assert_eq!(&*hq_rx.open_frame(extracted.get(..sealed_aead.len()).unwrap()).unwrap(), secret_marker);
+    } else {
+        panic!("El HQ debia entregar localmente");
     }
 }
 
