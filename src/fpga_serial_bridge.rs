@@ -200,34 +200,12 @@ impl AuthenticatedFpgaBusLink {
         }
     }
 
-    pub fn seal_bus_frame(
+    pub fn seal_host_to_fpga_frame(
         &mut self,
-        cmd: FpgaCommand,
+        opcode: u8,
         payload: &[u8],
     ) -> Result<Vec<u8>, &'static str> {
-        self.build_authenticated_host_frame(cmd, payload)
-    }
-
-        pub fn open_bus_frame(&mut self, wire: &[u8]) -> Result<FpgaUartFrame, &'static str> {
-        let mut gate = crate::perimeter_lockdown::PerimeterAntiReplayGate::new(128);
-        let frame = FpgaUartFrame::decode_and_verify_wire(
-            wire,
-            0,
-            &self.session_key,
-            &mut gate,
-        )?;
-        if frame.sequence <= self.rx_highest_seq {
-            return Err("ERR_FPGA_BUS_REPLAY_OR_ROLLBACK");
-        }
-        self.rx_highest_seq = frame.sequence;
-        Ok(frame)
-    }
-
-    pub fn build_authenticated_host_frame(
-        &mut self,
-        cmd: FpgaCommand,
-        payload: &[u8],
-    ) -> Result<Vec<u8>, &'static str> {
+        let cmd = FpgaCommand::from_u8(opcode)?;
         let frame = FpgaUartFrame {
             command: cmd,
             sequence: self.tx_seq,
@@ -239,6 +217,29 @@ impl AuthenticatedFpgaBusLink {
             .checked_add(1)
             .ok_or("ERR_FPGA_BUS_TX_SEQ_OVERFLOW")?;
         Ok(wire)
+    }
+
+    pub fn open_fpga_to_host_frame(
+        &mut self,
+        wire: &[u8],
+    ) -> Result<(u8, Vec<u8>), &'static str> {
+        let mut gate = crate::perimeter_lockdown::PerimeterAntiReplayGate::new(128);
+        let frame = FpgaUartFrame::decode_and_verify_wire(
+            wire,
+            0,
+            &self.session_key,
+            &mut gate,
+        )
+        .map_err(|e| match e {
+            "ERR_FPGA_UART_CHECKSUM_AUTH_FAILED" => "ERR_FPGA_BUS_MAC_AUTH_FAILED",
+            other => other,
+        })?;
+
+        if frame.sequence <= self.rx_highest_seq {
+            return Err("ERR_FPGA_BUS_REPLAY_OR_ROLLBACK");
+        }
+        self.rx_highest_seq = frame.sequence;
+        Ok((frame.command as u8, frame.payload))
     }
 
     pub fn verify_fpga_reply_frame(
@@ -263,3 +264,4 @@ impl AuthenticatedFpgaBusLink {
         Ok(())
     }
 }
+
