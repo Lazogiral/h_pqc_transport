@@ -134,12 +134,12 @@ pub fn run_fpga_bridge_session(
     })
 }
 
-/// Envia una trama autenticada de purga de emergencia (`0xFF`) hacia la FPGA.
+/// Envia una trama autenticada de purga de emergencia (`0xFF`) hacia la FPGA
+/// preservando la firma publica de 2 argumentos usada por `src/bin/nexus_live.rs`.
 pub fn trigger_fpga_emergency_purge(
     port_path: &str,
     auth_key: &[u8; 32],
-    sequence: u64,
-) -> Result<(), &'static str> {
+) -> Result<bool, &'static str> {
     let mut port = OpenOptions::new()
         .read(true)
         .write(true)
@@ -148,12 +148,14 @@ pub fn trigger_fpga_emergency_purge(
 
     let purge_wire = FpgaUartFrame {
         command: FpgaCommand::EmergencyZeroizePurge,
-        sequence,
+        sequence: u64::MAX,
         payload: Vec::new(),
     }
     .encode_wire(auth_key)?;
 
     port.write_all(&purge_wire)
         .and_then(|_| port.flush())
-        .map_err(|_| "ERR_UART_WRITE_EMERGENCY_PURGE")
+        .map_err(|_| "ERR_UART_WRITE_EMERGENCY_PURGE")?;
+    Ok(true)
 }
+

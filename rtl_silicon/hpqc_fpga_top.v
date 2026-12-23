@@ -1,6 +1,6 @@
 // Top-Level RTL FPGA HPQC-NEXUS V107.0.0
-// Preserva anchos de 64 bits y nombres exactos de puerto (`uart_rx_pin`, `uart_tx_pin`),
-// escalando INTER_BYTE_TIMEOUT_TICKS y reforzando la sonda 0x03 con ARX de 4 rondas.
+// Preserva anchos de 64 bits y puertos exactos (`uart_rx_pin`, `uart_tx_pin`),
+// ejecutando la sonda ARX de 4 rondas de forma secuencial (1 ronda/ciclo) para iCE40UP5K.
 
 `timescale 1ns / 1ps
 
@@ -55,55 +55,77 @@ module hpqc_fpga_top #(
         else if (!por_rails_stable) por_cnt <= por_cnt + 11'd1;
     end
 
-    wire cmd_emergency_purge   = frame_valid && (cmd_opcode == 8'hFF);
-    wire global_zeroize        = !rst_n || diode_zeroize || silicon_destroyed || !ram_crowbar_n || cmd_emergency_purge;
+    wire cmd_emergency_purge     = frame_valid && (cmd_opcode == 8'hFF);
+    wire global_zeroize          = !rst_n || diode_zeroize || silicon_destroyed || !ram_crowbar_n || cmd_emergency_purge;
     assign system_zeroized_alarm = global_zeroize;
 
     function automatic [63:0] rotl64(input [63:0] x, input integer r);
         rotl64 = (x << r) | (x >> (64 - r));
     endfunction
 
-    function automatic [63:0] compute_probe_arx64(
-        input [127:0] dev_key,
-        input [63:0]  seq_in,
-        input [7:0]   state_byte
-    );
-        reg [63:0] v0, v1, v2, v3;
-        integer i;
-        begin
-            v0 = dev_key[127:64]     ^ 64'h736F6D6570736575;
-            v1 = dev_key[63:0]       ^ 64'h646F72616E646F6D;
-            v2 = seq_in              ^ 64'h6C7967656E657261;
-            v3 = {56'd0, state_byte} ^ 64'h7465646279746573;
-            for (i = 0; i < 4; i = i + 1) begin
-                v0 = v0 + v1; v1 = rotl64(v1, 13) ^ v0; v0 = rotl64(v0, 32);
-                v2 = v2 + v3; v3 = rotl64(v3, 17) ^ v2;
-                v0 = v0 + v3; v3 = rotl64(v3, 21) ^ v0;
-                v2 = v2 + v1; v1 = rotl64(v1, 29) ^ v2; v2 = rotl64(v2, 32);
-            end
-            compute_probe_arx64 = v0 ^ v1 ^ v2 ^ v3;
-        end
-    endfunction
+    // Sonda ARX-64 iterativa (4 ciclos, 1 ronda por flanco) para ahorrar ~1,800 LCs.
+    reg [63:0] pv0, pv1, pv2, pv3;
+    reg [2:0]  probe_round_cnt;
+    reg        probe_active;
+    reg        probe_done;
+    reg [7:0]  probe_state_latched;
 
-    wire [7:0]  probe_state_byte = key_provisioned_flag ? 8'hA1 : 8'h00;
-    wire [63:0] probe_mac_64     = compute_probe_arx64(DEVICE_FACTORY_KEY, frame_seq, probe_state_byte);
+    wire [63:0] p_v0_a = pv0 + pv1;
+    wire [63:0] p_v1_a = rotl64(pv1, 13) ^ p_v0_a;
+    wire [63:0] p_v0_b = rotl64(p_v0_a, 32);
+    wire [63:0] p_v2_a = pv2 + pv3;
+    wire [63:0] p_v3_a = rotl64(pv3, 17) ^ p_v2_a;
+    wire [63:0] p_v0_c = p_v0_b + p_v3_a;
+    wire [63:0] p_v3_b = rotl64(p_v3_a, 21) ^ p_v0_c;
+    wire [63:0] p_v2_b = p_v2_a + p_v1_a;
+    wire [63:0] p_v1_b = rotl64(p_v1_a, 29) ^ p_v2_b;
+    wire [63:0] p_v2_c = rotl64(p_v2_b, 32);
+    wire [63:0] probe_mac_64 = pv0 ^ pv1 ^ pv2 ^ pv3;
 
     reg [255:0] tx_shift_256;
     reg [5:0]   tx_bytes_rem;
     reg         tx_start_pulse;
+
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            tx_shift_256   <= 256'd0;
-            tx_bytes_rem   <= 6'd0;
-            tx_start_pulse <= 1'b0;
-        end else if (global_zeroize) begin
-            tx_shift_256   <= 256'd0;
-            tx_bytes_rem   <= 6'd0;
-            tx_start_pulse <= 1'b0;
+        if (!rst_n || global_zeroize) begin
+            pv0                 <= 64'd0;
+            pv1                 <= 64'd0;
+            pv2                 <= 64'd0;
+            pv3                 <= 64'd0;
+            probe_round_cnt     <= 3'd0;
+            probe_active        <= 1'b0;
+            probe_done          <= 1'b0;
+            probe_state_latched <= 8'd0;
+            tx_shift_256        <= 256'd0;
+            tx_bytes_rem        <= 6'd0;
+            tx_start_pulse      <= 1'b0;
         end else begin
             tx_start_pulse <= 1'b0;
+            probe_done     <= 1'b0;
+
             if (frame_valid && (cmd_opcode == 8'h03)) begin
-                tx_shift_256   <= {184'd0, probe_mac_64, probe_state_byte};
+                probe_state_latched <= key_provisioned_flag ? 8'hA1 : 8'h00;
+                pv0                 <= DEVICE_FACTORY_KEY[127:64] ^ 64'h736F6D6570736575;
+                pv1                 <= DEVICE_FACTORY_KEY[63:0]   ^ 64'h646F72616E646F6D;
+                pv2                 <= frame_seq                  ^ 64'h6C7967656E657261;
+                pv3                 <= {56'd0, (key_provisioned_flag ? 8'hA1 : 8'h00)} ^ 64'h7465646279746573;
+                probe_round_cnt     <= 3'd0;
+                probe_active        <= 1'b1;
+            end else if (probe_active) begin
+                pv0 <= p_v0_c;
+                pv1 <= p_v1_b;
+                pv2 <= p_v2_c;
+                pv3 <= p_v3_b;
+                if (probe_round_cnt == 3'd3) begin
+                    probe_active <= 1'b0;
+                    probe_done   <= 1'b1;
+                end else begin
+                    probe_round_cnt <= probe_round_cnt + 3'd1;
+                end
+            end
+
+            if (probe_done) begin
+                tx_shift_256   <= {184'd0, probe_mac_64, probe_state_latched};
                 tx_bytes_rem   <= 6'd9;
                 tx_start_pulse <= 1'b1;
             end else if (arx_done) begin
