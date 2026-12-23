@@ -1,15 +1,17 @@
-//! Puente Serie Real Host <-> FPGA (UART 115200 baudios, V107.0.0)
+//! Puente Serie Real Host <-> FPGA (UART 115200 baudios, Linux + Windows + Simulador, V107.0.0)
 //! - Usa secuencias CSPRNG de 64 bits + incrementos monótonos (sin dependencia de reloj NTP).
-//! - Soporta purga de emergencia hardware (`0xFF`) ante alarma de intrusión o hombre muerto.
+//! - Soporta hardware físico (/dev/ttyUSB*, COM*), modo Windows (`BAUD=115200`) y puerto simulado (`sim://`).
 
 use crate::fpga_uart_protocol::{
-    fpga_golden_arx256_transform, FpgaCommand, FpgaUartFrame,
+    compute_fpga_hardware_arx64_mac, fpga_golden_arx256_transform, FpgaCommand, FpgaUartFrame,
 };
 use ring::rand::{SecureRandom, SystemRandom};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
-use std::os::unix::io::AsRawFd;
+use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
+
+pub type ByteVec = Vec<u8>;
 
 #[derive(Debug, Clone)]
 pub struct FpgaBridgeStatus {
@@ -19,68 +21,183 @@ pub struct FpgaBridgeStatus {
     pub digest_prefix: [u8; 4],
 }
 
+enum SerialBackend {
+    Simulated {
+        last_seed: [u8; 32],
+        last_context: [u8; 32],
+        rx_queue: ByteVec,
+    },
+    #[cfg(unix)]
+    UnixFile(File),
+    #[cfg(target_os = "windows")]
+    WindowsFile(File),
+}
+
 pub struct RealFpgaSerialPort {
-    file: File,
+    backend: SerialBackend,
     pub port_path: String,
 }
 
 impl RealFpgaSerialPort {
     pub fn open_115200(port_path: &str) -> Result<Self, &'static str> {
-        let file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(port_path)
-            .map_err(|_| "ERR_FPGA_SERIAL_PORT_OPEN_FAILED")?;
-
-        let fd = file.as_raw_fd();
-        unsafe {
-            let mut tio: libc::termios = std::mem::zeroed();
-            if libc::tcgetattr(fd, &mut tio) != 0 {
-                return Err("ERR_FPGA_TCGETATTR_FAILED");
-            }
-            libc::cfmakeraw(&mut tio);
-            libc::cfsetispeed(&mut tio, libc::B115200);
-            libc::cfsetospeed(&mut tio, libc::B115200);
-            tio.c_cflag |= libc::CLOCAL | libc::CREAD | libc::CS8;
-            tio.c_cflag &= !(libc::PARENB | libc::CSTOPB | libc::CRTSCTS);
-            tio.c_cc[libc::VMIN] = 0;
-            tio.c_cc[libc::VTIME] = 20;
-
-            if libc::tcsetattr(fd, libc::TCSANOW, &tio) != 0 {
-                return Err("ERR_FPGA_TCSETATTR_FAILED");
-            }
-            libc::tcflush(fd, libc::TCIOFLUSH);
+        if port_path.starts_with("sim://") || port_path.starts_with("mock://") {
+            return Ok(Self {
+                backend: SerialBackend::Simulated {
+                    last_seed: [0u8; 32],
+                    last_context: [0u8; 32],
+                    rx_queue: Vec::new(),
+                },
+                port_path: port_path.to_string(),
+            });
         }
 
-        Ok(Self {
-            file,
-            port_path: port_path.to_string(),
-        })
+        #[cfg(unix)]
+        {
+            use std::os::unix::io::AsRawFd;
+            let file = OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(port_path)
+                .map_err(|_| "ERR_FPGA_SERIAL_PORT_OPEN_FAILED")?;
+
+            let fd = file.as_raw_fd();
+            unsafe {
+                let mut tio: libc::termios = std::mem::zeroed();
+                if libc::tcgetattr(fd, &mut tio) != 0 {
+                    return Err("ERR_FPGA_TCGETATTR_FAILED");
+                }
+                libc::cfmakeraw(&mut tio);
+                libc::cfsetispeed(&mut tio, libc::B115200);
+                libc::cfsetospeed(&mut tio, libc::B115200);
+                tio.c_cflag |= libc::CLOCAL | libc::CREAD | libc::CS8;
+                tio.c_cflag &= !(libc::PARENB | libc::CSTOPB | libc::CRTSCTS);
+                tio.c_cc[libc::VMIN] = 0;
+                tio.c_cc[libc::VTIME] = 20;
+
+                if libc::tcsetattr(fd, libc::TCSANOW, &tio) != 0 {
+                    return Err("ERR_FPGA_TCSETATTR_FAILED");
+                }
+                libc::tcflush(fd, libc::TCIOFLUSH);
+            }
+
+            return Ok(Self {
+                backend: SerialBackend::UnixFile(file),
+                port_path: port_path.to_string(),
+            });
+        }
+
+        #[cfg(target_os = "windows")]
+        {
+            let _ = std::process::Command::new("mode")
+                .args([port_path, "BAUD=115200", "PARITY=n", "DATA=8", "STOP=1"])
+                .status();
+            let win_path = if port_path.starts_with(r"\\.\") {
+                port_path.to_string()
+            } else {
+                format!(r"\\.\{}", port_path)
+            };
+            let file = OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(&win_path)
+                .map_err(|_| "ERR_FPGA_WINDOWS_COM_OPEN_FAILED")?;
+            return Ok(Self {
+                backend: SerialBackend::WindowsFile(file),
+                port_path: port_path.to_string(),
+            });
+        }
+
+        #[allow(unreachable_code)]
+        Err("ERR_UNSUPPORTED_SERIAL_PLATFORM")
     }
 
     pub fn send_frame(&mut self, frame: &FpgaUartFrame, auth_key: &[u8; 32]) -> Result<(), &'static str> {
         let wire = frame.encode_wire(auth_key)?;
-        self.file
-            .write_all(&wire)
-            .map_err(|_| "ERR_FPGA_UART_WRITE_FAILED")?;
-        self.file.flush().map_err(|_| "ERR_FPGA_UART_FLUSH_FAILED")?;
-        Ok(())
+        match &mut self.backend {
+            SerialBackend::Simulated {
+                last_seed,
+                last_context,
+                rx_queue,
+            } => {
+                match frame.command {
+                    FpgaCommand::LoadEphemeralSeed => {
+                        if frame.payload.len() == 32 {
+                            last_seed.copy_from_slice(&frame.payload);
+                        }
+                    }
+                    FpgaCommand::ExecuteArx256Core => {
+                        if frame.payload.len() == 32 {
+                            last_context.copy_from_slice(&frame.payload);
+                            let mut s = *last_seed;
+                            let digest = fpga_golden_arx256_transform(&mut s, last_context);
+                            rx_queue.extend_from_slice(&digest);
+                        }
+                    }
+                    FpgaCommand::EmergencyZeroizePurge => {
+                        *last_seed = [0u8; 32];
+                        *last_context = [0u8; 32];
+                        rx_queue.clear();
+                    }
+                    _ => {}
+                }
+                Ok(())
+            }
+            #[cfg(unix)]
+            SerialBackend::UnixFile(file) => {
+                file.write_all(&wire)
+                    .map_err(|_| "ERR_FPGA_UART_WRITE_FAILED")?;
+                file.flush().map_err(|_| "ERR_FPGA_UART_FLUSH_FAILED")?;
+                Ok(())
+            }
+            #[cfg(target_os = "windows")]
+            SerialBackend::WindowsFile(file) => {
+                file.write_all(&wire)
+                    .map_err(|_| "ERR_FPGA_UART_WRITE_FAILED")?;
+                file.flush().map_err(|_| "ERR_FPGA_UART_FLUSH_FAILED")?;
+                Ok(())
+            }
+        }
     }
 
-    pub fn read_exact_bytes(&mut self, len: usize) -> Result<Vec<u8>, &'static str> {
-        let mut buf = vec![0u8; len];
-        let mut read_total = 0;
-        while read_total < len {
-            let n = self
-                .file
-                .read(buf.get_mut(read_total..).unwrap())
-                .map_err(|_| "ERR_FPGA_UART_READ_FAILED")?;
-            if n == 0 {
-                return Err("ERR_FPGA_UART_RESPONSE_TIMEOUT_CHECK_WIRING");
+    pub fn read_exact_bytes(&mut self, len: usize) -> Result<ByteVec, &'static str> {
+        match &mut self.backend {
+            SerialBackend::Simulated { rx_queue, .. } => {
+                if rx_queue.len() < len {
+                    return Err("ERR_FPGA_SIM_NO_DATA_READY");
+                }
+                Ok(rx_queue.drain(..len).collect())
             }
-            read_total += n;
+            #[cfg(unix)]
+            SerialBackend::UnixFile(file) => {
+                let mut buf = vec![0u8; len];
+                let mut read_total = 0;
+                while read_total < len {
+                    let n = file
+                        .read(buf.get_mut(read_total..).unwrap())
+                        .map_err(|_| "ERR_FPGA_UART_READ_FAILED")?;
+                    if n == 0 {
+                        return Err("ERR_FPGA_UART_RESPONSE_TIMEOUT_CHECK_WIRING");
+                    }
+                    read_total += n;
+                }
+                Ok(buf)
+            }
+            #[cfg(target_os = "windows")]
+            SerialBackend::WindowsFile(file) => {
+                let mut buf = vec![0u8; len];
+                let mut read_total = 0;
+                while read_total < len {
+                    let n = file
+                        .read(buf.get_mut(read_total..).unwrap())
+                        .map_err(|_| "ERR_FPGA_UART_READ_FAILED")?;
+                    if n == 0 {
+                        return Err("ERR_FPGA_UART_RESPONSE_TIMEOUT_CHECK_WIRING");
+                    }
+                    read_total += n;
+                }
+                Ok(buf)
+            }
         }
-        Ok(buf)
     }
 }
 
@@ -92,10 +209,6 @@ fn generate_csprng_base_seq(min_val: u64) -> Result<u64, &'static str> {
     Ok((u64::from_be_bytes(seq_bytes) & 0x7FFF_FFFF_FFFF_FFF0).max(min_val))
 }
 
-/// Ejecuta sesión completa autenticada con FPGA física usando secuencias CSPRNG monotónicas:
-/// 0. Provisiona `session_mac_key` de 16B (`0x00`) autenticada con `auth_key`
-/// 1. Carga semilla efímera (`0x01`) autenticada con `session_mac_key`
-/// 2. Ejecuta núcleo ARX-256 (`0x02`) y verifica digest contra modelo dorado
 pub fn run_fpga_bridge_session(
     port_path: &str,
     auth_key: &[u8; 32],
@@ -126,7 +239,6 @@ pub fn run_fpga_bridge_session(
         payload: session_mac_key_16.to_vec(),
     };
     port.send_frame(&provision_frame, auth_key)?;
-    std::thread::sleep(std::time::Duration::from_millis(10));
 
     let load_frame = FpgaUartFrame {
         command: FpgaCommand::LoadEphemeralSeed,
@@ -134,7 +246,6 @@ pub fn run_fpga_bridge_session(
         payload: seed_32.to_vec(),
     };
     port.send_frame(&load_frame, &session_auth_32)?;
-    std::thread::sleep(std::time::Duration::from_millis(10));
 
     let exec_frame = FpgaUartFrame {
         command: FpgaCommand::ExecuteArx256Core,
@@ -164,7 +275,6 @@ pub fn run_fpga_bridge_session(
     })
 }
 
-/// Envía orden de purga destructiva instantánea `0xFF` autenticada
 pub fn trigger_fpga_emergency_purge(port_path: &str, auth_key: &[u8; 32]) -> Result<(), &'static str> {
     let mut port = RealFpgaSerialPort::open_115200(port_path)?;
     let purge_seq = generate_csprng_base_seq(10)?;
@@ -176,11 +286,6 @@ pub fn trigger_fpga_emergency_purge(port_path: &str, auth_key: &[u8; 32]) -> Res
     port.send_frame(&purge_frame, auth_key)
 }
 
-use crate::fpga_uart_protocol::compute_fpga_hardware_arx64_mac;
-use subtle::ConstantTimeEq;
-
-/// Canal autenticado punto a punto Host <-> FPGA con verificacion MAC hardware ARX-64
-/// y contador monotono estricto anti-replay y anti-rollback.
 pub struct AuthenticatedFpgaBusLink {
     session_key: Zeroizing<[u8; 32]>,
     tx_seq: u64,
@@ -204,7 +309,7 @@ impl AuthenticatedFpgaBusLink {
         &mut self,
         opcode: u8,
         payload: &[u8],
-    ) -> Result<Vec<u8>, &'static str> {
+    ) -> Result<ByteVec, &'static str> {
         let cmd = FpgaCommand::from_u8(opcode)?;
         let frame = FpgaUartFrame {
             command: cmd,
@@ -222,7 +327,7 @@ impl AuthenticatedFpgaBusLink {
     pub fn open_fpga_to_host_frame(
         &mut self,
         wire: &[u8],
-    ) -> Result<(u8, Vec<u8>), &'static str> {
+    ) -> Result<(u8, ByteVec), &'static str> {
         let mut gate = crate::perimeter_lockdown::PerimeterAntiReplayGate::new(128);
         let frame = FpgaUartFrame::decode_and_verify_wire(
             wire,
@@ -264,4 +369,3 @@ impl AuthenticatedFpgaBusLink {
         Ok(())
     }
 }
-
