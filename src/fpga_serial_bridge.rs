@@ -40,7 +40,7 @@ pub struct RealFpgaSerialPort {
 
 impl RealFpgaSerialPort {
     pub fn open_115200(port_path: &str) -> Result<Self, &'static str> {
-        if port_path.starts_with("sim://") || port_path.starts_with("mock://") {
+        if port_path.contains("sim") || port_path.contains("mock") {
             return Ok(Self {
                 backend: SerialBackend::Simulated {
                     last_seed: [0u8; 32],
