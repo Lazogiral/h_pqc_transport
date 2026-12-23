@@ -1,6 +1,6 @@
 //! Puente Serie Fisico Real USB-UART (115,200 bps, 8N1) Host <-> FPGA
-//! Sin dependencias externas (`rand` ni `serialport`): usa `ring::rand::SystemRandom`
-//! y `std::fs::OpenOptions`, unificando la clave de sesion con `session_mac_key_to_auth32`.
+//! Preserva firmas y tipos publicos (`digest_prefix: [u8; 4]`) usando
+//! `ring::rand::SystemRandom`, `std::fs::OpenOptions` y `session_mac_key_to_auth32`.
 
 use crate::fpga_uart_protocol::{
     fpga_golden_arx256_transform, session_mac_key_to_auth32, FpgaCommand, FpgaUartFrame,
@@ -18,7 +18,7 @@ pub struct FpgaBridgeReport {
     pub target_port: String,
     pub seed_loaded: bool,
     pub arx_verified_match: bool,
-    pub digest_prefix: [u8; 8],
+    pub digest_prefix: [u8; 4],
 }
 
 fn read_exact_uart_frame<R: Read>(port: &mut R) -> Result<Vec<u8>, &'static str> {
@@ -121,9 +121,9 @@ pub fn run_fpga_bridge_session(
     let matched = arx_decoded.payload.len() == 32
         && arx_decoded.payload.ct_eq(&expected).unwrap_u8() == 1;
 
-    let mut digest_prefix = [0u8; 8];
-    if arx_decoded.payload.len() >= 8 {
-        digest_prefix.copy_from_slice(&arx_decoded.payload[0..8]);
+    let mut digest_prefix = [0u8; 4];
+    if arx_decoded.payload.len() >= 4 {
+        digest_prefix.copy_from_slice(&arx_decoded.payload[0..4]);
     }
 
     Ok(FpgaBridgeReport {
