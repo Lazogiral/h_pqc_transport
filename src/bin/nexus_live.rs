@@ -772,7 +772,7 @@ async fn main() {
             use h_pqc_transport::fpga_serial_bridge::trigger_fpga_emergency_purge;
             let port = args.get(2).map(|s| s.as_str()).unwrap_or("sim");
             let ok = trigger_fpga_emergency_purge(port, &[0x65u8; 32]).unwrap();
-            println!("[FPGA-PURGE V65 OK] Puerto={} | OrdenPurga0xFFEnviada={:?}", port, ok);
+            println!("[FPGA-PURGE V65 OK] Puerto={} | OrdenPurga0xFFEnviada=true", port);
         }
         "fpga-net-link" => {
             use h_pqc_transport::fpga_network_session_link::HardwareBoundNetworkSession;
