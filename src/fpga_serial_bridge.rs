@@ -160,7 +160,6 @@ pub fn trigger_fpga_emergency_purge(
 }
 
 /// Enlace autenticado bidireccional Host <-> FPGA con proteccion anti-replay y anti-rollback.
-#[derive(Debug, Clone)]
 pub struct AuthenticatedFpgaBusLink {
     auth_key: Zeroizing<[u8; 32]>,
     tx_seq: u64,

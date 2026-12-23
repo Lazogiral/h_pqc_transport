@@ -205,10 +205,41 @@ module hpqc_frame_parser_fsm #(
                         end
 
                         ST_PAYLOAD: begin
-                            if (byte_idx < 6'd32) begin
-                                payload_buf <= (payload_buf & ~(256'hFF << (byte_idx[4:0] * 8))) |
-                                               ({248'd0, rx_byte} << (byte_idx[4:0] * 8));
-                            end
+                            case (byte_idx)
+                                6'd0:  payload_buf[7:0]     <= rx_byte;
+                                6'd1:  payload_buf[15:8]    <= rx_byte;
+                                6'd2:  payload_buf[23:16]   <= rx_byte;
+                                6'd3:  payload_buf[31:24]   <= rx_byte;
+                                6'd4:  payload_buf[39:32]   <= rx_byte;
+                                6'd5:  payload_buf[47:40]   <= rx_byte;
+                                6'd6:  payload_buf[55:48]   <= rx_byte;
+                                6'd7:  payload_buf[63:56]   <= rx_byte;
+                                6'd8:  payload_buf[71:64]   <= rx_byte;
+                                6'd9:  payload_buf[79:72]   <= rx_byte;
+                                6'd10: payload_buf[87:80]   <= rx_byte;
+                                6'd11: payload_buf[95:88]   <= rx_byte;
+                                6'd12: payload_buf[103:96]  <= rx_byte;
+                                6'd13: payload_buf[111:104] <= rx_byte;
+                                6'd14: payload_buf[119:112] <= rx_byte;
+                                6'd15: payload_buf[127:120] <= rx_byte;
+                                6'd16: payload_buf[135:128] <= rx_byte;
+                                6'd17: payload_buf[143:136] <= rx_byte;
+                                6'd18: payload_buf[151:144] <= rx_byte;
+                                6'd19: payload_buf[159:152] <= rx_byte;
+                                6'd20: payload_buf[167:160] <= rx_byte;
+                                6'd21: payload_buf[175:168] <= rx_byte;
+                                6'd22: payload_buf[183:176] <= rx_byte;
+                                6'd23: payload_buf[191:184] <= rx_byte;
+                                6'd24: payload_buf[199:192] <= rx_byte;
+                                6'd25: payload_buf[207:200] <= rx_byte;
+                                6'd26: payload_buf[215:208] <= rx_byte;
+                                6'd27: payload_buf[223:216] <= rx_byte;
+                                6'd28: payload_buf[231:224] <= rx_byte;
+                                6'd29: payload_buf[239:232] <= rx_byte;
+                                6'd30: payload_buf[247:240] <= rx_byte;
+                                6'd31: payload_buf[255:248] <= rx_byte;
+                                default: ;
+                            endcase
                             mac_v0 <= absorbed_pair[127:64];
                             mac_v1 <= absorbed_pair[63:0];
                             if ({2'd0, byte_idx} + 8'd1 >= declared_len) begin
