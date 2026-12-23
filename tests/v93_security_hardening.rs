@@ -96,7 +96,7 @@ fn test_v93_3_authenticated_fpga_bus_anti_replay_and_tamper() {
     // 2. Intento de replay de frame1 en el bus fisico -> rechazado
     assert_eq!(
         fpga.open_fpga_to_host_frame(&frame1),
-        Err("ERR_FPGA_BUS_REPLAY_OR_OUT_OF_ORDER")
+        Err("ERR_FPGA_BUS_REPLAY_OR_ROLLBACK")
     );
 
     // 3. Manipulacion de un bit en el payload de frame2 -> rechazado por MAC
