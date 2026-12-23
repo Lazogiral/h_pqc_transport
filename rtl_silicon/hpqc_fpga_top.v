@@ -1,5 +1,6 @@
 // Top-Level RTL FPGA HPQC-NEXUS V107.0.0
-// Timeout UART proporcional a CLK_FREQ_HZ / BAUD_RATE y sonda 0x03 con ARX iterado de 4 rondas.
+// Preserva la interfaz soberana completa y aplica timeout UART proporcional
+// a CLK_FREQ_HZ / BAUD_RATE, bloqueo de re-inyeccion 0x00 y sonda ARX de 4 rondas.
 
 `timescale 1ns / 1ps
 
@@ -8,13 +9,20 @@ module hpqc_fpga_top #(
     parameter integer BAUD_RATE          = 115_200,
     parameter [127:0] DEVICE_FACTORY_KEY = 128'h0
 ) (
-    input  wire clk,
-    input  wire rst_n,
-    input  wire zeroize_ext,
-    input  wire uart_rx,
-    output wire uart_tx,
-    output wire led_locked,
-    output wire led_auth_error
+    input  wire        clk,
+    input  wire        rst_n,
+    input  wire        uart_rx_pin,
+    output wire        uart_tx_pin,
+    input  wire        chassis_tamper_in,
+    input  wire        photon_sensor_hit,
+    input  wire        thermal_shock_alarm,
+    input  wire        vdd_critical_drop_n,
+    input  wire        vdd_brownout_warning_n,
+    output wire [7:0]  comms_tx_data,
+    output wire        comms_tx_valid,
+    output wire [31:0] sca_dummy_load_bus,
+    output wire [31:0] sca_shadow_complement_bus,
+    output wire        system_zeroized_alarm
 );
 
     localparam integer CLKS_PER_BIT_TOP      = CLK_FREQ_HZ / BAUD_RATE;
@@ -37,8 +45,18 @@ module hpqc_fpga_top #(
     reg          tx_start;
     wire         tx_busy;
 
-    assign led_locked     = session_key_locked;
-    assign led_auth_error = auth_error;
+    wire physical_alarm = chassis_tamper_in |
+                          photon_sensor_hit |
+                          thermal_shock_alarm |
+                          ~vdd_critical_drop_n |
+                          ~vdd_brownout_warning_n;
+    wire zeroize_any    = physical_alarm | zeroize_cmd;
+
+    assign system_zeroized_alarm     = zeroize_any;
+    assign comms_tx_data             = cmd_out;
+    assign comms_tx_valid            = frame_valid;
+    assign sca_dummy_load_bus        = probe_tag_64[31:0] ^ seq_out[31:0];
+    assign sca_shadow_complement_bus = ~sca_dummy_load_bus;
 
     function automatic [63:0] rotl64(input [63:0] x, input integer r);
         rotl64 = (x << r) | (x >> (64 - r));
@@ -72,8 +90,8 @@ module hpqc_fpga_top #(
     ) u_uart (
         .clk      (clk),
         .rst_n    (rst_n),
-        .rx       (uart_rx),
-        .tx       (uart_tx),
+        .uart_rx  (uart_rx_pin),
+        .uart_tx  (uart_tx_pin),
         .rx_byte  (rx_byte),
         .rx_valid (rx_valid),
         .tx_byte  (tx_byte),
@@ -87,7 +105,7 @@ module hpqc_fpga_top #(
     ) u_parser (
         .clk                (clk),
         .rst_n              (rst_n),
-        .zeroize_now        (zeroize_ext | zeroize_cmd),
+        .zeroize_now        (zeroize_any),
         .rx_byte            (rx_byte),
         .rx_valid           (rx_valid),
         .cmd_out            (cmd_out),
@@ -110,7 +128,10 @@ module hpqc_fpga_top #(
             zeroize_cmd <= 1'b0;
             tx_start    <= 1'b0;
 
-            if (frame_valid) begin
+            if (physical_alarm) begin
+                probe_tag_64     <= 64'd0;
+                probe_state_byte <= 8'h01;
+            end else if (frame_valid) begin
                 case (cmd_out)
                     8'h03: begin
                         probe_tag_64 <= compute_probe_arx64(
@@ -126,7 +147,6 @@ module hpqc_fpga_top #(
                         probe_state_byte <= 8'h01;
                     end
                     default: begin
-                        // Opcodes 0x00, 0x01, 0x02 y 0x04 atendidos por el subsistema core.
                     end
                 endcase
             end
