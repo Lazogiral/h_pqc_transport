@@ -1,6 +1,6 @@
 //! Puente Serie Fisico Real USB-UART (115,200 bps, 8N1) Host <-> FPGA
-//! Preserva firmas y tipos publicos (`digest_prefix: [u8; 4]`) usando
-//! `ring::rand::SystemRandom`, `std::fs::OpenOptions` y `session_mac_key_to_auth32`.
+//! Preserva firmas y tipos publicos (`digest_prefix: [u8; 4]` y `trigger_fpga_emergency_purge`)
+//! usando `ring::rand::SystemRandom`, `std::fs::OpenOptions` y `session_mac_key_to_auth32`.
 
 use crate::fpga_uart_protocol::{
     fpga_golden_arx256_transform, session_mac_key_to_auth32, FpgaCommand, FpgaUartFrame,
@@ -132,4 +132,28 @@ pub fn run_fpga_bridge_session(
         arx_verified_match: matched,
         digest_prefix,
     })
+}
+
+/// Envia una trama autenticada de purga de emergencia (`0xFF`) hacia la FPGA.
+pub fn trigger_fpga_emergency_purge(
+    port_path: &str,
+    auth_key: &[u8; 32],
+    sequence: u64,
+) -> Result<(), &'static str> {
+    let mut port = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(port_path)
+        .map_err(|_| "ERR_UART_OPEN_PORT")?;
+
+    let purge_wire = FpgaUartFrame {
+        command: FpgaCommand::EmergencyZeroizePurge,
+        sequence,
+        payload: Vec::new(),
+    }
+    .encode_wire(auth_key)?;
+
+    port.write_all(&purge_wire)
+        .and_then(|_| port.flush())
+        .map_err(|_| "ERR_UART_WRITE_EMERGENCY_PURGE")
 }
