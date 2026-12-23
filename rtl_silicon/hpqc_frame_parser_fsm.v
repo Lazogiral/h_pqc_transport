@@ -1,181 +1,282 @@
+// FSM de Parseo UART y Autenticacion MAC Hardware ARX-64 (HPQC-NEXUS V107.0.0)
+// Alineado bit a bit con `compute_fpga_hardware_arx64_mac` en `src/fpga_uart_protocol.rs`.
+// Aisla `cmd_out` y `seq_out` hasta validar MAC, secuencia y delimitador final `0xAA`,
+// y bloquea re-inyeccion de clave de sesion `0x00` mientras la sesion siga activa.
+
+`timescale 1ns / 1ps
+
 module hpqc_frame_parser_fsm #(
-    parameter integer INTER_BYTE_TIMEOUT_TICKS = 50_000,
-    parameter [127:0] DEVICE_FACTORY_KEY = 128'd0
-)(
+    parameter [127:0] DEVICE_FACTORY_KEY       = 128'h0,
+    parameter integer INTER_BYTE_TIMEOUT_TICKS = 50_000
+) (
     input  wire         clk,
     input  wire         rst_n,
     input  wire         zeroize_now,
     input  wire [7:0]   rx_byte,
     input  wire         rx_valid,
-    output reg          frame_valid,
     output reg  [7:0]   cmd_out,
     output reg  [63:0]  seq_out,
-    output reg  [255:0] payload_256_out,
-    output wire         key_provisioned_out,
-    output reg          parser_alarm_drop
+    output reg  [7:0]   len_out,
+    output reg  [511:0] payload_out,
+    output reg          frame_valid,
+    output reg          auth_error,
+    output reg          session_key_locked
 );
-    localparam factory_key_configured = (DEVICE_FACTORY_KEY != 128'd0);
+
+    localparam [3:0]
+        ST_SYNC_A5    = 4'd0,
+        ST_SYNC_5A    = 4'd1,
+        ST_LEN        = 4'd2,
+        ST_CMD        = 4'd3,
+        ST_SEQ        = 4'd4,
+        ST_PAYLOAD    = 4'd5,
+        ST_MAC        = 4'd6,
+        ST_END_55     = 4'd7,
+        ST_END_AA     = 4'd8;
 
     reg [3:0]   state;
-    reg [15:0]  timeout_cnt;
+    reg [19:0]  timeout_cnt;
     reg [7:0]   declared_len;
-    reg [7:0]   byte_idx;
-    reg [63:0]  seq_acc;
+    reg [7:0]   cmd_pending;
+    reg [63:0]  seq_pending;
+    reg [63:0]  last_valid_seq;
+    reg [5:0]   byte_idx;
     reg [511:0] payload_buf;
-    reg [63:0]  highest_seq;
-    reg         seq_initialized;
-
+    reg [63:0]  recv_mac;
     reg [63:0]  mac_v0;
     reg [63:0]  mac_v1;
-    reg [63:0]  recv_mac;
     reg [127:0] session_mac_key;
-    reg         key_provisioned;
 
-    reg         mac_ok_reg;
-    reg         seq_ok_reg;
+    wire factory_key_configured = (DEVICE_FACTORY_KEY != 128'd0);
 
-    assign key_provisioned_out = key_provisioned;
-
-    function [63:0] rotl64;
-        input [63:0] val;
-        input [5:0]  sh;
-        begin
-            rotl64 = (val << sh) | (val >> (7'd64 - {1'b0, sh}));
-        end
+    function automatic [63:0] rotl64(input [63:0] x, input integer r);
+        rotl64 = (x << r) | (x >> (64 - r));
     endfunction
 
-    function [127:0] mac_absorb_byte;
-        input [63:0] v0_in;
-        input [63:0] v1_in;
-        input [7:0]  b_in;
+    function automatic [127:0] arx_absorb_byte(
+        input [63:0] v0_in,
+        input [63:0] v1_in,
+        input [7:0]  b_in
+    );
         reg [63:0] a0, b0, a1, b1;
         begin
             a0 = v0_in + (v1_in ^ {56'd0, b_in});
-            b0 = rotl64(v1_in, 6'd13) ^ a0;
-            a1 = rotl64(a0, 6'd32) + b0;
-            b1 = rotl64(b0, 6'd17) ^ a1;
-            mac_absorb_byte = {a1, b1};
+            b0 = rotl64(v1_in, 13) ^ a0;
+            a1 = rotl64(a0, 32) + b0;
+            b1 = rotl64(b0, 17) ^ a1;
+            arx_absorb_byte = {a1, b1};
         end
     endfunction
 
-    wire [63:0] mac_fin_a = (mac_v0 ^ {56'd0, declared_len}) + mac_v1;
-    wire [63:0] mac_fin_b = rotl64(mac_v1, 6'd21) ^ mac_fin_a;
-    wire [63:0] expected_mac = (mac_fin_a + mac_fin_b) ^ rotl64(mac_fin_b, 6'd29);
+    function automatic [63:0] arx_finalize(
+        input [63:0] v0_in,
+        input [63:0] v1_in,
+        input [7:0]  len_in
+    );
+        reg [63:0] fin_a, fin_b;
+        begin
+            fin_a = (v0_in ^ {56'd0, len_in}) + v1_in;
+            fin_b = rotl64(v1_in, 21) ^ fin_a;
+            arx_finalize = (fin_a + fin_b) ^ rotl64(fin_b, 29);
+        end
+    endfunction
 
-    wire [127:0] mac_step_res = mac_absorb_byte(mac_v0, mac_v1, rx_byte);
+    wire [127:0] absorbed_pair  = arx_absorb_byte(mac_v0, mac_v1, rx_byte);
+    wire [63:0]  expected_mac   = arx_finalize(mac_v0, mac_v1, declared_len);
+    wire         mac_ok         = (recv_mac == expected_mac);
+    wire         seq_ok         = (seq_pending > last_valid_seq);
+    wire         opcode_allowed = (cmd_pending == 8'h00) ||
+                                  (cmd_pending == 8'h01) ||
+                                  (cmd_pending == 8'h02) ||
+                                  (cmd_pending == 8'h03) ||
+                                  (cmd_pending == 8'h04) ||
+                                  (cmd_pending == 8'hFF);
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            state <= 0; timeout_cnt <= 0; declared_len <= 0; byte_idx <= 0; seq_acc <= 0;
-            payload_buf <= 0; highest_seq <= 0; seq_initialized <= 0;
-            mac_v0 <= 0; mac_v1 <= 0; recv_mac <= 0;
-            session_mac_key <= 128'd0; key_provisioned <= 1'b0;
-            mac_ok_reg <= 1'b0; seq_ok_reg <= 1'b0;
-            frame_valid <= 0; cmd_out <= 0; seq_out <= 0; payload_256_out <= 0; parser_alarm_drop <= 0;
+            state              <= ST_SYNC_A5;
+            timeout_cnt        <= 20'd0;
+            declared_len       <= 8'd0;
+            cmd_pending        <= 8'd0;
+            seq_pending        <= 64'd0;
+            last_valid_seq     <= 64'd0;
+            byte_idx           <= 6'd0;
+            payload_buf        <= 512'd0;
+            recv_mac           <= 64'd0;
+            mac_v0             <= DEVICE_FACTORY_KEY[127:64];
+            mac_v1             <= DEVICE_FACTORY_KEY[63:0];
+            session_mac_key    <= 128'd0;
+            cmd_out            <= 8'd0;
+            seq_out            <= 64'd0;
+            len_out            <= 8'd0;
+            payload_out        <= 512'd0;
+            frame_valid        <= 1'b0;
+            auth_error         <= 1'b0;
+            session_key_locked <= 1'b0;
         end else if (zeroize_now) begin
-            state <= 0; timeout_cnt <= 0; declared_len <= 0; byte_idx <= 0; seq_acc <= 0;
-            payload_buf <= 0; highest_seq <= 0; seq_initialized <= 0;
-            mac_v0 <= 0; mac_v1 <= 0; recv_mac <= 0;
-            session_mac_key <= 128'd0; key_provisioned <= 1'b0;
-            mac_ok_reg <= 1'b0; seq_ok_reg <= 1'b0;
-            frame_valid <= 0; cmd_out <= 0; seq_out <= 0; payload_256_out <= 0; parser_alarm_drop <= 0;
+            state              <= ST_SYNC_A5;
+            timeout_cnt        <= 20'd0;
+            declared_len       <= 8'd0;
+            cmd_pending        <= 8'd0;
+            seq_pending        <= 64'd0;
+            last_valid_seq     <= 64'd0;
+            byte_idx           <= 6'd0;
+            payload_buf        <= 512'd0;
+            recv_mac           <= 64'd0;
+            mac_v0             <= 64'd0;
+            mac_v1             <= 64'd0;
+            session_mac_key    <= 128'd0;
+            cmd_out            <= 8'd0;
+            seq_out            <= 64'd0;
+            len_out            <= 8'd0;
+            payload_out        <= 512'd0;
+            frame_valid        <= 1'b0;
+            auth_error         <= 1'b0;
+            session_key_locked <= 1'b0;
         end else begin
-            frame_valid <= 1'b0; parser_alarm_drop <= 1'b0;
-            if (state != 4'd0 && !rx_valid) begin
-                if (timeout_cnt >= INTER_BYTE_TIMEOUT_TICKS[15:0]) begin
-                    state <= 4'd0; timeout_cnt <= 0; parser_alarm_drop <= 1'b1;
-                end else timeout_cnt <= timeout_cnt + 16'd1;
-            end else if (rx_valid) begin
-                timeout_cnt <= 0;
+            frame_valid <= 1'b0;
+            auth_error  <= 1'b0;
+
+            if (state != ST_SYNC_A5) begin
+                if (rx_valid) begin
+                    timeout_cnt <= 20'd0;
+                end else if (timeout_cnt >= INTER_BYTE_TIMEOUT_TICKS[19:0]) begin
+                    state       <= ST_SYNC_A5;
+                    timeout_cnt <= 20'd0;
+                    cmd_pending <= 8'd0;
+                    seq_pending <= 64'd0;
+                    recv_mac    <= 64'd0;
+                end else begin
+                    timeout_cnt <= timeout_cnt + 20'd1;
+                end
+            end
+
+            if (rx_valid) begin
                 case (state)
-                    4'd0: if (rx_byte == 8'hA5) begin
-                        if (key_provisioned) begin
-                            mac_v0 <= session_mac_key[127:64];
-                            mac_v1 <= session_mac_key[63:0];
-                        end else begin
-                            mac_v0 <= DEVICE_FACTORY_KEY[127:64];
-                            mac_v1 <= DEVICE_FACTORY_KEY[63:0];
-                        end
-                        state <= 4'd1;
-                    end
-                    4'd1: state <= (rx_byte == 8'h5A) ? 4'd2 : 4'd0;
-                    4'd2: if (rx_byte <= 8'd64) begin
-                        declared_len <= rx_byte;
-                        {mac_v0, mac_v1} <= mac_step_res;
-                        state <= 4'd3;
-                    end else begin
-                        parser_alarm_drop <= 1'b1;
-                        state <= 4'd0;
-                    end
-                    4'd3: begin
-                        cmd_out <= rx_byte;
-                        byte_idx <= 0;
-                        seq_acc <= 0;
-                        {mac_v0, mac_v1} <= mac_step_res;
-                        state <= 4'd4;
-                    end
-                    4'd4: begin
-                        seq_acc <= {seq_acc[55:0], rx_byte};
-                        {mac_v0, mac_v1} <= mac_step_res;
-                        if (byte_idx == 8'd7) begin
-                            byte_idx <= 0;
-                            payload_buf <= 0;
-                            state <= (declared_len == 0) ? 4'd6 : 4'd5;
-                        end else byte_idx <= byte_idx + 8'd1;
-                    end
-                    4'd5: begin
-                        payload_buf[(byte_idx * 8) +: 8] <= rx_byte;
-                        {mac_v0, mac_v1} <= mac_step_res;
-                        if (byte_idx + 8'd1 == declared_len) begin
-                            byte_idx <= 0;
-                            state <= 4'd6;
-                        end else byte_idx <= byte_idx + 8'd1;
-                    end
-                    4'd6: begin
-                        recv_mac <= {recv_mac[55:0], rx_byte};
-                        if (byte_idx == 8'd7) begin
-                            byte_idx <= 0;
-                            state <= 4'd7;
-                        end else byte_idx <= byte_idx + 8'd1;
-                    end
-                    4'd7: if (rx_byte == 8'h55) begin
-                        mac_ok_reg <= (recv_mac == expected_mac) && factory_key_configured;
-                        seq_ok_reg <= (!seq_initialized || (seq_acc > highest_seq));
-                        state <= 4'd8;
-                    end else begin
-                        parser_alarm_drop <= 1'b1;
-                        state <= 4'd0;
-                    end
-                    4'd8: begin
-                        if (rx_byte == 8'hAA && mac_ok_reg && seq_ok_reg && factory_key_configured) begin
-                            if (!key_provisioned && (cmd_out == 8'h03) && (declared_len == 8'd0)) begin
-                                seq_initialized <= 1'b1;
-                                highest_seq <= seq_acc;
-                                seq_out <= seq_acc;
-                                frame_valid <= 1'b1;
-                            end else if (!key_provisioned && (cmd_out == 8'h00) && (declared_len == 8'd16)) begin
-                                session_mac_key <= payload_buf[127:0];
-                                key_provisioned <= 1'b1;
-                                seq_initialized <= 1'b1;
-                                highest_seq <= seq_acc;
-                                frame_valid <= 1'b1;
-                            end else if (key_provisioned && (cmd_out != 8'h00) && (cmd_out != 8'h03)) begin
-                                seq_initialized <= 1'b1;
-                                highest_seq <= seq_acc;
-                                seq_out <= seq_acc;
-                                payload_256_out <= payload_buf[255:0];
-                                frame_valid <= 1'b1;
+                    ST_SYNC_A5: begin
+                        if (rx_byte == 8'hA5) begin
+                            timeout_cnt <= 20'd0;
+                            if (session_key_locked) begin
+                                mac_v0 <= session_mac_key[127:64];
+                                mac_v1 <= session_mac_key[63:0];
                             end else begin
-                                parser_alarm_drop <= 1'b1;
+                                mac_v0 <= DEVICE_FACTORY_KEY[127:64];
+                                mac_v1 <= DEVICE_FACTORY_KEY[63:0];
+                            end
+                            state <= ST_SYNC_5A;
+                        end
+                    end
+
+                    ST_SYNC_5A: begin
+                        if (rx_byte == 8'h5A) begin
+                            state <= ST_LEN;
+                        end else if (rx_byte != 8'hA5) begin
+                            state <= ST_SYNC_A5;
+                        end
+                    end
+
+                    ST_LEN: begin
+                        if (rx_byte <= 8'd64) begin
+                            declared_len <= rx_byte;
+                            mac_v0       <= absorbed_pair[127:64];
+                            mac_v1       <= absorbed_pair[63:0];
+                            state        <= ST_CMD;
+                        end else begin
+                            auth_error <= 1'b1;
+                            state      <= ST_SYNC_A5;
+                        end
+                    end
+
+                    ST_CMD: begin
+                        cmd_pending <= rx_byte;
+                        mac_v0      <= absorbed_pair[127:64];
+                        mac_v1      <= absorbed_pair[63:0];
+                        byte_idx    <= 6'd0;
+                        state       <= ST_SEQ;
+                    end
+
+                    ST_SEQ: begin
+                        seq_pending <= {seq_pending[55:0], rx_byte};
+                        mac_v0      <= absorbed_pair[127:64];
+                        mac_v1      <= absorbed_pair[63:0];
+                        if (byte_idx == 6'd7) begin
+                            byte_idx    <= 6'd0;
+                            payload_buf <= 512'd0;
+                            state       <= (declared_len == 8'd0) ? ST_MAC : ST_PAYLOAD;
+                        end else begin
+                            byte_idx <= byte_idx + 6'd1;
+                        end
+                    end
+
+                    ST_PAYLOAD: begin
+                        payload_buf[(byte_idx * 8) +: 8] <= rx_byte;
+                        mac_v0 <= absorbed_pair[127:64];
+                        mac_v1 <= absorbed_pair[63:0];
+                        if ({2'd0, byte_idx} + 8'd1 >= declared_len) begin
+                            byte_idx <= 6'd0;
+                            recv_mac <= 64'd0;
+                            state    <= ST_MAC;
+                        end else begin
+                            byte_idx <= byte_idx + 6'd1;
+                        end
+                    end
+
+                    ST_MAC: begin
+                        recv_mac <= {recv_mac[55:0], rx_byte};
+                        if (byte_idx == 6'd7) begin
+                            byte_idx <= 6'd0;
+                            state    <= ST_END_55;
+                        end else begin
+                            byte_idx <= byte_idx + 6'd1;
+                        end
+                    end
+
+                    ST_END_55: begin
+                        if (rx_byte == 8'h55) begin
+                            state <= ST_END_AA;
+                        end else begin
+                            auth_error  <= 1'b1;
+                            cmd_pending <= 8'd0;
+                            seq_pending <= 64'd0;
+                            recv_mac    <= 64'd0;
+                            state       <= ST_SYNC_A5;
+                        end
+                    end
+
+                    ST_END_AA: begin
+                        if (rx_byte == 8'hAA &&
+                            factory_key_configured &&
+                            opcode_allowed &&
+                            mac_ok &&
+                            seq_ok &&
+                            !(cmd_pending == 8'h00 && session_key_locked)) begin
+                            cmd_out        <= cmd_pending;
+                            seq_out        <= seq_pending;
+                            len_out        <= declared_len;
+                            payload_out    <= payload_buf;
+                            last_valid_seq <= seq_pending;
+                            frame_valid    <= 1'b1;
+                            if (cmd_pending == 8'h00 && declared_len == 8'd16) begin
+                                session_mac_key    <= payload_buf[127:0];
+                                mac_v0             <= payload_buf[127:64];
+                                mac_v1             <= payload_buf[63:0];
+                                session_key_locked <= 1'b1;
                             end
                         end else begin
-                            parser_alarm_drop <= 1'b1;
+                            auth_error  <= 1'b1;
+                            cmd_pending <= 8'd0;
+                            seq_pending <= 64'd0;
+                            recv_mac    <= 64'd0;
                         end
-                        state <= 4'd0;
+                        state <= ST_SYNC_A5;
                     end
-                    default: state <= 4'd0;
+
+                    default: begin
+                        state <= ST_SYNC_A5;
+                    end
                 endcase
             end
         end
     end
+
 endmodule

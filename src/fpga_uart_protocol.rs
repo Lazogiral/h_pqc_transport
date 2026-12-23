@@ -4,7 +4,7 @@
 
 use crate::perimeter_lockdown::PerimeterAntiReplayGate;
 use subtle::ConstantTimeEq;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 pub const FRAME_START: [u8; 2] = [0xA5, 0x5A];
 pub const FRAME_END: [u8; 2] = [0x55, 0xAA];
@@ -40,11 +40,36 @@ impl FpgaCommand {
     }
 }
 
+/// Convierte una clave MAC de sesion de 16 bytes al buffer de 32 bytes
+/// alineado con el orden de carga little-endian en `hpqc_frame_parser_fsm.v`:
+/// - `auth_key[0..8]`  -> `session_mac_key[63:0]`  (`mac_v1`, primeros 8 bytes en UART)
+/// - `auth_key[8..16]` -> `session_mac_key[127:64]` (`mac_v0`, siguientes 8 bytes en UART)
+pub fn session_mac_key_to_auth32(session_key_16: &[u8; 16]) -> Zeroizing<[u8; 32]> {
+    let mut out = Zeroizing::new([0u8; 32]);
+    out[0..8].copy_from_slice(&session_key_16[0..8]);
+    out[8..16].copy_from_slice(&session_key_16[8..16]);
+    out
+}
+
+/// Absorbe los 32 bytes completos de `auth_key` en el estado inicial ARX-64.
+/// Cuando `auth_key[16..32] == 0` (clave UART de 128 bits), preserva exactamente
+/// `(v0 = auth_key[8..16], v1 = auth_key[0..8])` para paridad bit a bit con RTL.
+#[inline]
+pub fn init_arx64_key_words(auth_key: &[u8; 32]) -> (u64, u64) {
+    let k_lo0 = u64::from_le_bytes(auth_key[0..8].try_into().unwrap());
+    let k_hi0 = u64::from_le_bytes(auth_key[8..16].try_into().unwrap());
+    let k_lo1 = u64::from_le_bytes(auth_key[16..24].try_into().unwrap());
+    let k_hi1 = u64::from_le_bytes(auth_key[24..32].try_into().unwrap());
+
+    let v0 = k_hi0 ^ k_hi1.rotate_left(17);
+    let v1 = k_lo0 ^ k_lo1.rotate_left(29);
+    (v0, v1)
+}
+
 /// Replica exacta bit a bit del acumulador MAC hardware ARX-64 en Verilog (`hpqc_frame_parser_fsm.v`)
 /// con dominio de longitud explicito y limpieza volatil de registros de subclave al salir.
 pub fn compute_fpga_hardware_arx64_mac(auth_key: &[u8; 32], header_and_payload: &[u8]) -> [u8; 8] {
-    let mut v1 = u64::from_le_bytes(auth_key[0..8].try_into().unwrap());
-    let mut v0 = u64::from_le_bytes(auth_key[8..16].try_into().unwrap());
+    let (mut v0, mut v1) = init_arx64_key_words(auth_key);
 
     for &b in header_and_payload {
         let a0 = v0.wrapping_add(v1 ^ (b as u64));

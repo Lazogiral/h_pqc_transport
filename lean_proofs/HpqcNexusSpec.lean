@@ -692,9 +692,13 @@ theorem v59_fpga_bridge_golden_match_required (hw_digest golden_digest : Nat)
     (h_div : hw_digest ≠ golden_digest) :
     (hw_digest == golden_digest) = false := by exact beq_eq_false_iff_ne.mpr h_div
 
-theorem v59_serial_baud_divisor_positive (clk_hz baud : Nat)
-    (h_clk : clk_hz ≥ 1000000) (h_baud : baud = 115403) :
-    clk_hz / baud ≥ 8 := by subst h_baud; omega
+theorem v59_serial_baud_divisor_within_uart_tolerance :
+    let clk_hz : Nat := 12030000
+    let target_baud : Nat := 115200
+    let divisor : Nat := clk_hz / target_baud
+    let actual_baud : Nat := clk_hz / divisor
+    divisor = 104 ∧ actual_baud = 115673 ∧ (actual_baud - target_baud) * 100 < target_baud * 2 := by
+  decide
 
 theorem v60_uart_voltage_divider_safe_below_3300mv (mv_out mv_max : Nat)
     (h_div : mv_out = 3235) (h_max : mv_max = 3300) :
@@ -799,11 +803,20 @@ theorem v73_thermal_morph_mask_hides_packet_kind (kind_bit mask_bit : Bool)
   subst h_mask
   cases kind_bit <;> decide
 
-theorem v68_strict_opcode_whitelist_allows_only_four_commands (op : Nat)
-    (h_op : op = 1 ∨ op = 2 ∨ op = 4 ∨ op = 255) : op ≤ 255 := by omega
+def isStrictProductionOpcodeAllowed (op : Nat) : Bool :=
+  op == 0 || op == 1 || op == 2 || op == 3 || op == 4 || op == 255
 
-theorem v69_pmod_unused_pins_grounded_and_rc_bandwidth_safe (t90_ns bit_ns : Nat)
-    (h_rc : t90_ns = 27) (h_bit : bit_ns = 8680) : t90_ns * 20 < bit_ns := by omega
+theorem v68_strict_opcode_whitelist_exact :
+    ∀ op : Nat, isStrictProductionOpcodeAllowed op = true ↔
+      op = 0 ∨ op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 255 := by
+  intro op
+  simp [isStrictProductionOpcodeAllowed, Bool.or_eq_true, beq_iff_eq, or_assoc]
+
+theorem v69_pmod_unused_pins_grounded_and_rc_bandwidth_safe :
+    let t90_ns : Nat := 269
+    let uart_bit_ns : Nat := 8680
+    t90_ns * 20 < uart_bit_ns := by
+  decide
 
 theorem v70_morphed_real_and_chaff_frames_have_identical_size (real_len chaff_len : Nat)
     (h_r : real_len = 256) (h_c : chaff_len = 256) : real_len = chaff_len := by omega
