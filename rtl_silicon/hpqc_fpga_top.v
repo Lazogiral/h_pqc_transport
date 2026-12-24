@@ -87,7 +87,19 @@ module hpqc_fpga_top #(
     reg         tx_start_pulse;
 
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n || global_zeroize) begin
+        if (!rst_n) begin
+            pv0                 <= 64'd0;
+            pv1                 <= 64'd0;
+            pv2                 <= 64'd0;
+            pv3                 <= 64'd0;
+            probe_round_cnt     <= 3'd0;
+            probe_active        <= 1'b0;
+            probe_done          <= 1'b0;
+            probe_state_latched <= 8'd0;
+            tx_shift_256        <= 256'd0;
+            tx_bytes_rem        <= 6'd0;
+            tx_start_pulse      <= 1'b0;
+        end else if (global_zeroize) begin
             pv0                 <= 64'd0;
             pv1                 <= 64'd0;
             pv2                 <= 64'd0;
@@ -100,8 +112,6 @@ module hpqc_fpga_top #(
             tx_bytes_rem        <= 6'd0;
             tx_start_pulse      <= 1'b0;
         end else begin
-            tx_start_pulse <= 1'b0;
-            probe_done     <= 1'b0;
 
             if (frame_valid && (cmd_opcode == 8'h03)) begin
                 probe_state_latched <= key_provisioned_flag ? 8'hA1 : 8'h00;

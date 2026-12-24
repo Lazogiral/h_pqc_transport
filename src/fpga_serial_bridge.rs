@@ -167,17 +167,9 @@ pub struct AuthenticatedFpgaBusLink {
 }
 
 impl AuthenticatedFpgaBusLink {
-    pub fn new(session_key_16: &[u8; 16]) -> Self {
+    pub fn new(auth_key: [u8; 32]) -> Self {
         Self {
-            auth_key: session_mac_key_to_auth32(session_key_16),
-            tx_seq: 0,
-            replay_gate: PerimeterAntiReplayGate::new(64),
-        }
-    }
-
-    pub fn from_auth_key_32(auth_key: &[u8; 32]) -> Self {
-        Self {
-            auth_key: Zeroizing::new(*auth_key),
+            auth_key: Zeroizing::new(auth_key),
             tx_seq: 0,
             replay_gate: PerimeterAntiReplayGate::new(64),
         }
@@ -185,9 +177,10 @@ impl AuthenticatedFpgaBusLink {
 
     pub fn seal_host_to_fpga_frame(
         &mut self,
-        command: FpgaCommand,
+        opcode: u8,
         payload: &[u8],
     ) -> Result<Vec<u8>, &'static str> {
+        let command = FpgaCommand::from_u8(opcode)?;
         self.tx_seq = self
             .tx_seq
             .checked_add(1)
@@ -203,15 +196,16 @@ impl AuthenticatedFpgaBusLink {
     pub fn open_fpga_to_host_frame(
         &mut self,
         wire: &[u8],
-    ) -> Result<FpgaUartFrame, &'static str> {
-        FpgaUartFrame::decode_and_verify_wire(wire, 0, &self.auth_key, &mut self.replay_gate)
-            .map_err(|e| {
-                if e.contains("REPLAY") || e.contains("ROLLBACK") || e.contains("SEQ") {
-                    "ERR_FPGA_BUS_REPLAY_OR_ROLLBACK"
-                } else {
-                    e
-                }
-            })
+    ) -> Result<(u8, Vec<u8>), &'static str> {
+        let frame =
+            FpgaUartFrame::decode_and_verify_wire(wire, 0, &self.auth_key, &mut self.replay_gate)
+                .map_err(|e| {
+                    if e.contains("REPLAY") || e.contains("ROLLBACK") || e.contains("SEQ") {
+                        "ERR_FPGA_BUS_REPLAY_OR_ROLLBACK"
+                    } else {
+                        e
+                    }
+                })?;
+        Ok((frame.command as u8, frame.payload))
     }
 }
-
