@@ -150,7 +150,7 @@ module hpqc_frame_parser_fsm #(
                     end
                     4'd8: begin
                         if (rx_byte == 8'hAA && mac_ok_reg && seq_ok_reg && factory_key_configured) begin
-                            if (!key_provisioned && (cmd_out == 8'h03) && (declared_len == 8'd0)) begin
+                            if ((cmd_out == 8'h03) && (declared_len == 8'd0)) begin
                                 seq_initialized <= 1'b1;
                                 highest_seq <= seq_acc;
                                 seq_out <= seq_acc;

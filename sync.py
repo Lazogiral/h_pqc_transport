@@ -1,24 +1,29 @@
 import json, os, pathlib, re, tomllib
 
-# 1. Leer version actual en Cargo.toml y calcular la siguiente automaticamente (ej. 107.0.0 -> 108.0.0)
+# 1. Leer version actual en Cargo.toml y calcular la siguiente automaticamente
 cargo_txt = pathlib.Path("Cargo.toml").read_text(encoding="utf-8")
 m = re.search(r'version = "(\d+)\.(\d+)\.(\d+)"', cargo_txt)
 next_major = int(m.group(1)) + 1
 new_num = f"{next_major}.0.0"
 new_v = f"V{new_num}"
 
-# 2. Conteo dinamico real de teoremas en Lean 4 y pruebas en Rust
+# 2. Conteo dinamico real de teoremas en Lean 4 y pruebas en Rust (desglosado por suite)
 lean_src = pathlib.Path("lean_proofs/HpqcNexusSpec.lean").read_text(encoding="utf-8")
 real_theorems = len(re.findall(r"^theorem\s+", lean_src, re.MULTILINE))
 
-real_tests = 0
-for folder in ("src", "crates/hpqc-core/src", "tests", "crates/hpqc-core/tests"):
+def count_tests_in(folder: str) -> int:
     base = pathlib.Path(folder)
     if not base.exists():
-        continue
+        return 0
+    total = 0
     for p in base.rglob("*.rs"):
         txt = p.read_text(encoding="utf-8")
-        real_tests += len(re.findall(r"^\s*#\[(?:tokio::)?test\b", txt, re.MULTILINE))
+        total += len(re.findall(r"^\s*#\[(?:tokio::)?test\b", txt, re.MULTILINE))
+    return total
+
+core_tests = count_tests_in("crates/hpqc-core/src") + count_tests_in("crates/hpqc-core/tests")
+workspace_tests = count_tests_in("src") + count_tests_in("tests")
+real_tests = core_tests + workspace_tests
 
 # 3. Actualizar version y contadores en todos los archivos del proyecto
 targets = [
@@ -42,11 +47,12 @@ for f in targets:
         txt = re.sub(r'\b(\d+)/\1\b(?=\s+teoremas)', f'{real_theorems}/{real_theorems}', txt)
         txt = re.sub(r'\b(\d+)/\1\b(?=\s+pruebas)', f'{real_tests}/{real_tests}', txt)
         txt = re.sub(r'`\d+` teoremas', f'`{real_theorems}` teoremas', txt)
-        txt = re.sub(r'`\d+` pruebas', f'`{real_tests}` pruebas', txt)
         txt = re.sub(r'\b\d+ fórmulas matemáticas', f'{real_theorems} fórmulas matemáticas', txt)
         txt = re.sub(r'Los \d+ Teoremas Formales en Lean 4', f'Los {real_theorems} Teoremas Formales en Lean 4', txt)
         txt = re.sub(r'\*\*\d+ Pruebas Automatizadas en Verde', f'**{real_tests} Pruebas Automatizadas en Verde', txt)
         txt = re.sub(r'\b\d+ tests\b', f'{real_tests} tests', txt)
+        txt = re.sub(r'Ejecuta las `\d+` pruebas automatizadas', f'Ejecuta las `{real_tests}` pruebas automatizadas', txt)
+        txt = re.sub(r'`\d+` pruebas de caos y resiliencia embebida `#!\[no_std\]` en `hpqc-core`', f'`{core_tests}` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core`', txt)
         txt = re.sub(r'\| \*\*(129|13[0-9]|14[0-9]|150)\*\* \| `v67_formal_invariant_closure_\d+` \|[^\n]+\n', '', txt)
         p.write_text(txt, encoding="utf-8")
 
