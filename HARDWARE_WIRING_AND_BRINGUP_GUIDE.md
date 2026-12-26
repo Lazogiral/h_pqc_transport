@@ -1,4 +1,4 @@
-# Biblia de Conexión Física y Primer Arranque (`HPQC-NEXUS V109.0.0`)
+# Biblia de Conexión Física y Primer Arranque (`HPQC-NEXUS V110.0.0`)
 
 **Advertencia de Seguridad Eléctrica:** Todos los bancos de entrada/salida de la FPGA operan estrictamente a **`3.3 V` (`LVCMOS33`)**. Conectar una línea TX de `5.0 V` de un adaptador USB-Serie económico directamente a un pin de entrada de la FPGA destruirá el silicio.
 
@@ -76,7 +76,7 @@ El borrado instantáneo de memoria (`vdd_critical_drop_n`) es **activo en bajo (
 
 ---
 
-## 5. Compatibilidad Multi-Placa (`V109.0.0`: Lattice iCEBreaker, UPduino v3.1, iCE40HX8K y Xilinx Artix-7)
+## 5. Compatibilidad Multi-Placa (`V110.0.0`: Lattice iCEBreaker, UPduino v3.1, iCE40HX8K y Xilinx Artix-7)
 * **Resistencias *Pull-Up* Internas Activadas (`-pullup yes` / `PULLUP true`):** Todas las entradas de sensores (`chassis_tamper_n`, `photon_sensor_n`, `thermal_sensor_n`, `vdd_critical_drop_n`, `vdd_brownout_warning_n`) usan lógica segura activa en bajo con *pull-up* interno, evitando falsas alarmas al encender la placa sin cables externos.
 * **Polaridad de LEDs:** En placas **Lattice (`iCEBreaker` / `UPduino` / `HX8K`)** los LEDs son activos en bajo (`led_zeroized_alarm_n`, `led_comms_tx_valid_n`); en **Xilinx Artix-7** son activos en alto (`led_zeroized_alarm`, `led_comms_tx_valid`).
 * **Puerto USB en Linux (`iCEBreaker`):** Al conectar la placa aparecen dos interfaces: `/dev/ttyUSB0` (programador SPI para `iceprog hpqc_icebreaker.bin`) y **`/dev/ttyUSB1`** (puerto serie UART para `nexus_live fpga-bridge /dev/ttyUSB1`). Asegúrate de tener permisos con `sudo usermod -aG dialout,plugdev $USER`.
@@ -113,7 +113,7 @@ El borrado instantáneo de memoria (`vdd_critical_drop_n`) es **activo en bajo (
 
 ---
 
-## 7. Control de Picos de Encendido (`POR`) y Enlace Completo de Comandos (`V109.0.0`)
+## 7. Control de Picos de Encendido (`POR`) y Enlace Completo de Comandos (`V110.0.0`)
 * **Estabilizador de Arranque (`por_rails_stable` = `1,024` ciclos):** Evita que el pico inicial de carga de los condensadores de desacoplo al conectar el cable USB dispare los sensores destructivos antes de estabilizarse los `3.3 V`.
 * **Comandos de Enlace Verificados:** `fpga-bridge` (sesión completa `0x01` + `0x02` con lectura de 32 bytes), `fpga-purge` (orden `0xFF` de borrado inmediato) y `uart-attack-sim` (campaña de 4 ataques por cable serie).
 
