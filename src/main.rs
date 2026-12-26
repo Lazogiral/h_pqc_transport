@@ -4,6 +4,6 @@ fn main() {
         std::process::abort();
     }));
     let _ = h_pqc_transport::perimeter_lockdown::enforce_process_perimeter_locks();
-    println!("HPQC-NEXUS V110.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
+    println!("HPQC-NEXUS V111.0.0 Sovereign Post-Quantum Tactical Transport Engine.");
     println!("Use the operational tactical binary: nexus_live");
 }
