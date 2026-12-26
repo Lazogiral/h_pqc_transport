@@ -2,30 +2,31 @@ use crate::domain_signer::{DomainBoundSigner, SignatureDomain};
 use crate::handshake::HybridNodeIdentity;
 use crate::shield::AeadEngine;
 use ring::hmac;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use zeroize::Zeroizing;
 
 pub const HOP_INTERVAL_SECS: u64 = 30;
 
 pub struct TacticalPortHopper {
     hop_key: hmac::Key,
-    step_offset: i64,
+    calibrated_base_step: u64,
+    calibrated_at: Instant,
 }
 
 impl TacticalPortHopper {
     pub fn new(shared_hop_seed: &[u8; 32]) -> Self {
         Self {
             hop_key: hmac::Key::new(hmac::HMAC_SHA384, shared_hop_seed),
-            step_offset: 0,
+            calibrated_base_step: Self::unix_step(),
+            calibrated_at: Instant::now(),
         }
     }
 
     pub fn new_with_base_step(shared_hop_seed: &[u8; 32], base_step: u64) -> Self {
-        let now_step = Self::unix_step();
-        let offset = (base_step as i128 - now_step as i128) as i64;
         Self {
             hop_key: hmac::Key::new(hmac::HMAC_SHA384, shared_hop_seed),
-            step_offset: offset,
+            calibrated_base_step: base_step,
+            calibrated_at: Instant::now(),
         }
     }
 
@@ -38,8 +39,8 @@ impl TacticalPortHopper {
     }
 
     pub fn current_monotonic_step(&self) -> u64 {
-        let s = Self::unix_step() as i128 + (self.step_offset as i128);
-        s.max(0) as u64
+        let elapsed_steps = self.calibrated_at.elapsed().as_secs() / HOP_INTERVAL_SECS;
+        self.calibrated_base_step.saturating_add(elapsed_steps)
     }
 
     pub fn compute_epoch_port(&self, epoch_step: u64) -> u16 {

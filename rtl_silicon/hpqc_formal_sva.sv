@@ -1,4 +1,4 @@
-// HPQC-NEXUS V67.0.0 - Verificacion Formal Directa sobre Compuertas Verilog (Yosys SAT / SymbiYosys)
+// HPQC-NEXUS V111.0.0 - Verificacion Formal Directa sobre Compuertas Verilog (Yosys SAT / SymbiYosys)
 module hpqc_formal_sva (
     input wire clk, input wire rst_n, input wire uart_rx_pin,
     input wire chassis_tamper_in, input wire photon_sensor_hit, input wire thermal_shock_alarm,
@@ -7,7 +7,11 @@ module hpqc_formal_sva (
     wire uart_tx_pin; wire [63:0] comms_tx_data; wire comms_tx_valid;
     wire [63:0] sca_dummy; wire [63:0] sca_comp; wire zeroized;
 
-    hpqc_fpga_top #(.CLK_FREQ_HZ(1_000_000), .BAUD_RATE(100_000)) dut (
+    hpqc_fpga_top #(
+        .CLK_FREQ_HZ(1_000_000),
+        .BAUD_RATE(100_000),
+        .DEVICE_FACTORY_KEY(128'd0)
+    ) dut (
         .clk(clk), .rst_n(rst_n), .uart_rx_pin(uart_rx_pin), .uart_tx_pin(uart_tx_pin),
         .chassis_tamper_in(chassis_tamper_in), .photon_sensor_hit(photon_sensor_hit),
         .thermal_shock_alarm(thermal_shock_alarm), .vdd_critical_drop_n(vdd_critical_drop_n),
@@ -28,6 +32,8 @@ module hpqc_formal_sva (
                 assert (comms_tx_valid == 1'b0);
                 assert (comms_tx_data == 64'd0);
             end
+            // Invariante 3: Con DEVICE_FACTORY_KEY == 0, el parser jamas valida tramas
+            assert (dut.u_parser.frame_valid == 1'b0);
         end
     end
 endmodule

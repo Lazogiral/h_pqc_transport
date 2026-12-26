@@ -1,9 +1,10 @@
-//! Puente Serie Real Host <-> FPGA (UART 115200 baudios, Linux + Windows + Simulador, V109.0.0)
+//! Puente Serie Real Host <-> FPGA (UART 115200 baudios, Linux + Windows + Simulador, V111.0.0)
 
 use crate::fpga_uart_protocol::{
     compute_fpga_hardware_arx64_mac, fpga_golden_arx256_transform, session_mac_key_to_auth32,
     FpgaCommand, FpgaUartFrame,
 };
+use core::sync::atomic::{AtomicU64, Ordering};
 use ring::rand::{SecureRandom, SystemRandom};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
@@ -12,6 +13,8 @@ use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
 pub type ByteVec = Vec<u8>;
+
+static MONOTONIC_FPGA_SEQ_FLOOR: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone)]
 pub struct FpgaBridgeStatus {
@@ -209,8 +212,21 @@ fn generate_monotonic_base_seq(min_val: u64) -> Result<u64, &'static str> {
     SystemRandom::new()
         .fill(&mut jitter)
         .map_err(|_| "ERR_FPGA_CSPRNG_SEQ_GEN")?;
-    let seq = ((nanos & 0x0FFF_FFFF_FFFF_FF00) | (u16::from_be_bytes(jitter) as u64)).max(min_val);
-    Ok(seq)
+    let candidate = ((nanos & 0x0FFF_FFFF_FFFF_FF00) | (u16::from_be_bytes(jitter) as u64)).max(min_val);
+
+    let mut prev = MONOTONIC_FPGA_SEQ_FLOOR.load(Ordering::SeqCst);
+    loop {
+        let next = candidate.max(prev.saturating_add(16));
+        match MONOTONIC_FPGA_SEQ_FLOOR.compare_exchange_weak(
+            prev,
+            next,
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        ) {
+            Ok(_) => return Ok(next),
+            Err(actual) => prev = actual,
+        }
+    }
 }
 
 pub fn run_fpga_bridge_session(

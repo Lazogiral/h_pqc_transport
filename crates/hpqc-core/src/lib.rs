@@ -27,6 +27,7 @@ pub enum CoreSecurityError {
     FaultInjectionDetectedWiped,
     HkdfDerivationError,
     EnclaveLockedByTamper,
+    EpochRollbackRejected,
 }
 
 /// Estado criptográfico aislado en memoria estática (cero Heap, cero Stack Overflow)
@@ -52,6 +53,30 @@ impl IsolatedEnclaveCore {
             rx_window_bitmap: 0,
             tamper_lock: false,
         }
+    }
+
+    /// Rotación atómica a una época estrictamente superior con borrado de llaves anteriores
+    pub fn rotate_epoch(
+        &mut self,
+        new_epoch: u32,
+        new_tx_key: [u8; 32],
+        new_rx_key: [u8; 32],
+    ) -> Result<(), CoreSecurityError> {
+        if self.tamper_lock {
+            return Err(CoreSecurityError::EnclaveLockedByTamper);
+        }
+        if new_epoch <= self.epoch {
+            return Err(CoreSecurityError::EpochRollbackRejected);
+        }
+        self.tx_root_key.zeroize();
+        self.rx_root_key.zeroize();
+        self.epoch = new_epoch;
+        self.tx_root_key = new_tx_key;
+        self.rx_root_key = new_rx_key;
+        self.tx_seq = 0;
+        self.rx_max_seq = 0;
+        self.rx_window_bitmap = 0;
+        Ok(())
     }
 
     /// Borrado de emergencia ante detección de fallo físico, pico energético o intrusión
@@ -130,7 +155,6 @@ impl IsolatedEnclaveCore {
         out_wire[CORE_MTU - CORE_TAG_LEN..].copy_from_slice(tag.as_slice());
         Ok(())
     }
-
     /// Apertura y verificación en tiempo constante con ventana deslizante de 128 bits
     pub fn open_static_frame<'a>(
         &mut self,
@@ -181,7 +205,6 @@ impl IsolatedEnclaveCore {
             )
             .is_err()
         {
-            // Purga el payload corrupto inmediatamente para evitar fugas parciales
             wire_buf[CORE_HEADER_LEN..CORE_HEADER_LEN + CORE_MAX_PAYLOAD].zeroize();
             return Err(CoreSecurityError::AuthenticationTagMismatch);
         }
@@ -219,8 +242,6 @@ impl IsolatedEnclaveCore {
     }
 }
 
-/// Contramedida Bellcore contra inyección de fallos por sobrecalentamiento o picos de voltaje:
-/// Autoverifica toda firma antes de liberarla; si hay fallo físico, purga la llave privada.
 pub fn sign_with_fault_shield(
     signing_key: &mut SigningKey,
     transcript: &[u8],
@@ -229,7 +250,6 @@ pub fn sign_with_fault_shield(
     let sig: Signature = signing_key.sign(transcript);
     let sig_bytes = sig.to_bytes();
 
-    // Doble comprobación criptográfica antes de permitir que salga un solo bit
     let sig_recheck = Signature::from_bytes(&sig_bytes);
     let pk_match: bool = verifying_key
         .to_bytes()
@@ -237,7 +257,6 @@ pub fn sign_with_fault_shield(
         .into();
 
     if !pk_match || verifying_key.verify(transcript, &sig_recheck).is_err() {
-        // Fallo físico detectado (glitch térmico/energético): autodestrucción de llave en RAM
         let mut zero_seed = [0u8; 32];
         *signing_key = SigningKey::from_bytes(&zero_seed);
         zero_seed.zeroize();
@@ -247,7 +266,6 @@ pub fn sign_with_fault_shield(
     Ok(sig_bytes)
 }
 
-/// Hash SHA-384 en memoria estática sin std
 pub fn hash_sha384_static(data: &[u8]) -> [u8; 48] {
     let mut hasher = Sha384::new();
     hasher.update(data);
@@ -298,49 +316,26 @@ fn enclave_panic_abort(_info: &core::panic::PanicInfo) -> ! {
 }
 
 pub mod pqc_kem_core;
-
 pub mod power_masking;
-
 pub mod ffi_guard;
-
 pub mod hedged_entropy;
-
 pub mod hardware_interlock;
-
 pub mod dma_mailbox;
-
 pub mod dual_enclave_voter;
-
 pub mod hil_trigger;
-
 pub mod cycle_pacer;
-
 pub mod async_rekey_pool;
-
 pub mod asm_constant_time;
-
 pub mod crypto_blinding;
-
 pub mod data_diode;
-
 pub mod tme_ram_encryption;
-
 pub mod photonic_canary;
-
 pub mod dual_rail_sca_mask;
-
 pub mod sca_black_stone;
-
 pub mod voltage_drop_cold_boot;
-
 pub mod silicon_subjugation;
-
 pub mod silicon_torture_v49;
-
 pub mod quantum_anti_oracle;
-
 pub mod active_countermeasure;
-
 pub mod runtime_code_integrity;
-
 pub mod anti_suicide_governor;

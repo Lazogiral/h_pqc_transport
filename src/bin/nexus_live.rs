@@ -584,7 +584,10 @@ async fn main() {
                 let mut current_file_name = String::new();
                 let mut current_file_data: Vec<u8> = Vec::new();
                 let mut file_hasher = Context::new(&SHA384);
-                let mut stream_reassembly: std::collections::HashMap<u32, std::collections::BTreeMap<u16, Vec<u8>>> = std::collections::HashMap::new();
+                let mut stream_reassembly: std::collections::HashMap<
+                    u32,
+                    (std::time::Instant, u16, std::collections::BTreeMap<u16, Vec<u8>>),
+                > = std::collections::HashMap::new();
                 let mut last_cmd_seq: u64 = rollback_store.last_command_seq;
 
                 loop {
@@ -626,12 +629,26 @@ async fn main() {
                                 let mid = u32::from_be_bytes(final_body[0..4].try_into().unwrap());
                                 let fidx = u16::from_be_bytes(final_body[4..6].try_into().unwrap());
                                 let ftot = u16::from_be_bytes(final_body[6..8].try_into().unwrap());
-                                let entry = stream_reassembly.entry(mid).or_default();
-                                entry.insert(fidx, final_body[8..].to_vec());
-                                if (entry.len() as u16) < ftot { continue; }
-                                let parts = stream_reassembly.remove(&mid).unwrap();
+                                if ftot == 0 || ftot > 64 || fidx >= ftot { continue; }
+
+                                let now = std::time::Instant::now();
+                                stream_reassembly.retain(|_, (t, _, _)| now.duration_since(*t) <= Duration::from_secs(5));
+                                if !stream_reassembly.contains_key(&mid) && stream_reassembly.len() >= 16 {
+                                    continue;
+                                }
+
+                                let entry = stream_reassembly
+                                    .entry(mid)
+                                    .or_insert_with(|| (now, ftot, std::collections::BTreeMap::new()));
+                                if entry.1 != ftot { continue; }
+                                entry.2.insert(fidx, final_body[8..].to_vec());
+                                if (entry.2.len() as u16) < ftot { continue; }
+
+                                let (_, _, parts) = stream_reassembly.remove(&mid).unwrap();
                                 let mut full_s = Vec::new();
-                                for i in 0..ftot { if let Some(p) = parts.get(&i) { full_s.extend_from_slice(p); } }
+                                for i in 0..ftot {
+                                    if let Some(p) = parts.get(&i) { full_s.extend_from_slice(p); }
+                                }
                                 let Some((&inner_t, inner_b)) = full_s.split_first() else { continue };
                                 resolved_body = inner_b.to_vec();
                                 (inner_t, &resolved_body)

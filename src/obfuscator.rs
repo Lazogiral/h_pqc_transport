@@ -4,7 +4,7 @@ use ring::{
     hkdf::{Salt, HKDF_SHA384},
     rand::{SecureRandom, SystemRandom},
 };
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use zeroize::Zeroizing;
 
 pub const WIRE_SALT_LEN: usize = 16;
@@ -17,26 +17,27 @@ impl ring::hkdf::KeyType for KeyLen32 {
     fn len(&self) -> usize { 32 }
 }
 
-/// Capa Anti-DPI con sincronizacion de epoca por reloj absoluto UNIX_EPOCH (+-1 epoca de tolerancia)
+/// Capa Anti-DPI con reloj monotónico calibrado inmune a saltos retrospectivos/prospectivos NTP/GPS
 pub struct WireObfuscator {
     master_cloak_seed: Zeroizing<[u8; 32]>,
-    epoch_offset: i64,
+    calibrated_base_step: u64,
+    calibrated_at: Instant,
 }
 
 impl WireObfuscator {
     pub fn new(master_cloak_seed: [u8; 32]) -> Self {
         Self {
             master_cloak_seed: Zeroizing::new(master_cloak_seed),
-            epoch_offset: 0,
+            calibrated_base_step: Self::unix_epoch_step(),
+            calibrated_at: Instant::now(),
         }
     }
 
     pub fn new_with_transec_epoch(master_cloak_seed: [u8; 32], base_transec_epoch: u64) -> Self {
-        let now_step = Self::unix_epoch_step();
-        let offset = (base_transec_epoch as i128 - now_step as i128) as i64;
         Self {
             master_cloak_seed: Zeroizing::new(master_cloak_seed),
-            epoch_offset: offset,
+            calibrated_base_step: base_transec_epoch,
+            calibrated_at: Instant::now(),
         }
     }
 
@@ -49,8 +50,8 @@ impl WireObfuscator {
     }
 
     fn current_synchronized_epoch(&self) -> u64 {
-        let base = Self::unix_epoch_step() as i128 + (self.epoch_offset as i128);
-        base.max(0) as u64
+        let elapsed_steps = self.calibrated_at.elapsed().as_secs() / TRANSEC_STEP_SECS;
+        self.calibrated_base_step.saturating_add(elapsed_steps)
     }
 
     fn derive_ephemeral_cloak(
