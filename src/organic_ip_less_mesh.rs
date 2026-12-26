@@ -1,9 +1,10 @@
-//! Red de Malla Organica sin Direcciones IP (Routing por Acertijos Criptograficos - V35.0.0)
+//! Red de Malla Organica sin Direcciones IP (Routing por Acertijos Criptograficos - V109.0.0)
 //! Ningun paquete contiene IP origen ni destino: solo un acertijo HMAC-SHA384 efimero que
 //! unicamente el nodo receptor legitimo puede resolver en tiempo constante.
 
 use ring::{hmac, rand::{SecureRandom, SystemRandom}};
 use subtle::ConstantTimeEq;
+use zeroize::Zeroize;
 
 pub struct EphemeralPuzzlePacket {
     pub cosmic_nonce: [u8; 24],
@@ -40,7 +41,7 @@ pub struct EphemeralPuzzleRatchet {
 
 impl Drop for EphemeralPuzzleRatchet {
     fn drop(&mut self) {
-        for b in self.current_secret.iter_mut() { *b = 0; }
+        self.current_secret.zeroize();
     }
 }
 

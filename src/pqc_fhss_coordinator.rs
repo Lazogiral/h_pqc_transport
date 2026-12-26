@@ -1,7 +1,8 @@
-//! Salto de Frecuencia Coordinado por Secreto Post-Cuantico ML-KEM-1024 (V35.0.0)
+//! Salto de Frecuencia Coordinado por Secreto Post-Cuantico ML-KEM-1024 (V109.0.0)
 //! Calcula en cada ranura de microsegundos la portadora RF exacta mediante HKDF-SHA384.
 
 use ring::hkdf::{Salt, HKDF_SHA384};
+use zeroize::Zeroize;
 
 struct U64Len;
 impl ring::hkdf::KeyType for U64Len {
@@ -16,7 +17,7 @@ pub struct PqcFhssFrequencyHopper {
 
 impl Drop for PqcFhssFrequencyHopper {
     fn drop(&mut self) {
-        for b in self.pqc_shared_secret.iter_mut() { *b = 0; }
+        self.pqc_shared_secret.zeroize();
     }
 }
 
@@ -35,9 +36,7 @@ impl PqcFhssFrequencyHopper {
         let channel_idx = u64::from_be_bytes(raw) % self.num_orthogonal_channels;
         Ok(self.base_freq_khz + channel_idx * 25) // Espaciado ortogonal de 25 kHz
     }
-}
 
-impl PqcFhssFrequencyHopper {
     /// Evita canales interferidos (lista negra dinamica) y devuelve ventana [-1, 0, +1] ante deriva de reloj
     pub fn adaptive_clean_channel_window(
         &self,

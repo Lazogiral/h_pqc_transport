@@ -26,6 +26,7 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
+use subtle::ConstantTimeEq;
 use tokio::io::{self, AsyncBufReadExt, BufReader};
 use tokio::net::UdpSocket;
 use tokio::sync::Mutex;
@@ -72,6 +73,16 @@ fn derive_mesh_hop_key(transec_seed: &[u8; 32]) -> [u8; 32] {
     input.extend_from_slice(transec_seed);
     let d = digest(&SHA384, &input);
     let mut out = [0u8; 32];
+    out.copy_from_slice(&d.as_ref()[..32]);
+    out
+}
+
+fn derive_deadman_pin(transec_seed: &[u8; 32]) -> Zeroizing<[u8; 32]> {
+    let mut input = Zeroizing::new(Vec::with_capacity(64));
+    input.extend_from_slice(b"HPQC-DEADMAN-HEARTBEAT-PIN-V109");
+    input.extend_from_slice(transec_seed);
+    let d = digest(&SHA384, &input);
+    let mut out = Zeroizing::new([0u8; 32]);
     out.copy_from_slice(&d.as_ref()[..32]);
     out
 }
@@ -170,10 +181,8 @@ fn print_public_card(label: &str, id: &HybridNodeIdentity) {
     println!("==================================================================");
 }
 
-/// Sella un frame interno de exactamente 992B para luego ofuscarlo a 1,024B sin truncar el Tag GCM
 fn seal_inner_992(engine: &mut AeadEngine, inner_payload: &[u8]) -> Result<[u8; OBFUSCATED_INNER_MTU], &'static str> {
-    // 992B = 8B seq + 968B bloque plano + 16B GCM tag
-    const INNER_PLAIN_LEN: usize = OBFUSCATED_INNER_MTU - 24; // 968B
+    const INNER_PLAIN_LEN: usize = OBFUSCATED_INNER_MTU - 24;
     if inner_payload.len() > INNER_PLAIN_LEN - 2 { return Err("ERR_INNER_TOO_LARGE"); }
     let mut plain = Zeroizing::new([0u8; INNER_PLAIN_LEN]);
     SystemRandom::new().fill(&mut *plain).map_err(|_| "ERR_RNG")?;
@@ -189,11 +198,10 @@ fn open_inner_992(engine: &mut AeadEngine, inner_992: &[u8; OBFUSCATED_INNER_MTU
     let plain = engine.open_frame(inner_992)?;
     if plain.len() < 2 { return Err("ERR_INNER_SHORT"); }
     let len = u16::from_be_bytes([plain[0], plain[1]]) as usize;
-    if len == 0 { return Ok(None); } // Chaff isócrono
+    if len == 0 { return Ok(None); }
     if 2 + len > plain.len() { return Err("ERR_INNER_LEN_BOUNDS"); }
     Ok(Some(Zeroizing::new(plain[2..2 + len].to_vec())))
 }
-
 #[tokio::main]
 async fn main() {
     std::panic::set_hook(Box::new(|_| {
@@ -247,23 +255,23 @@ async fn main() {
         return;
     }
 
-      if mode.is_empty() {
-      eprintln!("Uso Tactico HPQC-NEXUS V109.0.0:");
-      eprintln!("  1) Generar TRANSEC Key: nexus_live gen-transec");
-      eprintln!("  2) Generar identidad:   nexus_live init <archivo.hpqc_id> <clave>");
-      eprintln!("  3) Modo Servidor:       nexus_live server <bind_ip:port> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
-      eprintln!("  4) Modo Cliente:        nexus_live client <server_ip:port> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
-      eprintln!("  5) Salto Puertos Srv:   nexus_live hop-server <bind_ip> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
-      eprintln!("  6) Salto Puertos Cli:   nexus_live hop-client <server_ip> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
-      eprintln!("  7) Boveda Coaccion:     nexus_live duress-init <archivo.vault> <clave_real> <clave_coaccion>");
-      eprintln!("  8) Dron Rele Malla:     nexus_live mesh-relay <bind_ip:port> <mi.hpqc_id> <clave> <dest_node_id_hex> <next_hop_ip:port> <transec_psk>");
-      eprintln!("  9) Puente FPGA UART:    nexus_live fpga-bridge <sim|/dev/ttyUSB1|COM3>");
-      eprintln!(" 10) Enlace Red FPGA:     nexus_live fpga-net-link <sim|/dev/ttyUSB1|COM3>");
-      eprintln!(" 11) Purga FPGA 0xFF:     nexus_live fpga-purge <sim|/dev/ttyUSB1|COM3>");
-      eprintln!(" 12) Fuzzer UART Attack:  nexus_live uart-attack-sim <sim|/dev/ttyUSB1|COM3>");
-      eprintln!(" 13) Demos Tacticos:      nexus_live [firma-tss|demo-v46|demo-v48|demo-v50|demo-v52|demo-v54]");
-      return;
-  }
+    if mode.is_empty() {
+        eprintln!("Uso Tactico HPQC-NEXUS V109.0.0:");
+        eprintln!("  1) Generar TRANSEC Key: nexus_live gen-transec");
+        eprintln!("  2) Generar identidad:   nexus_live init <archivo.hpqc_id> <clave>");
+        eprintln!("  3) Modo Servidor:       nexus_live server <bind_ip:port> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
+        eprintln!("  4) Modo Cliente:        nexus_live client <server_ip:port> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
+        eprintln!("  5) Salto Puertos Srv:   nexus_live hop-server <bind_ip> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
+        eprintln!("  6) Salto Puertos Cli:   nexus_live hop-client <server_ip> <mi.hpqc_id> <clave> <peer_ed_hex> <peer_mldsa_hex> <transec_psk>");
+        eprintln!("  7) Boveda Coaccion:     nexus_live duress-init <archivo.vault> <clave_real> <clave_coaccion>");
+        eprintln!("  8) Dron Rele Malla:     nexus_live mesh-relay <bind_ip:port> <mi.hpqc_id> <clave> <dest_node_id_hex> <next_hop_ip:port> <transec_psk>");
+        eprintln!("  9) Puente FPGA UART:    nexus_live fpga-bridge <sim|/dev/ttyUSB1|COM3>");
+        eprintln!(" 10) Enlace Red FPGA:     nexus_live fpga-net-link <sim|/dev/ttyUSB1|COM3>");
+        eprintln!(" 11) Purga FPGA 0xFF:     nexus_live fpga-purge <sim|/dev/ttyUSB1|COM3>");
+        eprintln!(" 12) Fuzzer UART Attack:  nexus_live uart-attack-sim <sim|/dev/ttyUSB1|COM3>");
+        eprintln!(" 13) Demos Tacticos:      nexus_live [firma-tss|demo-v46|demo-v48|demo-v50|demo-v52|demo-v54]");
+        return;
+    }
 
     match mode {
         "gen-transec" => {
@@ -295,7 +303,6 @@ async fn main() {
                 local_id.node_id(),
                 derive_mesh_hop_key(&transec_seed),
             );
-
 
             let sock = UdpSocket::bind(bind_str).await.expect("No se pudo abrir socket mesh-relay");
             println!("[MESH-RELAY V109.0.0] Dron/Repetidor ciego activo en {} -> reenviando hacia {}", bind_str, next_hop);
@@ -416,7 +423,7 @@ async fn main() {
             let vault_id_path = id_file.to_string();
             let vault_state_path = format!("{}.state", id_file);
             let mut rollback_store = AntiRollbackStore::open_or_create(&format!("{}.state", id_file), &transec_seed).expect("Error almacen anti-rollback");
-                        let _guarded_transec_vault = h_pqc_transport::guard_page_vault::GuardPageSecretBox::allocate_and_seal(&*transec_seed)
+            let _guarded_transec_vault = h_pqc_transport::guard_page_vault::GuardPageSecretBox::allocate_and_seal(&*transec_seed)
                 .expect("Error sellando transec_seed en pagina guardia PROT_NONE");
             let sas_code = compute_mutual_sas_words(
                 &local_id.ed25519_pk_bytes, &local_id.mldsa_pk_bytes, &peer_ed, &peer_mldsa,
@@ -428,9 +435,9 @@ async fn main() {
             let tunnel = Arc::new(Mutex::new(EpochTunnelEngine::new(
                 aead_engine, RekeyPolicy::default(),
             )));
-            let dms_pin = [0x42u8; 32];
+            let dms_pin = derive_deadman_pin(&transec_seed);
             let watchdog = Arc::new(Mutex::new(DeadManWatchdog::arm(
-                &*transec_seed, dms_pin, Duration::from_secs(120),
+                &*transec_seed, *dms_pin, Duration::from_secs(120),
             )));
             let wd_monitor = watchdog.clone();
             tokio::spawn(async move {
@@ -449,7 +456,6 @@ async fn main() {
             let tx_queue: Arc<Mutex<std::collections::VecDeque<Vec<u8>>>> =
                 Arc::new(Mutex::new(std::collections::VecDeque::new()));
 
-            // TAREA 1: Emisor Isocrono CBR (1 celda 1024B cada 50ms -> 992B AEAD + 32B TRANSEC Cloak)
             let tx_sock = sock.clone();
             let tx_tunnel = tunnel.clone();
             let tx_q = tx_queue.clone();
@@ -459,13 +465,14 @@ async fn main() {
             let tx_via_relay: Option<(SocketAddr, [u8; 48])> = args.windows(3).find(|w| w[0] == "--via-relay").map(|w| {
                 let r_addr: SocketAddr = w[1].parse().expect("relay ip:port invalido");
                 let d_hex = from_hex(&w[2]).expect("dest_node_id_hex invalido");
+                assert!(d_hex.len() == 48, "dest_node_id_hex debe tener 48 bytes (96 hex)");
                 let mut nid = [0u8; 48];
                 nid.copy_from_slice(&d_hex[..48]);
                 println!("[MALLA E2E] Enrutamiento ciego activado via Dron Rele {}", r_addr);
                 (r_addr, nid)
             });
             let tx_backup_addr: Option<String> = addr_str.split(',').nth(1).map(|s| s.trim().to_string());
-                        tokio::spawn(async move {
+            tokio::spawn(async move {
                 let mut ticker = tokio::time::interval(Duration::from_millis(50));
                 loop {
                     ticker.tick().await;
@@ -480,7 +487,6 @@ async fn main() {
                         drop(t_guard);
                         let out_cell = if let Some((_, dest_nid)) = tx_via_relay {
                             let mut pkt_id = [0u8; 16];
-                            use ring::rand::SecureRandom;
                             let _ = ring::rand::SystemRandom::new().fill(&mut pkt_id);
                             TacticalMeshRouter::wrap_for_mesh_authenticated(&tx_mesh_key, pkt_id, dest_nid, &inner_992)
                                 .unwrap_or(inner_992)
@@ -503,8 +509,6 @@ async fn main() {
             });
 
             println!("\n[CANAL ACTIVO] Escribe un mensaje y presiona ENTER, o usa: /enviar <ruta_archivo>\n");
-
-            // TAREA 2: Receptor con desenmascarado TRANSEC, Rekeying automático y validación SHA-384
 
             let tun_ifname: Option<String> = args.windows(2).find(|w| w[0] == "--tun").map(|w| w[1].clone());
             let tun_dev: Option<Arc<std::sync::Mutex<TacticalTunInterface>>> = tun_ifname.map(|name| {
@@ -566,7 +570,6 @@ async fn main() {
                     }
                 });
             }
-
             let rx_sock = sock.clone();
             let rx_tunnel = tunnel.clone();
             let rx_q = tx_queue.clone();
@@ -604,7 +607,7 @@ async fn main() {
                         }
                     };
 
-                    let Some(full_msg) = decoded else { continue }; // Chaff isócrono descartado
+                    let Some(full_msg) = decoded else { continue };
                     let Some((&tag, body)) = full_msg.split_first() else { continue };
                     match tag {
                         CTRL_REKEY_INIT => {
@@ -663,7 +666,7 @@ async fn main() {
                                 }
                                 APP_FILE_END => {
                                     let actual_sha = file_hasher.clone().finish();
-                                    if actual_sha.as_ref() == final_body {
+                                    if actual_sha.as_ref().ct_eq(final_body).unwrap_u8() == 1 {
                                         let save_path = format!("recibidos/{}", current_file_name);
                                         fs::write(&save_path, &current_file_data).ok();
                                         println!("\r[ARCHIVO OK] Guardado en '{}' ({} bytes, SHA-384 verificado).\n> ", save_path, current_file_data.len());
@@ -678,8 +681,6 @@ async fn main() {
                     }
                 }
             });
-
-            // TAREA 3: Entrada del operador encolada al flujo isócrono CBR
             println!("Comandos: /orden <mission_id> <texto> | /enviar <archivo> | /pulso | /revocar | /panico\n");
             let mut outbound_cmd_seq: u64 = 0;
             let mut outbound_msg_id: u32 = 1;
@@ -725,7 +726,7 @@ async fn main() {
                     println!("[ORDEN FIRMADA ML-DSA-87] Mision #{} Seq #{} encolada.", m_id, outbound_cmd_seq);
                     continue;
                 }
-                    if let Some(file_path) = trimmed.strip_prefix("/enviar ") {
+                if let Some(file_path) = trimmed.strip_prefix("/enviar ") {
                     let path = Path::new(file_path.trim());
                     let Ok(bytes) = fs::read(path) else {
                         println!("[ERROR] No se pudo leer el archivo: {}", file_path);
@@ -771,7 +772,7 @@ async fn main() {
         "fpga-purge" => {
             use h_pqc_transport::fpga_serial_bridge::trigger_fpga_emergency_purge;
             let port = args.get(2).map(|s| s.as_str()).unwrap_or("sim");
-            let ok = trigger_fpga_emergency_purge(port, &[0x65u8; 32]).unwrap();
+            trigger_fpga_emergency_purge(port, &[0x65u8; 32]).unwrap();
             println!("[FPGA-PURGE V65 OK] Puerto={} | OrdenPurga0xFFEnviada=true", port);
         }
         "fpga-net-link" => {
@@ -800,7 +801,6 @@ async fn main() {
             use ring::hmac;
 
             println!("=== HPQC-NEXUS V109.0.0: INTEGRACION EN VIVO DE LOS 3 REFUERZOS ===");
-            // 1. Contenedor con paginas guardia PROT_NONE + mlock + MADV_DONTDUMP
             let semilla_maestra = [0x54u8; 32];
             let mut guard_vault = GuardPageSecretBox::allocate_and_seal(&semilla_maestra).unwrap();
             println!(
@@ -808,14 +808,12 @@ async fn main() {
                 guard_vault.mlock_active, guard_vault.dontdump_active
             );
 
-            // 2. Atestacion continua del codigo/constantes criticas residentes en memoria
             let bloque_critico = b"HPQC_V54_CRITICAL_EXECUTION_SEGMENT_INVARIANT";
             let attest_key = hmac::Key::new(hmac::HMAC_SHA384, guard_vault.read_secret_slice());
             let sello_codigo = hmac::sign(&attest_key, bloque_critico);
             hmac::verify(&attest_key, bloque_critico, sello_codigo.as_ref()).unwrap();
             println!("[2/3 OK] Atestacion continua en RAM + canario de flujo verificados sin parcheo");
 
-            // 3. Firma Post-Cuantica Basada en Hash Sin Estado (Stateless Merkle-Hash)
             let mut seed_arr = [0u8; 32];
             seed_arr.copy_from_slice(guard_vault.read_secret_slice());
             let signer = StatelessMerkleHashSigner::keygen(seed_arr);
@@ -838,7 +836,6 @@ async fn main() {
             let mut cluster = ChaosBattlefieldCluster::deploy_6_node_swarm(EmPowerAnomalyDetector::new(500, 40));
             let mut centinela = ColdBootRamSentinel::seal_in_ram(b"CLAVE_MAESTRA_ENJAMBRE_V52").unwrap();
 
-            // 1. Voladura fisica de 2 nodos + ejecucion O(1) de 1 nodo traidor por anomalia EM (850 mW)
             cluster.execute_traitor_node_o1(0);
             cluster.execute_traitor_node_o1(1);
             let clave_quorum = cluster
@@ -849,7 +846,6 @@ async fn main() {
                 clave_quorum[0], clave_quorum[1], clave_quorum[2], clave_quorum[3]
             );
 
-            // 2. Cifrado Redundante Post-Cuantico Triple (AES-256-GCM + ChaCha20-Poly1305 + Esponja ARX)
             let cipher = QuantumRedundantCascadeCipher::from_hybrid_pqc_secret(&clave_quorum).unwrap();
             let orden = b"ORDEN_SUPERVIVENCIA_ENJAMBRE_BAJO_FUEGO_FISICO";
             let sellado = cipher.seal_triple_cascade(orden).unwrap();
@@ -857,7 +853,6 @@ async fn main() {
             assert_eq!(abierto, orden);
             println!("[2/3 OK] Cifrado Cuantico Redundante Triple verificado ({} bytes cifrados)", sellado.len());
 
-            // 3. Destruccion > 50% (cae un 4to nodo) -> autodestruccion segura y purga total de RAM
             cluster.execute_traitor_node_o1(3);
             let err = cluster
                 .process_mission_under_chaos(&[0, 0, 0, 0, 500, 500], &mut centinela)
@@ -885,12 +880,10 @@ async fn main() {
             use h_pqc_transport::timed_pqc_mesh_tunnel::{
                 establish_timed_pqc_mesh_hop, BusProbeNanosecondSentry,
             };
-            use std::time::Duration;
 
             println!("=== HPQC-NEXUS V109.0.0: EJECUCION INTEGRAL AL UNISONO ===");
             let mut centinela = ColdBootRamSentinel::seal_in_ram(b"NUCLEO_UNISONO_V48").unwrap();
 
-            // 1. Subordinacion Silicio Dual-ISA (RISC-V vs ARM Lockstep)
             let lockstep = execute_heterogeneous_dual_isa_lockstep(
                 IsaArchitecture::RiscV64Sovereign,
                 IsaArchitecture::Arm64TrustZone,
@@ -899,7 +892,6 @@ async fn main() {
                 &mut centinela,
             ).unwrap();
 
-            // 2. Firma Distribuida TSS 2-de-3 sin clave maestra en RAM
             let (chips, group_pk) = TssSignerChipNode::generate_distributed_2_of_3_cluster();
             let (k1, r1) = chips[0].commit_ephemeral_nonce();
             let (k2, r2) = chips[1].commit_ephemeral_nonce();
@@ -908,13 +900,11 @@ async fn main() {
             let p2 = chips[1].sign_partial_share(k2, r2, &group_r, chips[0].signer_id, &lockstep);
             let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, &lockstep, &mut centinela).unwrap();
 
-            // 3. Tunel Mesh PQC cronometrado en nanosegundos
             let mut sentry = BusProbeNanosecondSentry::calibrated(50_000_000, 10_000_000);
             let (hop_key, _) = establish_timed_pqc_mesh_hop(4801, 0, &mut sentry, &mut centinela).unwrap();
             let mut init_sec = [0u8; 32];
             init_sec.copy_from_slice(&hop_key[..32]);
 
-            // 4. Rotacion Autonoma PQC (X25519 + ML-KEM-1024) con Forward Secrecy
             let mut rotator = AutonomousPqcKeyRotator::initialize(init_sec, [0x48u8; 32], 2, Duration::from_secs(60));
             assert!(!rotator.record_frame_and_autorotate(false, &mut centinela).unwrap());
             assert!(rotator.record_frame_and_autorotate(false, &mut centinela).unwrap());
@@ -934,7 +924,6 @@ async fn main() {
             };
 
             println!("=== HPQC-NEXUS V109.0.0: DEMOSTRACION TACTICA EN VIVO ===");
-            // 1. Firma de umbral TSS 2-de-3 (RISC-V + ARM) sin reconstruir clave privada maestra
             let (chips, group_pk) = TssSignerChipNode::generate_distributed_2_of_3_cluster();
             let orden = b"MISION_ENJAMBRE_PQC_V46_SIN_CLAVE_MAESTRA";
             let mut centinela = ColdBootRamSentinel::seal_in_ram(b"SECRETO_OPERATIVO_V46").unwrap();
@@ -946,12 +935,10 @@ async fn main() {
             let firma = aggregate_and_verify_tss_2_of_3([&p1, &p2], &group_pk, orden, &mut centinela).unwrap();
             println!("[1/3 OK] Firma TSS 2-de-3 (RISC-V + ARM) verificada sin clave maestra en RAM: {:02x}{:02x}{:02x}{:02x}..", firma[0], firma[1], firma[2], firma[3]);
 
-            // 2. Enlace Mesh PQC (X25519 + ML-KEM-1024) dentro de presupuesto fisico de nanosegundos
             let mut sentry_normal = BusProbeNanosecondSentry::calibrated(50_000_000, 10_000_000);
             let (hop_key, _) = establish_timed_pqc_mesh_hop(4601, 0, &mut sentry_normal, &mut centinela).unwrap();
             println!("[2/3 OK] Tunel Mesh PQC (X25519 + ML-KEM-1024) establecido en presupuesto ns | HopKey: {:02x}{:02x}{:02x}{:02x}..", hop_key[0], hop_key[1], hop_key[2], hop_key[3]);
 
-            // 3. Simulacion de sonda fisica MITM en el bus (+8 ms sostenidos) -> bloqueo y purga de RAM
             let mut sentry_ataque = BusProbeNanosecondSentry::calibrated(5_000_000, 500_000);
             let _ = establish_timed_pqc_mesh_hop(4602, 8_000_000, &mut sentry_ataque, &mut centinela);
             let _ = establish_timed_pqc_mesh_hop(4603, 8_000_000, &mut sentry_ataque, &mut centinela);

@@ -99,7 +99,7 @@ module hpqc_frame_parser_fsm #(
                         state <= 4'd1;
                     end
                     4'd1: state <= (rx_byte == 8'h5A) ? 4'd2 : 4'd0;
-                    4'd2: if (rx_byte <= 8'd64) begin
+                    4'd2: if (rx_byte <= 8'd32) begin
                         declared_len <= rx_byte;
                         {mac_v0, mac_v1} <= mac_step_res;
                         state <= 4'd3;
@@ -124,9 +124,7 @@ module hpqc_frame_parser_fsm #(
                         end else byte_idx <= byte_idx + 8'd1;
                     end
                     4'd5: begin
-                        if (byte_idx < 8'd32) begin
-                            payload_buf[(byte_idx[4:0] * 8) +: 8] <= rx_byte;
-                        end
+                        payload_buf[(byte_idx[4:0] * 8) +: 8] <= rx_byte;
                         {mac_v0, mac_v1} <= mac_step_res;
                         if (byte_idx + 8'd1 == declared_len) begin
                             byte_idx <= 0;
@@ -161,11 +159,16 @@ module hpqc_frame_parser_fsm #(
                                 seq_initialized <= 1'b1;
                                 highest_seq <= seq_acc;
                                 frame_valid <= 1'b1;
-                            end else if (key_provisioned && (cmd_out != 8'h00) && (cmd_out != 8'h03)) begin
+                            end else if (key_provisioned && ((cmd_out == 8'h01) || (cmd_out == 8'h02)) && (declared_len == 8'd32)) begin
                                 seq_initialized <= 1'b1;
                                 highest_seq <= seq_acc;
                                 seq_out <= seq_acc;
                                 payload_256_out <= payload_buf;
+                                frame_valid <= 1'b1;
+                            end else if (key_provisioned && (cmd_out == 8'h04 || cmd_out == 8'hFF) && (declared_len == 8'd0)) begin
+                                seq_initialized <= 1'b1;
+                                highest_seq <= seq_acc;
+                                seq_out <= seq_acc;
                                 frame_valid <= 1'b1;
                             end else begin
                                 parser_alarm_drop <= 1'b1;
@@ -181,3 +184,4 @@ module hpqc_frame_parser_fsm #(
         end
     end
 endmodule
+

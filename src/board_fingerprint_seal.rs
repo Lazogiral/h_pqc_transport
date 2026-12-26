@@ -1,4 +1,4 @@
-//! Enclave Sellado a Huella Física de Placa (Hardware-Bound Software Root - V26.0.0)
+//! Enclave Sellado a Huella Física de Placa (Hardware-Bound Software Root - V109.0.0)
 //! Permite despliegue rápido en drones y hardware sin TPM 2.0 discreto (/dev/tpmrm0),
 //! anclando las claves a la identidad única del silicio/placa + Secreto de Misión.
 
@@ -29,11 +29,11 @@ impl BoardFingerprintEnclave {
         let salt = hkdf::Salt::new(hkdf::HKDF_SHA384, mission_psk);
         let prk = salt.extract(&hw_material);
         let okm = prk.expand(&[b"BOARD-SRK-32"], hkdf::HKDF_SHA256).unwrap();
-        let mut board_srk = [0u8; 32];
-        okm.fill(&mut board_srk).unwrap();
+        let mut board_srk = Zeroizing::new([0u8; 32]);
+        okm.fill(&mut *board_srk).unwrap();
 
         Self {
-            inner_enclave: Tpm2HardwareEnclave::initialize_with_hardware_probe(board_srk),
+            inner_enclave: Tpm2HardwareEnclave::initialize_with_hardware_probe(*board_srk),
         }
     }
 
@@ -42,11 +42,11 @@ impl BoardFingerprintEnclave {
         let salt = hkdf::Salt::new(hkdf::HKDF_SHA384, mission_psk);
         let prk = salt.extract(simulated_board_serial);
         let okm = prk.expand(&[b"BOARD-SRK-32"], hkdf::HKDF_SHA256).unwrap();
-        let mut board_srk = [0u8; 32];
-        okm.fill(&mut board_srk).unwrap();
+        let mut board_srk = Zeroizing::new([0u8; 32]);
+        okm.fill(&mut *board_srk).unwrap();
 
         Self {
-            inner_enclave: Tpm2HardwareEnclave::initialize_with_hardware_probe(board_srk),
+            inner_enclave: Tpm2HardwareEnclave::initialize_with_hardware_probe(*board_srk),
         }
     }
 }

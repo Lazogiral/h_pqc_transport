@@ -1,11 +1,13 @@
-//! Puente Serie Real Host <-> FPGA (UART 115200 baudios, Linux + Windows + Simulador, V107.0.0)
+//! Puente Serie Real Host <-> FPGA (UART 115200 baudios, Linux + Windows + Simulador, V109.0.0)
 
 use crate::fpga_uart_protocol::{
-    compute_fpga_hardware_arx64_mac, fpga_golden_arx256_transform, FpgaCommand, FpgaUartFrame,
+    compute_fpga_hardware_arx64_mac, fpga_golden_arx256_transform, session_mac_key_to_auth32,
+    FpgaCommand, FpgaUartFrame,
 };
 use ring::rand::{SecureRandom, SystemRandom};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
+use std::time::{SystemTime, UNIX_EPOCH};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
@@ -198,12 +200,17 @@ impl RealFpgaSerialPort {
     }
 }
 
-fn generate_csprng_base_seq(min_val: u64) -> Result<u64, &'static str> {
-    let mut seq_bytes = [0u8; 8];
+fn generate_monotonic_base_seq(min_val: u64) -> Result<u64, &'static str> {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos() as u64;
+    let mut jitter = [0u8; 2];
     SystemRandom::new()
-        .fill(&mut seq_bytes)
+        .fill(&mut jitter)
         .map_err(|_| "ERR_FPGA_CSPRNG_SEQ_GEN")?;
-    Ok((u64::from_be_bytes(seq_bytes) & 0x7FFF_FFFF_FFFF_FFF0).max(min_val))
+    let seq = ((nanos & 0x0FFF_FFFF_FFFF_FF00) | (u16::from_be_bytes(jitter) as u64)).max(min_val);
+    Ok(seq)
 }
 
 pub fn run_fpga_bridge_session(
@@ -213,22 +220,14 @@ pub fn run_fpga_bridge_session(
     context_32: &[u8; 32],
 ) -> Result<FpgaBridgeStatus, &'static str> {
     let mut port = RealFpgaSerialPort::open_115200(port_path)?;
-    let base_seq = generate_csprng_base_seq(1)?;
+    let base_seq = generate_monotonic_base_seq(1)?;
 
     let mut session_mac_key_16 = Zeroizing::new([0u8; 16]);
     SystemRandom::new()
         .fill(&mut *session_mac_key_16)
         .map_err(|_| "ERR_FPGA_SESSION_KEY_RNG")?;
 
-    let mut session_auth_32 = Zeroizing::new([0u8; 32]);
-    session_auth_32
-        .get_mut(0..8)
-        .unwrap()
-        .copy_from_slice(session_mac_key_16.get(8..16).unwrap());
-    session_auth_32
-        .get_mut(8..16)
-        .unwrap()
-        .copy_from_slice(session_mac_key_16.get(0..8).unwrap());
+    let session_auth_32 = session_mac_key_to_auth32(&session_mac_key_16);
 
     let provision_frame = FpgaUartFrame {
         command: FpgaCommand::ProvisionSessionMacKey,
@@ -274,7 +273,7 @@ pub fn run_fpga_bridge_session(
 
 pub fn trigger_fpga_emergency_purge(port_path: &str, auth_key: &[u8; 32]) -> Result<(), &'static str> {
     let mut port = RealFpgaSerialPort::open_115200(port_path)?;
-    let purge_seq = generate_csprng_base_seq(10)?;
+    let purge_seq = generate_monotonic_base_seq(10)?;
     let purge_frame = FpgaUartFrame {
         command: FpgaCommand::EmergencyZeroizePurge,
         sequence: purge_seq,

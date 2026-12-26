@@ -1,4 +1,4 @@
-// Top-Level RTL FPGA HPQC-NEXUS V107.0.0
+// Top-Level RTL FPGA HPQC-NEXUS V109.0.0
 // Preserva anchos de 64 bits y puertos exactos (`uart_rx_pin`, `uart_tx_pin`),
 // ejecutando la sonda ARX de 4 rondas de forma secuencial (1 ronda/ciclo) para iCE40UP5K.
 
@@ -63,7 +63,6 @@ module hpqc_fpga_top #(
         rotl64 = (x << r) | (x >> (64 - r));
     endfunction
 
-    // Sonda ARX-64 iterativa (4 ciclos, 1 ronda por flanco) para ahorrar ~1,800 LCs.
     reg [63:0] pv0, pv1, pv2, pv3;
     reg [2:0]  probe_round_cnt;
     reg        probe_active;
@@ -85,7 +84,6 @@ module hpqc_fpga_top #(
     reg [255:0] tx_shift_256;
     reg [5:0]   tx_bytes_rem;
     reg         tx_start_pulse;
-
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             pv0                 <= 64'd0;
@@ -112,6 +110,8 @@ module hpqc_fpga_top #(
             tx_bytes_rem        <= 6'd0;
             tx_start_pulse      <= 1'b0;
         end else begin
+            probe_done     <= 1'b0;
+            tx_start_pulse <= 1'b0;
 
             if (frame_valid && (cmd_opcode == 8'h03)) begin
                 probe_state_latched <= key_provisioned_flag ? 8'hA1 : 8'h00;
