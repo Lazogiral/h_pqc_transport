@@ -77,6 +77,42 @@ fn test_v93_2_transcript_binding_and_key_confirmation_anti_downgrade() {
         BoundHybridSessionKeys::derive_from_transcript(&tx_mitm, &[&ss_mlkem, &ss_x25519]).unwrap();
     assert!(!keys_mitm.verify_initiator_confirm_mac(&mac_c2s));
     assert_ne!(*keys_init.c2s_aead_key, *keys_mitm.c2s_aead_key);
+
+    #[test]
+fn test_v93_1_wots_boot_entropy_and_persistent_index_isolation() {
+    let fixed_seed = [0x42u8; 32];
+
+    let boot_a = StatefulMerkleHashSigner::keygen(fixed_seed);
+    let boot_b = StatefulMerkleHashSigner::keygen(fixed_seed);
+    assert_ne!(
+        boot_a.merkle_root, boot_b.merkle_root,
+        "Cada arranque debe mezclar entropia fresca para evitar colisiones de hojas WOTS+"
+    );
+
+    let sig = boot_a.sign_stateless(b"ORDEN_TACTICA_01").unwrap();
+    assert!(StatefulMerkleHashSigner::verify_stateless(
+        &boot_a.merkle_root,
+        b"ORDEN_TACTICA_01",
+        &sig
+    ));
+    assert_eq!(boot_a.current_leaf_index(), 1);
+
+    let persisted = StatefulMerkleHashSigner::keygen_with_persistent_index(fixed_seed, 253).unwrap();
+    assert_eq!(persisted.remaining_signatures(), 2);
+
+    let s1 = persisted.sign_stateless(b"MSG_253").unwrap();
+    let s2 = persisted.sign_stateless(b"MSG_254").unwrap();
+    assert_eq!(s1.leaf_index, 253);
+    assert_eq!(s2.leaf_index, 254);
+
+    let s3 = persisted.sign_stateless(b"MSG_EPOCH_1_AUTO_CHAINED").unwrap();
+    assert_eq!(s3.tree_epoch, 1);
+    assert_eq!(s3.leaf_index, 0);
+    assert!(StatefulMerkleHashSigner::verify_stateless(
+        &persisted.initial_merkle_root,
+        b"MSG_EPOCH_1_AUTO_CHAINED",
+        &s3
+    ));
 }
 
 #[test]
@@ -388,22 +424,3 @@ fn test_v107_16_rtl_board_tops_free_of_boolean_tautology() {
     assert!(!ice.contains("^comms_tx_data ^ ~^comms_tx_data"));
     assert!(!xil.contains("^comms_tx_data ^ ~^comms_tx_data"));
 }
-
-    // Modo persistente: 255 hojas operativas por epoca (0..254); la firma 256 rota automaticamente a Epoca 1
-    let persisted = StatefulMerkleHashSigner::keygen_with_persistent_index(fixed_seed, 253).unwrap();
-    assert_eq!(persisted.remaining_signatures(), 2);
-
-    let s1 = persisted.sign_stateless(b"MSG_253").unwrap();
-    let s2 = persisted.sign_stateless(b"MSG_254").unwrap();
-    assert_eq!(s1.leaf_index, 253);
-    assert_eq!(s2.leaf_index, 254);
-
-    // La firma 256 delega automaticamente un nuevo arbol Merkle (Epoca 1, hoja 0) y sigue verificando contra la raiz inicial
-    let s3 = persisted.sign_stateless(b"MSG_EPOCH_1_AUTO_CHAINED").unwrap();
-    assert_eq!(s3.tree_epoch, 1);
-    assert_eq!(s3.leaf_index, 0);
-    assert!(StatefulMerkleHashSigner::verify_stateless(
-        &persisted.initial_merkle_root,
-        b"MSG_EPOCH_1_AUTO_CHAINED",
-        &s3
-    ));
