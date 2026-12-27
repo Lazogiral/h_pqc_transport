@@ -179,11 +179,12 @@ impl UltraFrameL2Transceiver {
         gcm_nonce[0..8].copy_from_slice(&seq.to_be_bytes());
         gcm_nonce[8..12].copy_from_slice(&nonce_tail_4);
 
+        let (aad_slice, body_and_tail) = out_buf.split_at_mut(ULTRA_HEADER_LEN);
         let tag = cipher
             .encrypt_in_place_detached(
                 Nonce::from_slice(&gcm_nonce),
-                &out_buf[0..ULTRA_HEADER_LEN],
-                &mut out_buf[ULTRA_HEADER_LEN..ULTRA_HEADER_LEN + inner_len],
+                aad_slice,
+                &mut body_and_tail[..inner_len],
             )
             .map_err(|_| UltraFrameError::AuthenticationTagFailed)?;
 
