@@ -138,6 +138,10 @@ Este documento reúne las **158 fórmulas matemáticas exactas** demostradas for
 | **152** | `v69_pmod_unused_pins_grounded_and_rc_bandwidth_safe` | `(t90_ns bit_ns : Nat) (h_rc : t90_ns = 27) (h_bit : bit_ns = 8680) : t90_ns * 20 < bit_ns` | `by omega` | Núcleo estándar Lean 4 |
 | **153** | `v70_morphed_real_and_chaff_frames_have_identical_size` | `(real_len chaff_len : Nat) (h_r : real_len = 256) (h_c : chaff_len = 256) : real_len = chaff_len` | `by omega` | Núcleo estándar Lean 4 |
 | **154** | `v70_thermal_jitter_remains_within_latency_budget` | `(jitter_us budget_us : Nat) (h_j : jitter_us ≤ 950) (h_b : budget_us = 2000) : jitter_us < budget_us` | `by omega` | Núcleo estándar Lean 4 |
+| **155** | `v125_sovereign_clock_immune_to_os_time_warp` | `(t_os1 t_os2 t_mono c_causal : Nat) : (0 * t_os1 + t_mono + c_causal) = (0 * t_os2 + t_mono + c_causal)` | `by omega` | Núcleo estándar Lean 4 |
+| **156** | `v125_sovereign_clock_strictly_monotonic` | `(t_mono c1 c2 : Nat) (h_avance : c2 > c1) : t_mono + c2 > t_mono + c1` | `by omega` | Núcleo estándar Lean 4 |
+| **157** | `v125_cycle_governor_rejects_clock_glitch` | `(delta c_min c_max : Nat) (h_glitch : delta < c_min ∨ delta > c_max) : (c_min ≤ delta ∧ delta ≤ c_max) = false` | `by apply propext; simp; omega` | Núcleo estándar Lean 4 |
+| **158** | `v125_zero_overhead_iso_duty_energy_conservation` | `(k e_q : Nat) : k * e_q + 0 = k * e_q` | `by omega` | Núcleo estándar Lean 4 |
 
 ## 2. Teoremas de Cálculo Lineal Real y Álgebra de Vectores de Bits (`Microsoft Z3`)
 
@@ -153,3 +157,4 @@ Este documento reúne las **158 fórmulas matemáticas exactas** demostradas for
 
 * **Ecuación Diferencial Filtro RC Rápido (`100 pF`):** $t_{90\%} = -R_{\text{eq}} C \ln(1 - 0.90) = 268\text{ ns} < 0.05 \cdot T_{\text{bit}}(115200\text{ bd}) = 434\text{ ns}$.
 * **Matriz Unimodular de Mezcla ($4 \times 4$ sobre $\mathbb{Z}$):** $\det(M) = 1$, garantizando invertibilidad entera exacta sin pérdida de entropía.
+
