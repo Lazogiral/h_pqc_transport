@@ -1,7 +1,7 @@
-//! Nexus-L2-UltraFrame: Trama Determinista de Capa 2 para Tiempo Real (#![no_std], #![deny(unsafe_code)])
-//! Estructura:
-//! [Dynamic Sync: 4B] [Random Salt: 8B] [Seq: 8B] [Nonce: 4B]
-//! [EncLen(2B) + Ciphertext + RandomPad: 34..482B] [GCM Tag: 16B] [CRC-16: 2B] [Dynamic EOF: 4B]
+//! Nexus-L2-UltraFrame V115.0.0: Trama Determinista de Capa 2 (#![no_std], #![deny(unsafe_code)])
+//! - Forward Secrecy destructiva por paquete (chain_key avanza y destruye la anterior con Zeroize).
+//! - Tolerancia de deriva de reloj en frontera de época [epoch-1, epoch, epoch+1].
+//! - Validación estructural sin early-exit y borrado inmediato a 0x00 ante cualquier bit alterado.
 
 use aes_gcm::{
     aead::{AeadInPlace, KeyInit},
@@ -12,7 +12,7 @@ use hkdf::{
     Hkdf,
 };
 use sha2::Sha384;
-use subtle::ConstantTimeEq;
+use subtle::{Choice, ConstantTimeEq};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 type HmacSha384 = Hmac<Sha384>;
@@ -27,11 +27,14 @@ pub const ULTRA_CRC_LEN: usize = 2;
 pub const ULTRA_EOF_LEN: usize = 4;
 pub const ULTRA_TRAILER_LEN: usize = ULTRA_TAG_LEN + ULTRA_CRC_LEN + ULTRA_EOF_LEN; // 22B
 
-pub const ULTRA_MIN_INNER_BLOCK: usize = 34; // 2B EncLen + 32B min padded body
-pub const ULTRA_MAX_INNER_BLOCK: usize = 482; // 2B EncLen + 480B max padded body
+pub const ULTRA_MIN_INNER_BLOCK: usize = 34;
+pub const ULTRA_MAX_INNER_BLOCK: usize = 482;
 pub const ULTRA_MAX_PAYLOAD: usize = 480;
 pub const ULTRA_MIN_WIRE_LEN: usize = ULTRA_HEADER_LEN + ULTRA_MIN_INNER_BLOCK + ULTRA_TRAILER_LEN; // 80B
 pub const ULTRA_MAX_WIRE_LEN: usize = ULTRA_HEADER_LEN + ULTRA_MAX_INNER_BLOCK + ULTRA_TRAILER_LEN; // 528B
+
+const MAX_RATCHET_SKIP: u64 = 64;
+const SKIP_SLOTS: usize = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UltraFrameError {
@@ -43,10 +46,25 @@ pub enum UltraFrameError {
     AuthenticationTagFailed,
     DecryptedLengthOutOfBounds,
     SequenceOverflowWiped,
+    RatchetSkipExceeded,
     HkdfError,
 }
 
-/// Calcula CRC-16-CCITT (polinomio 0x1021, init 0xFFFF) idéntico a registro de desplazamiento en FPGA
+#[derive(Clone, Copy, Default)]
+struct SkippedFrameKeySlot {
+    active: bool,
+    seq: u64,
+    key: [u8; 32],
+}
+
+impl Zeroize for SkippedFrameKeySlot {
+    fn zeroize(&mut self) {
+        self.active = false;
+        self.seq = 0;
+        self.key.zeroize();
+    }
+}
+
 pub fn compute_hw_crc16_ccitt(data: &[u8]) -> u16 {
     let mut crc: u16 = 0xFFFF;
     for &byte in data {
@@ -62,16 +80,23 @@ pub fn compute_hw_crc16_ccitt(data: &[u8]) -> u16 {
     crc
 }
 
-/// Deriva el Preámbulo Dinámico (4B) y el Marcador EOF Dinámico (4B) para la época TRANSEC actual
-pub fn derive_dynamic_sync_and_eof(transec_key: &[u8; 32], epoch_slot: u64) -> ([u8; 4], [u8; 4]) {
+/// Deriva Dynamic Sync (4B) y Dynamic EOF (4B) vinculados a (transec_key, epoch_slot, salt_8)
+/// para que ningún paquete repita marcadores estáticos en el aire.
+pub fn derive_dynamic_sync_and_eof(
+    transec_key: &[u8; 32],
+    epoch_slot: u64,
+    salt_8: &[u8; 8],
+) -> ([u8; 4], [u8; 4]) {
     let mut mac_sync = <HmacSha384 as Mac>::new_from_slice(transec_key).unwrap();
-    mac_sync.update(b"HPQC-L2-DYNAMIC-SYNC-V114");
+    mac_sync.update(b"HPQC-L2-DYNAMIC-SYNC-V115");
     mac_sync.update(&epoch_slot.to_be_bytes());
+    mac_sync.update(salt_8);
     let d_sync = mac_sync.finalize().into_bytes();
 
     let mut mac_eof = <HmacSha384 as Mac>::new_from_slice(transec_key).unwrap();
-    mac_eof.update(b"HPQC-L2-DYNAMIC-EOF-V114");
+    mac_eof.update(b"HPQC-L2-DYNAMIC-EOF-V115");
     mac_eof.update(&epoch_slot.to_be_bytes());
+    mac_eof.update(salt_8);
     let d_eof = mac_eof.finalize().into_bytes();
 
     let mut sync = [0u8; 4];
@@ -84,42 +109,55 @@ pub fn derive_dynamic_sync_and_eof(transec_key: &[u8; 32], epoch_slot: u64) -> (
 #[derive(Zeroize, ZeroizeOnDrop)]
 pub struct UltraFrameL2Transceiver {
     transec_key: [u8; 32],
-    tx_root_key: [u8; 32],
-    rx_root_key: [u8; 32],
+    tx_chain_key: [u8; 32],
+    rx_chain_key: [u8; 32],
     tx_seq: u64,
-    rx_max_seq: u64,
-    rx_window_bitmap: u128,
+    rx_next_seq: u64,
+    rx_skipped: [SkippedFrameKeySlot; SKIP_SLOTS],
 }
 
 impl UltraFrameL2Transceiver {
     pub fn new(transec_key: [u8; 32], tx_root_key: [u8; 32], rx_root_key: [u8; 32]) -> Self {
         Self {
             transec_key,
-            tx_root_key,
-            rx_root_key,
+            tx_chain_key: tx_root_key,
+            rx_chain_key: rx_root_key,
             tx_seq: 1,
-            rx_max_seq: 0,
-            rx_window_bitmap: 0,
+            rx_next_seq: 1,
+            rx_skipped: [SkippedFrameKeySlot::default(); SKIP_SLOTS],
         }
     }
 
-    fn derive_frame_key(
-        root_key: &[u8; 32],
+    fn advance_chain_step(
+        chain_key: &[u8; 32],
+        seq: u64,
+    ) -> Result<([u8; 32], [u8; 32]), UltraFrameError> {
+        let hk = Hkdf::<Sha384>::new(Some(&seq.to_be_bytes()), chain_key);
+        let mut okm = [0u8; 64];
+        hk.expand(b"HPQC-ULTRA-L2-DESTRUCTIVE-RATCHET-V115", &mut okm)
+            .map_err(|_| UltraFrameError::HkdfError)?;
+        let mut msg_base_key = [0u8; 32];
+        let mut next_chain = [0u8; 32];
+        msg_base_key.copy_from_slice(&okm[..32]);
+        next_chain.copy_from_slice(&okm[32..64]);
+        okm.zeroize();
+        Ok((msg_base_key, next_chain))
+    }
+
+    fn bind_salt_to_frame_key(
+        msg_base_key: &[u8; 32],
         salt_8: &[u8; 8],
         seq: u64,
     ) -> Result<[u8; 32], UltraFrameError> {
         let mut info_salt = [0u8; 16];
         info_salt[..8].copy_from_slice(salt_8);
         info_salt[8..16].copy_from_slice(&seq.to_be_bytes());
-        let hk = Hkdf::<Sha384>::new(Some(&info_salt), root_key);
+        let hk = Hkdf::<Sha384>::new(Some(&info_salt), msg_base_key);
         let mut subkey = [0u8; 32];
-        hk.expand(b"HPQC-ULTRA-L2-FRAME-KEY", &mut subkey)
+        hk.expand(b"HPQC-ULTRA-L2-SALT-SUBKEY-V115", &mut subkey)
             .map_err(|_| UltraFrameError::HkdfError)?;
         Ok(subkey)
     }
-
-    /// Empaqueta una trama de Capa 2 con longitud variable oculta y relleno aleatorio.
-    /// `random_entropy_32` aporta 8B de sal, 4B de nonce, tamaño de padding variable y ruido de relleno.
     pub fn seal_ultra_frame(
         &mut self,
         epoch_slot: u64,
@@ -134,14 +172,19 @@ impl UltraFrameL2Transceiver {
         let seq = self.tx_seq;
         self.tx_seq = self.tx_seq.checked_add(1).ok_or_else(|| {
             self.transec_key.zeroize();
-            self.tx_root_key.zeroize();
-            self.rx_root_key.zeroize();
+            self.tx_chain_key.zeroize();
+            self.rx_chain_key.zeroize();
             UltraFrameError::SequenceOverflowWiped
         })?;
 
-        let (sync_4, eof_4) = derive_dynamic_sync_and_eof(&self.transec_key, epoch_slot);
+        let (mut msg_base_key, next_chain) = Self::advance_chain_step(&self.tx_chain_key, seq)?;
+        self.tx_chain_key.zeroize();
+        self.tx_chain_key = next_chain;
+
         let mut salt_8 = [0u8; 8];
         salt_8.copy_from_slice(&random_entropy_32[0..8]);
+        let (sync_4, eof_4) = derive_dynamic_sync_and_eof(&self.transec_key, epoch_slot, &salt_8);
+
         let mut nonce_tail_4 = [0u8; 4];
         nonce_tail_4.copy_from_slice(&random_entropy_32[8..12]);
 
@@ -171,7 +214,8 @@ impl UltraFrameL2Transceiver {
         out_buf[ULTRA_HEADER_LEN + 2..ULTRA_HEADER_LEN + 2 + plaintext.len()]
             .copy_from_slice(plaintext);
 
-        let mut subkey = Self::derive_frame_key(&self.tx_root_key, &salt_8, seq)?;
+        let mut subkey = Self::bind_salt_to_frame_key(&msg_base_key, &salt_8, seq)?;
+        msg_base_key.zeroize();
         let cipher = Aes256Gcm::new_from_slice(&subkey).map_err(|_| UltraFrameError::HkdfError)?;
         subkey.zeroize();
 
@@ -200,7 +244,8 @@ impl UltraFrameL2Transceiver {
 
         Ok(total_wire_len)
     }
-    /// Verifica en orden estricto de hardware: Longitud -> Dynamic Sync/EOF -> CRC-16 -> Ventana Anti-Replay -> Tag GCM
+
+    /// Validación en tiempo constante sin early-exit y tolerancia de frontera [epoch-1, epoch, epoch+1]
     pub fn open_ultra_frame<'a>(
         &mut self,
         epoch_slot: u64,
@@ -212,41 +257,38 @@ impl UltraFrameL2Transceiver {
             return Err(UltraFrameError::InvalidFrameBounds);
         }
 
-        let (exp_sync, exp_eof) = derive_dynamic_sync_and_eof(&self.transec_key, epoch_slot);
-        if wire_buf[0..4].ct_eq(&exp_sync).unwrap_u8() != 1 {
-            wire_buf.zeroize();
-            return Err(UltraFrameError::DynamicSyncMismatch);
-        }
-        if wire_buf[len - ULTRA_EOF_LEN..len].ct_eq(&exp_eof).unwrap_u8() != 1 {
-            wire_buf.zeroize();
-            return Err(UltraFrameError::DynamicEofMismatch);
-        }
+        let mut salt_8 = [0u8; 8];
+        salt_8.copy_from_slice(&wire_buf[4..12]);
 
         let crc_offset = len - ULTRA_EOF_LEN - ULTRA_CRC_LEN;
-        let expected_crc = compute_hw_crc16_ccitt(&wire_buf[0..crc_offset]);
-        let recv_crc = u16::from_be_bytes([wire_buf[crc_offset], wire_buf[crc_offset + 1]]);
-        if expected_crc != recv_crc {
+        let expected_crc = compute_hw_crc16_ccitt(&wire_buf[0..crc_offset]).to_be_bytes();
+        let crc_ok = wire_buf[crc_offset..crc_offset + ULTRA_CRC_LEN].ct_eq(&expected_crc);
+
+        let mut framing_ok = Choice::from(0u8);
+        for candidate_epoch in [
+            epoch_slot,
+            epoch_slot.saturating_sub(1),
+            epoch_slot.saturating_add(1),
+        ] {
+            let (exp_sync, exp_eof) =
+                derive_dynamic_sync_and_eof(&self.transec_key, candidate_epoch, &salt_8);
+            let sync_ok = wire_buf[0..4].ct_eq(&exp_sync);
+            let eof_ok = wire_buf[len - ULTRA_EOF_LEN..len].ct_eq(&exp_eof);
+            framing_ok |= sync_ok & eof_ok & crc_ok;
+        }
+
+        if framing_ok.unwrap_u8() != 1 {
             wire_buf.zeroize();
-            return Err(UltraFrameError::HardwareCrc16Corrupted);
+            return Err(UltraFrameError::DynamicSyncMismatch);
         }
 
         let mut seq_bytes = [0u8; 8];
         seq_bytes.copy_from_slice(&wire_buf[12..20]);
         let seq = u64::from_be_bytes(seq_bytes);
-        if seq == 0 || !self.check_replay_window(seq) {
+        if seq == 0 {
             wire_buf.zeroize();
             return Err(UltraFrameError::ReplayWindowViolation);
         }
-
-        let mut salt_8 = [0u8; 8];
-        salt_8.copy_from_slice(&wire_buf[4..12]);
-        let mut subkey = Self::derive_frame_key(&self.rx_root_key, &salt_8, seq)?;
-        let cipher = Aes256Gcm::new_from_slice(&subkey).map_err(|_| UltraFrameError::HkdfError)?;
-        subkey.zeroize();
-
-        let mut gcm_nonce = [0u8; 12];
-        gcm_nonce[0..8].copy_from_slice(&seq_bytes);
-        gcm_nonce[8..12].copy_from_slice(&wire_buf[20..24]);
 
         let tag_offset = crc_offset - ULTRA_TAG_LEN;
         let mut tag_bytes = [0u8; ULTRA_TAG_LEN];
@@ -254,6 +296,82 @@ impl UltraFrameL2Transceiver {
 
         let mut aad = [0u8; ULTRA_HEADER_LEN];
         aad.copy_from_slice(&wire_buf[0..ULTRA_HEADER_LEN]);
+
+        let mut gcm_nonce = [0u8; 12];
+        gcm_nonce[0..8].copy_from_slice(&seq_bytes);
+        gcm_nonce[8..12].copy_from_slice(&wire_buf[20..24]);
+
+        if seq < self.rx_next_seq {
+            let slot_idx = match self
+                .rx_skipped
+                .iter()
+                .position(|s| s.active && s.seq == seq)
+            {
+                Some(idx) => idx,
+                None => {
+                    wire_buf.zeroize();
+                    return Err(UltraFrameError::ReplayWindowViolation);
+                }
+            };
+
+            let mut subkey = Self::bind_salt_to_frame_key(&self.rx_skipped[slot_idx].key, &salt_8, seq)?;
+            let cipher = Aes256Gcm::new_from_slice(&subkey).map_err(|_| UltraFrameError::HkdfError)?;
+            subkey.zeroize();
+
+            if cipher
+                .decrypt_in_place_detached(
+                    Nonce::from_slice(&gcm_nonce),
+                    &aad,
+                    &mut wire_buf[ULTRA_HEADER_LEN..tag_offset],
+                    Tag::from_slice(&tag_bytes),
+                )
+                .is_err()
+            {
+                wire_buf.zeroize();
+                return Err(UltraFrameError::AuthenticationTagFailed);
+            }
+
+            let inner_len = tag_offset - ULTRA_HEADER_LEN;
+            let plain_len =
+                u16::from_be_bytes([wire_buf[ULTRA_HEADER_LEN], wire_buf[ULTRA_HEADER_LEN + 1]]) as usize;
+            if plain_len > ULTRA_MAX_PAYLOAD || 2 + plain_len > inner_len {
+                wire_buf.zeroize();
+                return Err(UltraFrameError::DecryptedLengthOutOfBounds);
+            }
+
+            // Destruir clave del paquete consumido (Forward Secrecy estricta)
+            self.rx_skipped[slot_idx].zeroize();
+            return Ok(&wire_buf[ULTRA_HEADER_LEN + 2..ULTRA_HEADER_LEN + 2 + plain_len]);
+        }
+
+        let skip = seq - self.rx_next_seq;
+        if skip > MAX_RATCHET_SKIP {
+            wire_buf.zeroize();
+            return Err(UltraFrameError::RatchetSkipExceeded);
+        }
+
+        let mut temp_chain = self.rx_chain_key;
+        for s in self.rx_next_seq..seq {
+            let (mut mk_s, next_c) = Self::advance_chain_step(&temp_chain, s)?;
+            let slot = (s as usize) % SKIP_SLOTS;
+            self.rx_skipped[slot].zeroize();
+            self.rx_skipped[slot] = SkippedFrameKeySlot {
+                active: true,
+                seq: s,
+                key: mk_s,
+            };
+            mk_s.zeroize();
+            temp_chain.zeroize();
+            temp_chain = next_c;
+        }
+
+        let (mut target_base_key, final_chain) = Self::advance_chain_step(&temp_chain, seq)?;
+        temp_chain.zeroize();
+
+        let mut subkey = Self::bind_salt_to_frame_key(&target_base_key, &salt_8, seq)?;
+        target_base_key.zeroize();
+        let cipher = Aes256Gcm::new_from_slice(&subkey).map_err(|_| UltraFrameError::HkdfError)?;
+        subkey.zeroize();
 
         if cipher
             .decrypt_in_place_detached(
@@ -276,35 +394,10 @@ impl UltraFrameL2Transceiver {
             return Err(UltraFrameError::DecryptedLengthOutOfBounds);
         }
 
-        self.commit_replay_window(seq);
+        self.rx_chain_key.zeroize();
+        self.rx_chain_key = final_chain;
+        self.rx_next_seq = seq + 1;
+
         Ok(&wire_buf[ULTRA_HEADER_LEN + 2..ULTRA_HEADER_LEN + 2 + plain_len])
-    }
-
-    fn check_replay_window(&self, seq: u64) -> bool {
-        if seq > self.rx_max_seq {
-            return true;
-        }
-        let diff = self.rx_max_seq - seq;
-        if diff >= 128 {
-            return false;
-        }
-        ((self.rx_window_bitmap >> diff) & 1) == 0
-    }
-
-    fn commit_replay_window(&mut self, seq: u64) {
-        if seq > self.rx_max_seq {
-            let shift = seq - self.rx_max_seq;
-            self.rx_window_bitmap = if shift >= 128 {
-                1
-            } else {
-                (self.rx_window_bitmap << shift) | 1
-            };
-            self.rx_max_seq = seq;
-        } else {
-            let diff = self.rx_max_seq - seq;
-            if diff < 128 {
-                self.rx_window_bitmap |= 1u128 << diff;
-            }
-        }
     }
 }

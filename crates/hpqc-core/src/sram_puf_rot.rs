@@ -4,6 +4,7 @@
 
 use hkdf::Hkdf;
 use sha2::{Digest, Sha384};
+use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 pub const PUF_RAW_BYTES: usize = 224; // 1792 bits físicos -> 256 bits lógicos (7:1 TMR Hamming)
@@ -117,19 +118,19 @@ impl SramPufHardwareRoot {
         // Compromiso criptográfico del Helper Data para detectar manipulación en Flash
         let mut hasher = Sha384::new();
         hasher.update(b"HPQC-PUF-HELPER-COMMIT-V114");
-        hasher.update(helper.helper_mask);
+        hasher.update(helper_mask);
         hasher.update(final_key);
         let digest = hasher.finalize();
+        let mut commitment_sha384 = [0u8; 48];
+        commitment_sha384.copy_from_slice(&digest);
 
-        if digest.as_slice().ct_eq(&helper.commitment_sha384).unwrap_u8() != 1 {
-            let mut zero_k = final_key;
-            zero_k.zeroize();
-            return Err(SramPufError::EnrollmentTampered);
-        }
+        codeword.zeroize();
+        factory_rng_32.zeroize();
 
-        Ok(Self {
-            silicon_derived_key: final_key,
-        })
+        Ok((
+            Self {
+                silicon_derived_key: final_key,
+            },
             SramPufHelperData {
                 helper_mask,
                 commitment_sha384,
@@ -161,11 +162,7 @@ impl SramPufHardwareRoot {
         hasher.update(final_key);
         let digest = hasher.finalize();
 
-        let mut valid = true;
-        for i in 0..48 {
-            valid &= digest[i] == helper.commitment_sha384[i];
-        }
-        if !valid {
+        if digest.as_slice().ct_eq(&helper.commitment_sha384).unwrap_u8() != 1 {
             let mut zero_k = final_key;
             zero_k.zeroize();
             return Err(SramPufError::EnrollmentTampered);
