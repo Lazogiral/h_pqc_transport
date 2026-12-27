@@ -1,8 +1,8 @@
-# Catálogo Maestro de Fórmulas Matemáticas y Teoremas Formales (`HPQC-NEXUS V116.0.0`)
+# Catálogo Maestro de Fórmulas Matemáticas y Teoremas Formales (`HPQC-NEXUS V117.0.0`)
 
-Este documento reúne las **146 fórmulas matemáticas exactas** demostradas formalmente en **Lean 4** (`0` axiomas personalizados, `0` huecos `sorry`), junto con las demostraciones complementarias en **Microsoft Z3** y **Cálculo Exponencial/Matricial**.
+Este documento reúne las **150 fórmulas matemáticas exactas** demostradas formalmente en **Lean 4** (`0` axiomas personalizados, `0` huecos `sorry`), junto con las demostraciones complementarias en **Microsoft Z3** y **Cálculo Exponencial/Matricial**.
 
-## 1. Los 146 Teoremas Formales en Lean 4 (`lean_proofs/HpqcNexusSpec.lean`)
+## 1. Los 150 Teoremas Formales en Lean 4 (`lean_proofs/HpqcNexusSpec.lean`)
 
 | # | Nombre del Teorema | Fórmula Matemática / Enunciado Formal | Táctica de Demostración | Categoría |
 | :--- | :--- | :--- | :--- | :--- |
