@@ -252,7 +252,7 @@ checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
 name = "h_pqc_transport"
-version = "114.0.0"
+version = "115.0.0"
 dependencies = [
  "argon2",
  "ed25519-dalek",
@@ -269,7 +269,7 @@ dependencies = [
 
 [[package]]
 name = "h_pqc_transport-fuzz"
-version = "114.0.0"
+version = "115.0.0"
 dependencies = [
  "h_pqc_transport",
  "libfuzzer-sys",
