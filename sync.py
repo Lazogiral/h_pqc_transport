@@ -25,7 +25,7 @@ core_tests = count_tests_in("crates/hpqc-core/src") + count_tests_in("crates/hpq
 workspace_tests = count_tests_in("src") + count_tests_in("tests")
 real_tests = core_tests + workspace_tests
 
-# 3. Actualizar version y contadores en todos los archivos del proyecto
+# 3. Actualizar version y contadores en todos los archivos del proyecto (sin tocar .github/workflows)
 targets = [
     "Cargo.toml", "crates/hpqc-core/Cargo.toml", "fuzz/Cargo.toml", "README.md",
     "PROTOCOL_SPECIFICATION_RFC.md", "SECURITY_ASSURANCE_DOSSIER.md",
@@ -36,7 +36,6 @@ targets = [
     "deploy_tactical_node.sh", "build_polymorphic_binary.sh",
     "hardened_zero_nand_mount.sh", "vendor_lockdown_sbom.sh",
     "setup_local_fpga_host.ps1", "setup_local_fpga_host.sh",
-    ".github/workflows/security_assurance_gate.yml",
 ]
 for f in targets:
     p = pathlib.Path(f)
@@ -58,10 +57,8 @@ for f in targets:
             f'`{core_tests}` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core`',
             txt,
         )
-        # Sincronizar etiquetas descriptivas en el workflow de GitHub Actions y dossier
-        txt = re.sub(r'Verify All \d+ Formal Theorems in Lean 4', f'Verify All {real_theorems} Formal Theorems in Lean 4', txt)
-        txt = re.sub(r'Run Embedded Silicon Core Chaos & PQC KEM Audits \(\d+/\d+\)', f'Run Embedded Silicon Core Chaos & PQC KEM Audits ({core_tests}/{core_tests})', txt)
-        txt = re.sub(r'Run Full Transport, Electronic Warfare & Red Team Audits \(\d+/\d+\)', f'Run Full Transport, Electronic Warfare & Red Team Audits ({workspace_tests}/{workspace_tests})', txt)
+        txt = re.sub(r'\b\d+ pruebas de seguridad criptográfica', f'{workspace_tests} pruebas de seguridad criptográfica', txt)
+        txt = re.sub(r'\b\d+ pruebas distribuidas en 6 suites', f'{workspace_tests} pruebas distribuidas en 6 suites', txt)
         txt = re.sub(r'Suite Automatizada Total:\*\* `\d+/\d+` pruebas', f'Suite Automatizada Total:** `{real_tests}/{real_tests}` pruebas', txt)
         txt = re.sub(r'Demostraciones Formales en Lean 4:\*\* `\d+/\d+` teoremas', f'Demostraciones Formales en Lean 4:** `{real_theorems}/{real_theorems}` teoremas', txt)
         p.write_text(txt, encoding="utf-8")
