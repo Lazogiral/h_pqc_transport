@@ -620,3 +620,47 @@ fn test_v123_20_lpi_multiband_guardian_evades_jamming_and_holds_emcon_under_tota
     assert_eq!(dtn.pending_count(), 1);
 }
 
+#[test]
+fn test_v124_21_offgrid_survival_governor_operates_without_mains_electricity() {
+    use h_pqc_transport::lpi_multiband_guardian::PhysicalMediumBand;
+    use h_pqc_transport::survival_power_grid::{
+        EnergyAutonomyTier, OffGridSurvivalGovernor, PowerSourceTelemetry,
+    };
+
+    let mut gov = OffGridSurvivalGovernor::new();
+
+    // 1. Apagón de red eléctrica: batería al 12%, sin sol de noche -> Hibernación profunda con ráfaga cada 5 min
+    let night_blackout = PowerSourceTelemetry {
+        battery_soc_pct: 12,
+        solar_harvest_mw: 0,
+        hand_crank_or_thermo_mw: 0,
+        ambient_temp_c: 5,
+    };
+    let s1 = gov.evaluate_autonomy_schedule(&night_blackout);
+    assert_eq!(s1.tier, EnergyAutonomyTier::DeepSleepBeaconBurst);
+    assert_eq!(s1.preferred_band, PhysicalMediumBand::Uhf433MhzLongRange);
+    assert_eq!(s1.wake_interval_secs, 300);
+    assert!(!s1.allow_heavy_pqc_rekey);
+
+    // 2. Operador acciona dinamo manual o panel solar amanece (600 mW) -> recupera operación táctica/nominal
+    let crank_recovery = PowerSourceTelemetry {
+        battery_soc_pct: 12,
+        solar_harvest_mw: 0,
+        hand_crank_or_thermo_mw: 600,
+        ambient_temp_c: 8,
+    };
+    let s2 = gov.evaluate_autonomy_schedule(&crank_recovery);
+    assert_eq!(s2.tier, EnergyAutonomyTier::NominalSolarActive);
+    assert!(s2.allow_heavy_pqc_rekey);
+
+    // 3. Batería agotada (< 5%) sin generación externa -> purga volátil antes del apagón total
+    let critical_empty = PowerSourceTelemetry {
+        battery_soc_pct: 3,
+        solar_harvest_mw: 0,
+        hand_crank_or_thermo_mw: 0,
+        ambient_temp_c: 0,
+    };
+    let s3 = gov.evaluate_autonomy_schedule(&critical_empty);
+    assert_eq!(s3.tier, EnergyAutonomyTier::CriticalPreBlackoutVault);
+    assert!(s3.flush_and_zeroize_ram_now);
+}

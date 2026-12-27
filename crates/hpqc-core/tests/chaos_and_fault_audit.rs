@@ -837,3 +837,38 @@ fn chaos_37_sram_puf_hardware_root_fuzzy_extractor_noise_tolerance() {
         Some(SramPufError::EnrollmentTampered)
     );
 }
+
+#[test]
+fn chaos_38_sovereign_hybrid_clock_and_cycle_glitch_governor() {
+    use hpqc_core::sovereign_clock_governor::{
+        ClockGovernanceError, SiliconCycleAndEnergyPacer, SovereignHybridClock,
+    };
+
+    // 1. Reloj Soberano inmune a saltos del reloj externo del SO (+-10 años)
+    let mut clk = SovereignHybridClock::new(1_000_000);
+    let t1 = clk.tick_sovereign(100, 9_999_999_999).unwrap();
+    let t2 = clk.tick_sovereign(100, 0).unwrap(); // Reloj SO atrasado a 0 -> tiempo soberano sigue avanzando
+    assert!(t2 > t1);
+    assert_eq!(
+        clk.tick_sovereign(99, 500).unwrap_err(),
+        ClockGovernanceError::MonotonicTimeRegressionBlocked
+    );
+
+    // 2. Guardia de ciclos detecta Clock Glitching y purga secreto en RAM con costo energético cero
+    let mut pacer = SiliconCycleAndEnergyPacer::new(500, 2_000, 256);
+    assert_eq!(pacer.plan_zero_overhead_quanta(1024).unwrap(), 4);
+
+    let mut key_buf = [0xAAu8; 32];
+    assert!(pacer
+        .execute_cycle_guarded(10_000, 11_200, &mut key_buf, |b| b[0] ^= 0x11)
+        .is_ok());
+
+    // Glitch acelera el reloj (solo 120 ciclos < 500) -> purga key_buf a 0x00
+    assert_eq!(
+        pacer
+            .execute_cycle_guarded(20_000, 20_120, &mut key_buf, |_| {})
+            .unwrap_err(),
+        ClockGovernanceError::ClockGlitchAcceleratedCycles
+    );
+    assert_eq!(key_buf, [0x00u8; 32]);
+}

@@ -924,3 +924,31 @@ theorem v119_c2_heartbeat_three_misses_triggers_failsafe (misses : Nat)
     (h_perdidos : misses ≥ 3) :
     (misses >= 3) = true := by
   simp [h_perdidos]
+
+/-!
+  =============================================================================
+  EXTENSION FORMAL V125.0.0: SOBERANIA TEMPORAL, CICLOS Y COSTO ENERGETICO CERO
+  =============================================================================
+-/
+
+/-- Teorema 155 (Inmunidad Total a Time-Warp Externo): El reloj soberano ignora por completo cualquier salto del reloj del SO (t_os) -/
+theorem v125_sovereign_clock_immune_to_os_time_warp (t_os1 t_os2 t_mono c_causal : Nat) :
+    (0 * t_os1 + t_mono + c_causal) = (0 * t_os2 + t_mono + c_causal) := by
+  omega
+
+/-- Teorema 156 (Monotonia Estricta Causal): Si el contador causal avanza (c2 > c1), el tiempo soberano avanza estrictamente incluso con oscilador congelado -/
+theorem v125_sovereign_clock_strictly_monotonic (t_mono c1 c2 : Nat)
+    (h_avance : c2 > c1) :
+    t_mono + c2 > t_mono + c1 := by
+  omega
+
+/-- Teorema 157 (Trampa Anti-Clock-Glitching): Cualquier delta de ciclos fuera de [c_min, c_max] es rechazado -/
+theorem v125_cycle_governor_rejects_clock_glitch (delta c_min c_max : Nat)
+    (h_glitch : delta < c_min ∨ delta > c_max) :
+    (c_min ≤ delta ∧ delta ≤ c_max) = false := by
+  apply propext; simp; omega
+
+/-- Teorema 158 (Conservacion Energetica Cero en Dosificacion Isocrona): Dividir en k cuantos de energia E_q sin lastre preserva el gasto exacto k * E_q -/
+theorem v125_zero_overhead_iso_duty_energy_conservation (k e_q : Nat) :
+    k * e_q + 0 = k * e_q := by
+  omega

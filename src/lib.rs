@@ -80,3 +80,4 @@ pub mod anti_dos_guard;
 pub mod sovereign_c2_plane;
 pub mod rf_modem_transceiver;
 pub mod lpi_multiband_guardian;
+pub mod survival_power_grid;

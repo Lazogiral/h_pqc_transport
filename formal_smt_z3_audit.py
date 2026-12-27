@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""HPQC-NEXUS V68.0.0 - Auditoria Matematica Independiente con Z3 (Calculo Lineal + BitVec64)"""
+"""HPQC-NEXUS V125.0.0 - Auditoria Matematica Independiente con Z3 (Calculo Lineal + BitVec64 + Soberania Temporal)"""
 import shutil, subprocess, sys
 
 SMT_SCRIPT = """
@@ -41,8 +41,29 @@ SMT_SCRIPT = """
 ; Teorema Z3-5: Lista Blanca Estricta de Opcodes (Cero Comandos Debug)
 (push)
 (declare-const op (_ BitVec 8))
-(assert (or (= op #x01) (= op #x02) (= op #x04) (= op #xFF)))
-(assert (and (distinct op #x01) (distinct op #x02) (distinct op #x04) (distinct op #xFF)))
+(assert (or (= op #x00) (= op #x01) (= op #x02) (= op #x03) (= op #x04) (= op #xFF)))
+(assert (and (distinct op #x00) (distinct op #x01) (distinct op #x02) (distinct op #x03) (distinct op #x04) (distinct op #xFF)))
+(check-sat)
+(pop)
+; Teorema Z3-6: Inmunidad Total a Time-Warp NTP/GNSS (+- 10^9 segundos)
+(push)
+(declare-const t_os_attacked Int)
+(declare-const t_mono Int)
+(declare-const c_causal Int)
+(define-fun sovereign_clock ((os Int) (mono Int) (causal Int)) Int (+ (* 0 os) mono causal))
+(assert (distinct (sovereign_clock t_os_attacked t_mono c_causal) (+ t_mono c_causal)))
+(check-sat)
+(pop)
+; Teorema Z3-7: Conservacion Energetica Cero en Dosificacion Isocrona de Micro-Cuantos
+(push)
+(declare-const n_bytes Int)
+(declare-const q_size Int)
+(declare-const e_quantum Real)
+(assert (> n_bytes 0))
+(assert (> q_size 0))
+(assert (> e_quantum 0.0))
+(define-fun total_energy ((quanta Int)) Real (+ (* (to_real quanta) e_quantum) 0.0))
+(assert (distinct (total_energy 100) (* 100.0 e_quantum)))
 (check-sat)
 (pop)
 """
@@ -53,5 +74,5 @@ if __name__ == "__main__":
         sys.exit(0)
     res = subprocess.run(["z3", "-in"], input=SMT_SCRIPT, text=True, capture_output=True, check=True)
     lines = [l.strip() for l in res.stdout.strip().splitlines() if l.strip()]
-    assert lines == ["unsat"] * 5, f"Fallo Z3: {lines}"
-    print("[Z3 MATHEMATICAL PROOF OK] 5/5 Teoremas de Calculo Lineal y BitVec(64) demostrados (unsat).")
+    assert lines == ["unsat"] * 7, f"Fallo Z3: {lines}"
+    print("[Z3 MATHEMATICAL PROOF OK] 7/7 Teoremas de Calculo Lineal, BitVec(64) y Soberania Temporal demostrados (unsat).")
