@@ -45,7 +45,6 @@ impl HybridNodeIdentity {
         let mldsa_pk_bytes = mldsa_pk.as_bytes().to_vec();
         let mldsa_sk_locked = PinnedSecretBox::from_slice(mldsa_sk.as_bytes());
 
-        // Borrado volátil inmediato del SecretKey temporal en pila
         let len = core::mem::size_of_val(&mldsa_sk);
         let ptr = (&mut mldsa_sk as *mut mldsa87::SecretKey) as *mut u8;
         unsafe {
@@ -112,7 +111,6 @@ impl HybridNodeIdentity {
             mldsa_sig,
         }
     }
-
     pub fn verify_transcript(
         remote_ed25519_pk: &[u8],
         remote_mldsa_pk: &[u8],
@@ -141,6 +139,7 @@ impl HybridNodeIdentity {
 
         mldsa87::verify_detached_signature(&pq_sig, bound_transcript, &pq_pk).is_ok()
     }
+
     pub fn compute_node_id(ed25519_pk: &[u8], mldsa_pk: &[u8]) -> [u8; 48] {
         use ring::digest::{Context, SHA384};
         let mut ctx = Context::new(&SHA384);
@@ -157,7 +156,6 @@ impl HybridNodeIdentity {
         Self::compute_node_id(&self.ed25519_pk_bytes, &self.mldsa_pk_bytes)
     }
 
-    /// Exporta PKCS#8 de Ed25519 y SecretKey de ML-DSA-87 desde la página bloqueada hacia Zeroizing
     pub fn export_pkcs8_and_pqc(&self) -> Result<(Zeroizing<Vec<u8>>, Zeroizing<Vec<u8>>), &'static str> {
         let pkcs8_doc = self
             .ed25519_sk
@@ -249,7 +247,7 @@ impl HybridNodeIdentity {
             mldsa_pk_bytes,
         })
     }
-
+}
 pub struct HybridInitiatorSession {
     x25519_sk: Option<EphemeralPrivateKey>,
     mlkem_sk_locked: PinnedSecretBox,
@@ -294,7 +292,8 @@ impl HybridInitiatorSession {
             &remote_x25519,
 
             |ss| Zeroizing::new(ss.to_vec()),
-        ).map_err(|_| "ERR_X25519_AGREEMENT")?;
+        )
+        .map_err(|_| "ERR_X25519_AGREEMENT")?;
 
         let ct = mlkem1024::Ciphertext::from_bytes(mlkem_ciphertext)
             .map_err(|_| "ERR_MLKEM_INVALID_CIPHERTEXT")?;
@@ -334,7 +333,8 @@ impl HybridResponderSession {
             &remote_x25519,
 
             |ss| Zeroizing::new(ss.to_vec()),
-        ).map_err(|_| "ERR_X25519_AGREEMENT")?;
+        )
+        .map_err(|_| "ERR_X25519_AGREEMENT")?;
 
         let pk_pqc = mlkem1024::PublicKey::from_bytes(initiator_mlkem_pk)
             .map_err(|_| "ERR_MLKEM_INVALID_PUBKEY")?;
