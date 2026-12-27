@@ -205,6 +205,7 @@ fn open_inner_992(engine: &mut AeadEngine, inner_992: &[u8; OBFUSCATED_INNER_MTU
 #[tokio::main]
 async fn main() {
     std::panic::set_hook(Box::new(|_| {
+        let _ = h_pqc_transport::perimeter_lockdown::enforce_process_perimeter_locks();
         core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
         std::process::abort();
     }));
@@ -297,11 +298,12 @@ async fn main() {
             let next_hop: SocketAddr = args.get(6).unwrap().parse().expect("next_hop ip:port invalido");
             let transec_seed = derive_transec_seed(args.get(7).unwrap());
 
-            let local_id = load_identity_smart(id_file, pass);
-            let obf = WireObfuscator::new(*transec_seed);
-            let mut router = TacticalMeshRouter::new_with_mesh_key(
-                local_id.node_id(),
-                derive_mesh_hop_key(&transec_seed),
+            let id_file_owned = id_file.to_string();
+            let pass_owned = pass.to_string();
+            let local_id = Arc::new(
+                tokio::task::spawn_blocking(move || load_identity_smart(&id_file_owned, &pass_owned))
+                    .await
+                    .expect("Fallo hilo spawn_blocking cargando identidad"),
             );
 
             let sock = UdpSocket::bind(bind_str).await.expect("No se pudo abrir socket mesh-relay");
@@ -765,16 +767,30 @@ async fn main() {
                     continue;
                 }
                 if let Some(file_path) = trimmed.strip_prefix("/enviar ") {
-                    let path = Path::new(file_path.trim());
-                    let Ok(bytes) = fs::read(path) else {
-                        println!("[ERROR] No se pudo leer el archivo: {}", file_path);
-                        continue;
+                    let trimmed_path = file_path.trim().to_string();
+                    let read_res = tokio::task::spawn_blocking(move || {
+                        let path = Path::new(&trimmed_path);
+                        let bytes = fs::read(path).map_err(|_| "No se pudo leer el archivo")?;
+                        if bytes.len() > 2 * 1024 * 1024 {
+                            return Err("Archivo excede limite operativo de 2 MiB en flujo isocrono");
+                        }
+                        let fname = path
+                            .file_name()
+                            .map(|s| s.to_string_lossy().to_string())
+                            .unwrap_or_else(|| "archivo.bin".to_string());
+                        Ok((fname, bytes))
+                    })
+                    .await
+                    .unwrap_or(Err("Fallo interno leyendo archivo"));
+
+                    let (fname, bytes) = match read_res {
+                        Ok(pair) => pair,
+                        Err(msg) => {
+                            println!("[ERROR] {}: {}", msg, file_path);
+                            continue;
+                        }
                     };
-                    if bytes.len() > 2 * 1024 * 1024 {
-                        println!("[ERROR] Archivo excede limite tactico de 2 MiB en flujo isocrono.");
-                        continue;
-                    }
-                    let fname = path.file_name().unwrap().to_string_lossy().to_string();
+
                     let mut start_msg = vec![CTRL_APP_DATA, APP_FILE_START];
                     start_msg.extend_from_slice(fname.as_bytes());
                     tx_queue.lock().await.push_back(start_msg);
