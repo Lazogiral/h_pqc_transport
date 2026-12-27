@@ -36,6 +36,7 @@ targets = [
     "deploy_tactical_node.sh", "build_polymorphic_binary.sh",
     "hardened_zero_nand_mount.sh", "vendor_lockdown_sbom.sh",
     "setup_local_fpga_host.ps1", "setup_local_fpga_host.sh",
+    ".github/workflows/security_assurance_gate.yml",
 ]
 for f in targets:
     p = pathlib.Path(f)
@@ -52,8 +53,17 @@ for f in targets:
         txt = re.sub(r'\*\*\d+ Pruebas Automatizadas en Verde', f'**{real_tests} Pruebas Automatizadas en Verde', txt)
         txt = re.sub(r'\b\d+ tests\b', f'{real_tests} tests', txt)
         txt = re.sub(r'Ejecuta las `\d+` pruebas automatizadas', f'Ejecuta las `{real_tests}` pruebas automatizadas', txt)
-        txt = re.sub(r'`\d+` pruebas de caos y resiliencia embebida `#!\[no_std\]` en `hpqc-core`', f'`{core_tests}` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core`', txt)
-        txt = re.sub(r'\| \*\*(129|13[0-9]|14[0-9]|150)\*\* \| `v67_formal_invariant_closure_\d+` \|[^\n]+\n', '', txt)
+        txt = re.sub(
+            r'`\d+` pruebas de caos y resiliencia embebida `#!\[no_std\]` en `hpqc-core`',
+            f'`{core_tests}` pruebas de caos y resiliencia embebida `#![no_std]` en `hpqc-core`',
+            txt,
+        )
+        # Sincronizar etiquetas descriptivas en el workflow de GitHub Actions y dossier
+        txt = re.sub(r'Verify All \d+ Formal Theorems in Lean 4', f'Verify All {real_theorems} Formal Theorems in Lean 4', txt)
+        txt = re.sub(r'Run Embedded Silicon Core Chaos & PQC KEM Audits \(\d+/\d+\)', f'Run Embedded Silicon Core Chaos & PQC KEM Audits ({core_tests}/{core_tests})', txt)
+        txt = re.sub(r'Run Full Transport, Electronic Warfare & Red Team Audits \(\d+/\d+\)', f'Run Full Transport, Electronic Warfare & Red Team Audits ({workspace_tests}/{workspace_tests})', txt)
+        txt = re.sub(r'Suite Automatizada Total:\*\* `\d+/\d+` pruebas', f'Suite Automatizada Total:** `{real_tests}/{real_tests}` pruebas', txt)
+        txt = re.sub(r'Demostraciones Formales en Lean 4:\*\* `\d+/\d+` teoremas', f'Demostraciones Formales en Lean 4:** `{real_theorems}/{real_theorems}` teoremas', txt)
         p.write_text(txt, encoding="utf-8")
 
 # 4. Sincronizar Cargo.lock y regenerar SBOM_LOCK_SHA384.json

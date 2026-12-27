@@ -17,6 +17,7 @@ rand_core = "0.6.4"
 argon2 = "0.5.3"
 tokio = { version = "1.41.1", features = ["full"] }
 libc = "0.2.164"
+hpqc-core = { path = "crates/hpqc-core" }
 
 [dev-dependencies]
 hpqc-core = { path = "crates/hpqc-core" }

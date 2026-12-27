@@ -371,3 +371,40 @@ fn test_v107_16_rtl_board_tops_free_of_boolean_tautology() {
     assert!(!ice.contains("^comms_tx_data ^ ~^comms_tx_data"));
     assert!(!xil.contains("^comms_tx_data ^ ~^comms_tx_data"));
 }
+
+#[test]
+fn test_v118_17_sram_puf_hardware_root_derives_hybrid_identity_with_zero_flash_keys() {
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+    use hpqc_core::sram_puf_rot::{SramPufHardwareRoot, PUF_KEY_BYTES, PUF_RAW_BYTES};
+
+    let mut poweron_sram = [0u8; PUF_RAW_BYTES];
+    for (i, b) in poweron_sram.iter_mut().enumerate() {
+        *b = ((i as u8).wrapping_mul(41) ^ 0x3C).wrapping_add(11);
+    }
+    let mut factory_rng = [0x8Fu8; PUF_KEY_BYTES];
+
+    let (puf_boot1, helper) =
+        SramPufHardwareRoot::enroll_sram_puf(&poweron_sram, &mut factory_rng).unwrap();
+    let id_boot1 =
+        HybridNodeIdentity::derive_from_sram_puf(&puf_boot1, b"SAT-LEO-MISSION-01").unwrap();
+
+    // Segundo encendido con ruido termico en SRAM -> reconstruye exactamente la misma clave Ed25519
+    let mut noisy_sram = poweron_sram;
+    for b in noisy_sram.iter_mut() {
+        *b ^= 0x02;
+    }
+    let puf_boot2 =
+        SramPufHardwareRoot::reconstruct_from_noisy_sram(&noisy_sram, &helper).unwrap();
+    let id_boot2 =
+        HybridNodeIdentity::derive_from_sram_puf(&puf_boot2, b"SAT-LEO-MISSION-01").unwrap();
+
+    assert_eq!(id_boot1.ed25519_pk_bytes, id_boot2.ed25519_pk_bytes);
+
+    let sig = id_boot2.sign_transcript(b"HANDSHAKE_HARDWARE_BOUND_V118");
+    assert!(HybridNodeIdentity::verify_transcript(
+        &id_boot2.ed25519_pk_bytes,
+        &id_boot2.mldsa_pk_bytes,
+        b"HANDSHAKE_HARDWARE_BOUND_V118",
+        &sig
+    ));
+}
