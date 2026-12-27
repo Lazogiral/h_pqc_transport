@@ -516,3 +516,107 @@ fn test_v119_18_sovereign_c2_four_silos_two_phase_auth_and_platform_failsafe() {
         PlatformFailSafeAction::SatelliteSolarSafeModeHold
     );
 }
+
+#[test]
+fn test_v122_19_raw_rf_layer2_transceiver_zero_tcpip_fhss_and_silent_fec() {
+    use h_pqc_transport::rf_modem_transceiver::RawRfLayer2Transceiver;
+
+    let transec = [0x44u8; 32];
+    let k_a2b = [0x11u8; 32];
+    let k_b2a = [0x22u8; 32];
+
+    // Banda ISM 915 MHz (915,000 kHz, 128 canales ortogonales)
+    let mut node_a =
+        RawRfLayer2Transceiver::open_rf_link("sim-rf-a", transec, k_a2b, k_b2a, 915_000, 128)
+            .unwrap();
+    let mut node_b =
+        RawRfLayer2Transceiver::open_rf_link("sim-rf-b", transec, k_b2a, k_a2b, 915_000, 128)
+            .unwrap();
+
+    // 1. Transmision punto a punto sin IP en ranura FHSS 42
+    let (freq_tx, wire_len) = node_a
+        .transmit_ultra_l2_frame(Some(42), b"TELEMETRIA_CAPA2_RADIO_CRUDA_SIN_IP")
+        .unwrap();
+    assert!((80..=528).contains(&wire_len));
+    assert_eq!(node_a.transfer_simulated_air_to(&mut node_b), 1);
+
+    let (freq_rx, recovered) = node_b.receive_ultra_l2_frame(Some(42)).unwrap();
+    assert_eq!(freq_tx, freq_rx);
+    assert_eq!(&*recovered, b"TELEMETRIA_CAPA2_RADIO_CRUDA_SIN_IP");
+
+    // 2. Rafaga EMCON silenciosa 2-de-4 (4 tramas emitidas sin NACK)
+    node_a
+        .transmit_emcon_silent_fec_burst(Some(43), b"ORDEN_EMCON_SILENCIOSA_OK!")
+        .unwrap();
+    assert_eq!(node_a.transfer_simulated_air_to(&mut node_b), 4);
+}
+
+#[test]
+fn test_v123_20_lpi_multiband_guardian_evades_jamming_and_holds_emcon_under_total_saturation() {
+    use h_pqc_transport::blackout_dtn_buffer::BlackoutDtnVault;
+    use h_pqc_transport::lpi_multiband_guardian::{
+        BandTelemetrySample, MultiBandLpiGuardian, PhysicalMediumBand,
+    };
+
+    let mut guardian = MultiBandLpiGuardian::new([0x88u8; 32]);
+    let mut dtn = BlackoutDtnVault::new().unwrap();
+
+    // Escenario 1: Banda 915 MHz bajo jamming severo (-60 dBm, 80% perdida); Banda 433 MHz limpia con buen SNR
+    let telemetry_partial_jam = [
+        BandTelemetrySample {
+            band: PhysicalMediumBand::Ism915MhzChirpSpread,
+            noise_floor_dbm: -60,
+            packet_loss_pct: 80,
+            observed_snr_db: -5,
+        },
+        BandTelemetrySample {
+            band: PhysicalMediumBand::Uhf433MhzLongRange,
+            noise_floor_dbm: -118,
+            packet_loss_pct: 2,
+            observed_snr_db: 20,
+        },
+    ];
+
+    let dir1 = guardian
+        .select_stealth_channel_or_emcon_hold(
+            10,
+            &telemetry_partial_jam,
+            200,
+            b"ORDEN_LPI_SIGILOSA",
+            &mut dtn,
+        )
+        .unwrap();
+    assert_eq!(dir1.selected_band, PhysicalMediumBand::Uhf433MhzLongRange);
+    assert_eq!(dir1.tx_power_mw, 1); // Potencia minima LPI (1 mW)
+    assert!(!dir1.emcon_hold_in_dtn);
+
+    // Escenario 2: Saturacion total en todas las bandas -> silencio absoluto (0 mW) + cola DTN
+    let telemetry_total_blackout = [
+        BandTelemetrySample {
+            band: PhysicalMediumBand::Ism915MhzChirpSpread,
+            noise_floor_dbm: -50,
+            packet_loss_pct: 95,
+            observed_snr_db: -12,
+        },
+        BandTelemetrySample {
+            band: PhysicalMediumBand::Uhf433MhzLongRange,
+            noise_floor_dbm: -55,
+            packet_loss_pct: 90,
+            observed_snr_db: -10,
+        },
+    ];
+
+    let dir2 = guardian
+        .select_stealth_channel_or_emcon_hold(
+            11,
+            &telemetry_total_blackout,
+            255,
+            b"TELEMETRIA_RESGUARDADA_EN_APAGON",
+            &mut dtn,
+        )
+        .unwrap();
+    assert_eq!(dir2.tx_power_mw, 0);
+    assert!(dir2.emcon_hold_in_dtn);
+    assert_eq!(dtn.pending_count(), 1);
+}
+
