@@ -1,4 +1,4 @@
-//! Transceptor de Radio Cruda Capa 2 sin TCP/IP (HPQC-NEXUS V122.0.0)
+//! Transceptor de Radio Cruda Capa 2 sin TCP/IP (HPQC-NEXUS V125.0.0)
 //! Integra Nexus-L2-UltraFrame + Salto de Frecuencia FHSS + FEC Silencioso 2-de-4
 //! sobre modems RF serie (LoRa/FSK UART) o tuberias SDR (GNU Radio), sin pila IP.
 
@@ -11,7 +11,7 @@ use ring::rand::{SecureRandom, SystemRandom};
 use std::collections::VecDeque;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use zeroize::Zeroizing;
 
 const SLIP_END: u8 = 0xC0;
@@ -34,6 +34,8 @@ pub struct RawRfLayer2Transceiver {
     l2_core: UltraFrameL2Transceiver,
     fhss_hopper: PqcFhssFrequencyHopper,
     backend: RfPhysicalBackend,
+    calibrated_base_slot: u64,
+    calibrated_at: Instant,
     pub port_name: String,
     pub epoch_step_secs: u64,
     pub frames_transmitted: u64,
@@ -51,6 +53,13 @@ impl RawRfLayer2Transceiver {
     ) -> Result<Self, &'static str> {
         let l2_core = UltraFrameL2Transceiver::new(transec_key, tx_root_key, rx_root_key);
         let fhss_hopper = PqcFhssFrequencyHopper::new(transec_key, base_freq_khz, num_channels);
+        let epoch_step_secs = 30u64;
+        let calibrated_base_slot = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs()
+            / epoch_step_secs;
+        let calibrated_at = Instant::now();
 
         if port_path.contains("sim") || port_path.contains("mock") {
             return Ok(Self {
@@ -60,8 +69,10 @@ impl RawRfLayer2Transceiver {
                     tx_air_queue: VecDeque::new(),
                     rx_air_queue: VecDeque::new(),
                 },
+                calibrated_base_slot,
+                calibrated_at,
                 port_name: port_path.to_string(),
-                epoch_step_secs: 30,
+                epoch_step_secs,
                 frames_transmitted: 0,
                 frames_received: 0,
             });
@@ -99,8 +110,10 @@ impl RawRfLayer2Transceiver {
                 l2_core,
                 fhss_hopper,
                 backend: RfPhysicalBackend::UnixSerialModem(file),
+                calibrated_base_slot,
+                calibrated_at,
                 port_name: port_path.to_string(),
-                epoch_step_secs: 30,
+                epoch_step_secs,
                 frames_transmitted: 0,
                 frames_received: 0,
             });
@@ -125,8 +138,10 @@ impl RawRfLayer2Transceiver {
                 l2_core,
                 fhss_hopper,
                 backend: RfPhysicalBackend::WindowsSerialModem(file),
+                calibrated_base_slot,
+                calibrated_at,
                 port_name: port_path.to_string(),
-                epoch_step_secs: 30,
+                epoch_step_secs,
                 frames_transmitted: 0,
                 frames_received: 0,
             });
@@ -145,6 +160,7 @@ impl RawRfLayer2Transceiver {
         let slot = slot_override.unwrap_or_else(|| self.current_epoch_slot());
         self.fhss_hopper.channel_freq_khz_for_slot(slot)
     }
+
     fn slip_encode_frame(raw_l2: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(raw_l2.len() + 16);
         out.push(SLIP_END);
