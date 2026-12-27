@@ -253,7 +253,7 @@ impl SovereignC2Controller {
         }
     }
 
-     /// Paso 1 (2P-Auth): Registra intencion para Silo 3 o Silo 4 y emite token de desafio (5s TTL)
+    /// Paso 1 (2P-Auth): Registra intencion para Silo 3 o Silo 4 y emite token de desafio (5s TTL)
     pub fn prepare_privileged_command(
         &mut self,
         silo: ControlPrivilegeSilo,
@@ -267,7 +267,54 @@ impl SovereignC2Controller {
         ) {
             return Err("ERR_C2_SILO_DOES_NOT_USE_2P_AUTH");
         }
-        if seq ,
+        if seq.le(&self.last_executed_seq) {
+            return Err("ERR_C2_REPLAY_SEQUENCE");
+        }
+
+        let mut prep_transcript = Vec::with_capacity(64 + payload.len());
+        prep_transcript.extend_from_slice(b"HPQC-2P-AUTH-PREPARE::");
+        prep_transcript.extend_from_slice(silo.domain_label());
+        prep_transcript.extend_from_slice(&seq.to_be_bytes());
+        prep_transcript.extend_from_slice(payload);
+
+        if !HybridNodeIdentity::verify_transcript(
+            &self.local_op_ed_pk,
+            &self.local_op_mldsa_pk,
+            &prep_transcript,
+            operator_prepare_sig,
+        ) {
+            return Err("ERR_C2_PREPARE_SIGNATURE_INVALID");
+        }
+
+        let mut challenge_token = [0u8; 32];
+        SystemRandom::new()
+            .fill(&mut challenge_token)
+            .map_err(|_| "ERR_C2_2PAUTH_RNG")?;
+
+        if let Some(mut old) = self.pending_intent.take() {
+            old.zeroize();
+        }
+
+        self.pending_intent = Some(PreparedIntent {
+            silo,
+            command_seq: seq,
+            payload_digest_sha384: Self::compute_payload_digest(silo, seq, payload),
+            challenge_token,
+            prepared_at: Instant::now(),
+        });
+
+        Ok(challenge_token)
+    }
+
+    /// Paso 2 (2P-Auth): Valida ventana <= 5s, token de desafio y firmas (Sello Dual en Silo 4)
+    pub fn execute_privileged_command(
+        &mut self,
+        silo: ControlPrivilegeSilo,
+        seq: u64,
+        payload: &[u8],
+        challenge_token: &[u8; 32],
+        operator_exec_sig: &HybridSignature,
+        hq_golden_seal_sig: Option<&HybridSignature>,
     ) -> Result<Vec<u8>, &'static str> {
         let mut intent = self
             .pending_intent
@@ -319,4 +366,5 @@ impl SovereignC2Controller {
         Ok(payload.to_vec())
     }
 }
+
 
