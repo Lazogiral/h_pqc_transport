@@ -378,6 +378,10 @@ async fn main() {
                  .await
                  .expect("Fallo hilo spawn_blocking cargando identidad"),
          );
+        let crl_registry = SovereignRevocationRegistry::new(
+            local_id.ed25519_pk_bytes.clone(),
+            local_id.mldsa_pk_bytes.clone(),
+         );
             if crl_registry.is_peer_revoked(&peer_ed, &peer_mldsa) {
                 eprintln!("[ALERTA] Nodo remoto REVOCADO en CRL. Conexion abortada.");
                 return;
