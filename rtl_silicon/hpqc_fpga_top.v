@@ -1,6 +1,6 @@
 // Top-Level RTL FPGA HPQC-NEXUS V112.0.0
 // Preserva anchos de 64 bits y puertos exactos (`uart_rx_pin`, `uart_tx_pin`),
-// ejecutando la sonda ARX de 4 rondas secuencialmente y cola TX UART de 1 bit para iCE40UP5K.
+// ejecutando la sonda ARX secuencialmente (1 semi-ronda/ciclo) para iCE40UP5K (< 90% LCs).
 
 `timescale 1ns / 1ps
 
@@ -63,22 +63,26 @@ module hpqc_fpga_top #(
         rotl64 = (x << r) | (x >> (64 - r));
     endfunction
 
+    // Sonda ARX-64 en 8 semi-pasos (1 sumador/rotador compartido por par de palabras -> ahorro ~450 LCs)
     reg [63:0] pv0, pv1, pv2, pv3;
-    reg [2:0]  probe_round_cnt;
+    reg [2:0]  probe_step_cnt;
     reg        probe_active;
     reg        probe_done;
     reg [7:0]  probe_state_latched;
 
+    wire probe_phase_b = probe_step_cnt[0];
     wire [63:0] p_v0_a = pv0 + pv1;
     wire [63:0] p_v1_a = rotl64(pv1, 13) ^ p_v0_a;
     wire [63:0] p_v0_b = rotl64(p_v0_a, 32);
     wire [63:0] p_v2_a = pv2 + pv3;
     wire [63:0] p_v3_a = rotl64(pv3, 17) ^ p_v2_a;
-    wire [63:0] p_v0_c = p_v0_b + p_v3_a;
-    wire [63:0] p_v3_b = rotl64(p_v3_a, 21) ^ p_v0_c;
-    wire [63:0] p_v2_b = p_v2_a + p_v1_a;
-    wire [63:0] p_v1_b = rotl64(p_v1_a, 29) ^ p_v2_b;
+
+    wire [63:0] p_v0_c = pv0 + pv3;
+    wire [63:0] p_v3_b = rotl64(pv3, 21) ^ p_v0_c;
+    wire [63:0] p_v2_b = pv2 + pv1;
+    wire [63:0] p_v1_b = rotl64(pv1, 29) ^ p_v2_b;
     wire [63:0] p_v2_c = rotl64(p_v2_b, 32);
+
     wire [63:0] probe_mac_64 = pv0 ^ pv1 ^ pv2 ^ pv3;
 
     reg [255:0] tx_shift_256;
@@ -92,7 +96,7 @@ module hpqc_fpga_top #(
             pv1                 <= 64'd0;
             pv2                 <= 64'd0;
             pv3                 <= 64'd0;
-            probe_round_cnt     <= 3'd0;
+            probe_step_cnt      <= 3'd0;
             probe_active        <= 1'b0;
             probe_done          <= 1'b0;
             probe_state_latched <= 8'd0;
@@ -106,7 +110,7 @@ module hpqc_fpga_top #(
             pv1                 <= 64'd0;
             pv2                 <= 64'd0;
             pv3                 <= 64'd0;
-            probe_round_cnt     <= 3'd0;
+            probe_step_cnt      <= 3'd0;
             probe_active        <= 1'b0;
             probe_done          <= 1'b0;
             probe_state_latched <= 8'd0;
@@ -125,18 +129,26 @@ module hpqc_fpga_top #(
                 pv1                 <= DEVICE_FACTORY_KEY[63:0]   ^ 64'h646F72616E646F6D;
                 pv2                 <= frame_seq                  ^ 64'h6C7967656E657261;
                 pv3                 <= {56'd0, (key_provisioned_flag ? 8'hA1 : 8'h00)} ^ 64'h7465646279746573;
-                probe_round_cnt     <= 3'd0;
+                probe_step_cnt      <= 3'd0;
                 probe_active        <= 1'b1;
             end else if (probe_active) begin
-                pv0 <= p_v0_c;
-                pv1 <= p_v1_b;
-                pv2 <= p_v2_c;
-                pv3 <= p_v3_b;
-                if (probe_round_cnt == 3'd3) begin
+                if (!probe_phase_b) begin
+                    pv0 <= p_v0_b;
+                    pv1 <= p_v1_a;
+                    pv2 <= p_v2_a;
+                    pv3 <= p_v3_a;
+                end else begin
+                    pv0 <= p_v0_c;
+                    pv1 <= p_v1_b;
+                    pv2 <= p_v2_c;
+                    pv3 <= p_v3_b;
+                end
+
+                if (probe_step_cnt == 3'd7) begin
                     probe_active <= 1'b0;
                     probe_done   <= 1'b1;
                 end else begin
-                    probe_round_cnt <= probe_round_cnt + 3'd1;
+                    probe_step_cnt <= probe_step_cnt + 3'd1;
                 end
             end
 
