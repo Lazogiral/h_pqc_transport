@@ -319,3 +319,4 @@ impl SovereignC2Controller {
         Ok(payload.to_vec())
     }
 }
+
