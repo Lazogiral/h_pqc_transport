@@ -137,11 +137,8 @@ impl RawRfLayer2Transceiver {
     }
 
     pub fn current_epoch_slot(&self) -> u64 {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
-        now / self.epoch_step_secs.max(1)
+        let elapsed_slots = self.calibrated_at.elapsed().as_secs() / self.epoch_step_secs.max(1);
+        self.calibrated_base_slot.saturating_add(elapsed_slots)
     }
 
     pub fn active_fhss_carrier_khz(&self, slot_override: Option<u64>) -> Result<u64, &'static str> {

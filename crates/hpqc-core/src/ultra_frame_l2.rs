@@ -1,7 +1,6 @@
-//! Nexus-L2-UltraFrame V115.0.0: Trama Determinista de Capa 2 (#![no_std], #![deny(unsafe_code)])
-//! - Forward Secrecy destructiva por paquete (chain_key avanza y destruye la anterior con Zeroize).
-//! - Tolerancia de deriva de reloj en frontera de época [epoch-1, epoch, epoch+1].
-//! - Validación estructural sin early-exit y borrado inmediato a 0x00 ante cualquier bit alterado.
+//! Nexus-L2-UltraFrame V125.0.0: Trama Determinista de Capa 2 (#![no_std], #![deny(unsafe_code)])
+//! - Cero fugas por early-exit: evalua siempre AES-256-GCM en tiempo constante aunque Sync/CRC fallen.
+//! - Forward Secrecy destructiva por paquete + expiracion por epoca en ranuras saltadas.
 
 use aes_gcm::{
     aead::{AeadInPlace, KeyInit},
@@ -54,6 +53,7 @@ pub enum UltraFrameError {
 struct SkippedFrameKeySlot {
     active: bool,
     seq: u64,
+    created_epoch: u64,
     key: [u8; 32],
 }
 
@@ -61,6 +61,7 @@ impl Zeroize for SkippedFrameKeySlot {
     fn zeroize(&mut self) {
         self.active = false;
         self.seq = 0;
+        self.created_epoch = 0;
         self.key.zeroize();
     }
 }
@@ -80,8 +81,6 @@ pub fn compute_hw_crc16_ccitt(data: &[u8]) -> u16 {
     crc
 }
 
-/// Deriva Dynamic Sync (4B) y Dynamic EOF (4B) vinculados a (transec_key, epoch_slot, salt_8)
-/// para que ningún paquete repita marcadores estáticos en el aire.
 pub fn derive_dynamic_sync_and_eof(
     transec_key: &[u8; 32],
     epoch_slot: u64,
@@ -157,6 +156,14 @@ impl UltraFrameL2Transceiver {
         hk.expand(b"HPQC-ULTRA-L2-SALT-SUBKEY-V115", &mut subkey)
             .map_err(|_| UltraFrameError::HkdfError)?;
         Ok(subkey)
+    }
+
+    fn purge_stale_skipped_slots(&mut self, current_epoch: u64) {
+        for slot in self.rx_skipped.iter_mut() {
+            if slot.active && slot.created_epoch.saturating_add(1) < current_epoch {
+                slot.zeroize();
+            }
+        }
     }
     pub fn seal_ultra_frame(
         &mut self,
@@ -245,7 +252,7 @@ impl UltraFrameL2Transceiver {
         Ok(total_wire_len)
     }
 
-    /// Validación en tiempo constante sin early-exit y tolerancia de frontera [epoch-1, epoch, epoch+1]
+    /// Validacion sin early-exit: evalua siempre AES-256-GCM antes de rechazar Sync/EOF/CRC-16
     pub fn open_ultra_frame<'a>(
         &mut self,
         epoch_slot: u64,
@@ -256,6 +263,8 @@ impl UltraFrameL2Transceiver {
             wire_buf.zeroize();
             return Err(UltraFrameError::InvalidFrameBounds);
         }
+
+        self.purge_stale_skipped_slots(epoch_slot);
 
         let mut salt_8 = [0u8; 8];
         salt_8.copy_from_slice(&wire_buf[4..12]);
@@ -277,18 +286,9 @@ impl UltraFrameL2Transceiver {
             framing_ok |= sync_ok & eof_ok & crc_ok;
         }
 
-        if framing_ok.unwrap_u8() != 1 {
-            wire_buf.zeroize();
-            return Err(UltraFrameError::DynamicSyncMismatch);
-        }
-
         let mut seq_bytes = [0u8; 8];
         seq_bytes.copy_from_slice(&wire_buf[12..20]);
         let seq = u64::from_be_bytes(seq_bytes);
-        if seq == 0 {
-            wire_buf.zeroize();
-            return Err(UltraFrameError::ReplayWindowViolation);
-        }
 
         let tag_offset = crc_offset - ULTRA_TAG_LEN;
         let mut tag_bytes = [0u8; ULTRA_TAG_LEN];
@@ -300,6 +300,23 @@ impl UltraFrameL2Transceiver {
         let mut gcm_nonce = [0u8; 12];
         gcm_nonce[0..8].copy_from_slice(&seq_bytes);
         gcm_nonce[8..12].copy_from_slice(&wire_buf[20..24]);
+
+        // Si Sync/EOF/CRC o seq fallan, ejecutar igualmente AES-256-GCM con clave dummy para eliminar oraculo de tiempo
+        if framing_ok.unwrap_u8() != 1 || seq == 0 {
+            let dummy_cipher = Aes256Gcm::new_from_slice(&self.transec_key).unwrap();
+            let _ = dummy_cipher.decrypt_in_place_detached(
+                Nonce::from_slice(&gcm_nonce),
+                &aad,
+                &mut wire_buf[ULTRA_HEADER_LEN..tag_offset],
+                Tag::from_slice(&tag_bytes),
+            );
+            wire_buf.zeroize();
+            return Err(if seq == 0 {
+                UltraFrameError::ReplayWindowViolation
+            } else {
+                UltraFrameError::DynamicSyncMismatch
+            });
+        }
 
         if seq < self.rx_next_seq {
             let slot_idx = match self
@@ -339,7 +356,6 @@ impl UltraFrameL2Transceiver {
                 return Err(UltraFrameError::DecryptedLengthOutOfBounds);
             }
 
-            // Destruir clave del paquete consumido (Forward Secrecy estricta)
             self.rx_skipped[slot_idx].zeroize();
             return Ok(&wire_buf[ULTRA_HEADER_LEN + 2..ULTRA_HEADER_LEN + 2 + plain_len]);
         }
@@ -358,6 +374,7 @@ impl UltraFrameL2Transceiver {
             self.rx_skipped[slot] = SkippedFrameKeySlot {
                 active: true,
                 seq: s,
+                created_epoch: epoch_slot,
                 key: mk_s,
             };
             mk_s.zeroize();
