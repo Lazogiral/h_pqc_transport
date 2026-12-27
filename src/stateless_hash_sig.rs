@@ -1,17 +1,18 @@
-//! Firma Post-Cuantica Basada en Hash (Merkle-WOTS+ SHA-384, V113.0.0)
-//! - Indice estrictamente monotono (AtomicU32) + modo Write-Ahead (`sign_with_persistent_store`)
-//!   que persiste el avance con fsync en disco ANTES de calcular o revelar la firma WOTS+.
+//! Firma Post-Cuantica Basada en Hash (Merkle-WOTS+ SHA-384, V114.0.0)
+//! - Indice estrictamente monotono serializado con Mutex (`sign_with_persistent_store`)
+//!   que persiste el avance con fsync en disco ANTES de calcular o revelar la firma WOTS+,
+//!   eliminando toda condicion de carrera TOCTOU entre hilos concurrentes.
 //! - Hedged Boot Entropy (OS CSPRNG + Jitter fisico CPU + Timestamp ns) mediante HKDF-SHA384.
 
 use crate::anti_rollback_store::AntiRollbackStore;
 use crate::entropy_mixer::SovereignEntropyMixer;
-use core::sync::atomic::{AtomicU32, Ordering};
 use ring::{
     digest::{digest, SHA384},
     hkdf::{Salt, HKDF_SHA384},
     hmac,
     rand::{SecureRandom, SystemRandom},
 };
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
@@ -30,7 +31,7 @@ impl ring::hkdf::KeyType for KeyLen32 {
 
 pub struct StatefulMerkleHashSigner {
     master_seed: Zeroizing<[u8; 32]>,
-    next_leaf_index: AtomicU32,
+    leaf_lock: Mutex<u32>,
     pub merkle_root: [u8; 48],
 }
 
@@ -124,7 +125,7 @@ impl StatefulMerkleHashSigner {
         let root = Self::compute_subtree_root(&derived_seed, 0, TREE_HEIGHT);
         Self {
             master_seed: derived_seed,
-            next_leaf_index: AtomicU32::new(0),
+            leaf_lock: Mutex::new(0),
             merkle_root: root,
         }
     }
@@ -141,17 +142,17 @@ impl StatefulMerkleHashSigner {
         let root = Self::compute_subtree_root(&seed, 0, TREE_HEIGHT);
         Ok(Self {
             master_seed: seed,
-            next_leaf_index: AtomicU32::new(persisted_next_leaf),
+            leaf_lock: Mutex::new(persisted_next_leaf),
             merkle_root: root,
         })
     }
 
     pub fn current_leaf_index(&self) -> u32 {
-        self.next_leaf_index.load(Ordering::SeqCst)
+        *self.leaf_lock.lock().unwrap()
     }
 
     pub fn remaining_signatures(&self) -> usize {
-        let used = self.next_leaf_index.load(Ordering::SeqCst) as usize;
+        let used = *self.leaf_lock.lock().unwrap() as usize;
         TREE_LEAVES.saturating_sub(used)
     }
 
@@ -202,32 +203,35 @@ impl StatefulMerkleHashSigner {
         })
     }
 
-    /// Firma Write-Ahead: persiste con fsync en disco el nuevo indice ANTES de generar la firma WOTS+
+    /// Firma Write-Ahead atomica bajo Mutex: persiste con fsync en disco el nuevo indice ANTES
+    /// de incrementar en RAM o generar la firma WOTS+, eliminando cualquier carrera TOCTOU.
     pub fn sign_with_persistent_store(
         &self,
         store: &mut AntiRollbackStore,
         message: &[u8],
     ) -> Result<StatelessMerkleSignature, &'static str> {
-        let leaf_idx_u32 = self.next_leaf_index.fetch_add(1, Ordering::SeqCst);
+        let mut guard = self.leaf_lock.lock().map_err(|_| "ERR_WOTS_LOCK_POISONED")?;
+        let leaf_idx_u32 = *guard;
         let leaf_index = leaf_idx_u32 as usize;
         if leaf_index >= TREE_LEAVES {
-            self.next_leaf_index
-                .store(TREE_LEAVES as u32, Ordering::SeqCst);
             return Err("ERR_WOTS_MERKLE_TREE_EXHAUSTED_ROTATE_ROOT");
         }
         let next_persisted = (leaf_idx_u32 as u64) + 1;
         store.advance_command_seq(next_persisted)?;
+        *guard = leaf_idx_u32 + 1;
+        drop(guard);
         self.compute_signature_for_leaf(leaf_index, message)
     }
 
     pub fn sign_stateless(&self, message: &[u8]) -> Result<StatelessMerkleSignature, &'static str> {
-        let leaf_idx_u32 = self.next_leaf_index.fetch_add(1, Ordering::SeqCst);
+        let mut guard = self.leaf_lock.lock().map_err(|_| "ERR_WOTS_LOCK_POISONED")?;
+        let leaf_idx_u32 = *guard;
         let leaf_index = leaf_idx_u32 as usize;
         if leaf_index >= TREE_LEAVES {
-            self.next_leaf_index
-                .store(TREE_LEAVES as u32, Ordering::SeqCst);
             return Err("ERR_WOTS_MERKLE_TREE_EXHAUSTED_ROTATE_ROOT");
         }
+        *guard = leaf_idx_u32 + 1;
+        drop(guard);
         self.compute_signature_for_leaf(leaf_index, message)
     }
 

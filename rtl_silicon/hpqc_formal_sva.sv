@@ -1,4 +1,4 @@
-// HPQC-NEXUS V111.0.0 - Verificacion Formal Directa sobre Compuertas Verilog (Yosys SAT / SymbiYosys)
+// HPQC-NEXUS V114.0.0 - Verificacion Formal Directa sobre Compuertas Verilog (Yosys SAT / SymbiYosys)
 module hpqc_formal_sva (
     input wire clk, input wire rst_n, input wire uart_rx_pin,
     input wire chassis_tamper_in, input wire photon_sensor_hit, input wire thermal_shock_alarm,
@@ -10,7 +10,7 @@ module hpqc_formal_sva (
     hpqc_fpga_top #(
         .CLK_FREQ_HZ(1_000_000),
         .BAUD_RATE(100_000),
-        .DEVICE_FACTORY_KEY(128'd0)
+        .DEVICE_FACTORY_KEY(128'hA3F19C4B28E705D6_71C8E4A93B52F019)
     ) dut (
         .clk(clk), .rst_n(rst_n), .uart_rx_pin(uart_rx_pin), .uart_tx_pin(uart_tx_pin),
         .chassis_tamper_in(chassis_tamper_in), .photon_sensor_hit(photon_sensor_hit),
@@ -32,8 +32,11 @@ module hpqc_formal_sva (
                 assert (comms_tx_valid == 1'b0);
                 assert (comms_tx_data == 64'd0);
             end
-            // Invariante 3: Con DEVICE_FACTORY_KEY == 0, el parser jamas valida tramas
-            assert (dut.u_parser.frame_valid == 1'b0);
+            // Invariante 3: Ninguna carga de semilla (0x01) ni ejecucion ARX (0x02) ocurre sin llave provisionada y MAC valido
+            if (dut.u_arx.load_seed_en || dut.u_arx.start_exec) begin
+                assert (dut.u_parser.key_provisioned == 1'b1);
+                assert (dut.u_parser.mac_ok_reg == 1'b1);
+            end
         end
     end
 endmodule

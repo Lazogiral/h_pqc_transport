@@ -758,3 +758,82 @@ fn chaos_35_anti_suicide_governor_heals_cosmic_ray_seu_and_survives_transient_br
         GovernorAction::LethalRamPurgeAuthorized
     );
 }
+
+#[test]
+fn chaos_36_nexus_l2_ultra_frame_variable_padding_crc16_and_replay_shield() {
+    use hpqc_core::ultra_frame_l2::{
+        UltraFrameError, UltraFrameL2Transceiver, ULTRA_MAX_WIRE_LEN, ULTRA_MIN_WIRE_LEN,
+    };
+
+    let transec = [0x44u8; 32];
+    let k_a2b = [0x11u8; 32];
+    let k_b2a = [0x22u8; 32];
+
+    let mut tx = UltraFrameL2Transceiver::new(transec, k_a2b, k_b2a);
+    let mut rx = UltraFrameL2Transceiver::new(transec, k_b2a, k_a2b);
+
+    let msg = b"TELEMETRIA_CAPA2_TIEMPO_REAL_SIN_TCPIP";
+    let mut wire_a = [0u8; ULTRA_MAX_WIRE_LEN];
+    let mut wire_b = [0u8; ULTRA_MAX_WIRE_LEN];
+
+    let len_a = tx.seal_ultra_frame(100, msg, &[0x13u8; 32], &mut wire_a).unwrap();
+    let len_b = tx.seal_ultra_frame(100, msg, &[0x97u8; 32], &mut wire_b).unwrap();
+
+    assert!((ULTRA_MIN_WIRE_LEN..=ULTRA_MAX_WIRE_LEN).contains(&len_a));
+    assert!((ULTRA_MIN_WIRE_LEN..=ULTRA_MAX_WIRE_LEN).contains(&len_b));
+    assert_ne!(len_a, len_b, "El padding variable debe ocultar la longitud real");
+
+    // Recepcion legitima
+    let mut frame_copy = wire_a[..len_a].to_vec();
+    let recovered = rx.open_ultra_frame(100, &mut frame_copy).unwrap();
+    assert_eq!(recovered, msg);
+
+    // Repeticion (Replay) bloqueada
+    let mut replay_copy = wire_a[..len_a].to_vec();
+    assert_eq!(
+        rx.open_ultra_frame(100, &mut replay_copy).unwrap_err(),
+        UltraFrameError::ReplayWindowViolation
+    );
+
+    // Bit-flip en carga cifrada -> CRC-16 o GCM rechaza y pone buffer a 0x00
+    let mut tampered = wire_b[..len_b].to_vec();
+    tampered[30] ^= 0x01;
+    assert!(rx.open_ultra_frame(100, &mut tampered).is_err());
+    assert!(tampered.iter().all(|&b| b == 0x00));
+}
+
+#[test]
+fn chaos_37_sram_puf_hardware_root_fuzzy_extractor_noise_tolerance() {
+    use hpqc_core::sram_puf_rot::{
+        SramPufError, SramPufHardwareRoot, PUF_KEY_BYTES, PUF_RAW_BYTES,
+    };
+
+    // Simular 224 bytes de SRAM fisica al energizar (~50% unos/ceros)
+    let mut poweron_sram = [0u8; PUF_RAW_BYTES];
+    for (i, b) in poweron_sram.iter_mut().enumerate() {
+        *b = ((i as u8).wrapping_mul(73) ^ 0x5A).wrapping_add(19);
+    }
+    let mut factory_rng = [0xC9u8; PUF_KEY_BYTES];
+
+    let (root_enrolled, helper) =
+        SramPufHardwareRoot::enroll_sram_puf(&poweron_sram, &mut factory_rng).unwrap();
+    assert_eq!(factory_rng, [0u8; PUF_KEY_BYTES], "Semilla temporal debe purgarse");
+
+    // Simular arranque en frio con ruido termico (1 bit invertido por cada byte de SRAM = 12.5% ruido)
+    let mut noisy_sram = poweron_sram;
+    for b in noisy_sram.iter_mut() {
+        *b ^= 0x04;
+    }
+
+    let root_reconstructed =
+        SramPufHardwareRoot::reconstruct_from_noisy_sram(&noisy_sram, &helper).unwrap();
+    assert_eq!(root_enrolled.root_key(), root_reconstructed.root_key());
+
+    // Manipulacion del Helper Data en Flash -> rechazada por compromiso SHA-384
+    let mut bad_helper = helper;
+    bad_helper.helper_mask[0] ^= 0xFF;
+    assert_eq!(
+        SramPufHardwareRoot::reconstruct_from_noisy_sram(&noisy_sram, &bad_helper).err(),
+        Some(SramPufError::EnrollmentTampered)
+    );
+}

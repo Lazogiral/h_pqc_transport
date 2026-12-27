@@ -275,7 +275,7 @@ module hpqc_fpga_top #(
         .rst_n                      (rst_n),
         .photon_sensor_hit          (photon_sensor_hit && por_rails_stable),
         .thermal_shock_alarm        (thermal_shock_alarm && por_rails_stable),
-        .voltage_glitch_alarm       (!vdd_critical_drop_n),
+        .voltage_glitch_alarm       (!vdd_critical_drop_n && por_rails_stable),
         .efuse_capacitor_burn_pulse (efuse_burn),
         .silicon_cell_destroyed     (silicon_destroyed)
     );

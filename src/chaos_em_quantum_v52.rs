@@ -103,7 +103,7 @@ pub struct QuantumRedundantCascadeCipher {
 impl QuantumRedundantCascadeCipher {
     pub fn from_hybrid_pqc_secret(master: &[u8; 32]) -> Result<Self, &'static str> {
         let derive = |label: &[u8]| -> Result<Zeroizing<[u8; 32]>, &'static str> {
-            let salt = Salt::new(HKDF_SHA384, b"HPQC-NEXUS-V106-QUANTUM-CASCADE");
+            let salt = Salt::new(HKDF_SHA384, b"HPQC-NEXUS-V114-QUANTUM-CASCADE");
             let prk = salt.extract(master);
             let info = [label];
             let okm = prk.expand(&info, KeyLen32).map_err(|_| "ERR_HKDF")?;
@@ -117,6 +117,14 @@ impl QuantumRedundantCascadeCipher {
             k_arx: derive(b"LAYER-3-QUANTUM-ARX-SPONGE")?,
             k_outer_mac: derive(b"LAYER-3-OUTER-ETM-MAC")?,
         })
+    }
+
+    fn build_cascade_aad(n1: &[u8; 12], n2: &[u8; 12], n3: &[u8; 12]) -> [u8; 36] {
+        let mut aad = [0u8; 36];
+        aad[0..12].copy_from_slice(n1);
+        aad[12..24].copy_from_slice(n2);
+        aad[24..36].copy_from_slice(n3);
+        aad
     }
 
     /// Esponja de flujo SHA-384 de estado completo (48 bytes por bloque, sin truncamiento) y nonce exclusivo n3
@@ -149,14 +157,17 @@ impl QuantumRedundantCascadeCipher {
         rng.fill(&mut n1).map_err(|_| "ERR_RNG")?;
         rng.fill(&mut n2).map_err(|_| "ERR_RNG")?;
         rng.fill(&mut n3).map_err(|_| "ERR_RNG")?;
+        let cascade_aad = Self::build_cascade_aad(&n1, &n2, &n3);
 
         let mut buf1 = pt.to_vec();
         let k1 = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, &*self.k_aes).map_err(|_| "ERR_AES")?);
-        k1.seal_in_place_append_tag(Nonce::assume_unique_for_key(n1), Aad::empty(), &mut buf1).map_err(|_| "ERR_AES")?;
+        k1.seal_in_place_append_tag(Nonce::assume_unique_for_key(n1), Aad::from(&cascade_aad), &mut buf1)
+            .map_err(|_| "ERR_AES")?;
 
         let mut buf2 = buf1;
         let k2 = LessSafeKey::new(UnboundKey::new(&CHACHA20_POLY1305, &*self.k_chacha).map_err(|_| "ERR_CHACHA")?);
-        k2.seal_in_place_append_tag(Nonce::assume_unique_for_key(n2), Aad::empty(), &mut buf2).map_err(|_| "ERR_CHACHA")?;
+        k2.seal_in_place_append_tag(Nonce::assume_unique_for_key(n2), Aad::from(&cascade_aad), &mut buf2)
+            .map_err(|_| "ERR_CHACHA")?;
 
         self.arx_xor(&n3, &mut buf2);
         let mut pkt = Vec::with_capacity(36 + buf2.len() + 16);
@@ -180,15 +191,20 @@ impl QuantumRedundantCascadeCipher {
         let n1: [u8; 12] = body[0..12].try_into().unwrap();
         let n2: [u8; 12] = body[12..24].try_into().unwrap();
         let n3: [u8; 12] = body[24..36].try_into().unwrap();
+        let cascade_aad = Self::build_cascade_aad(&n1, &n2, &n3);
         let mut buf2 = body[36..].to_vec();
         self.arx_xor(&n3, &mut buf2);
 
         let k2 = LessSafeKey::new(UnboundKey::new(&CHACHA20_POLY1305, &*self.k_chacha).map_err(|_| "ERR_CHACHA")?);
-        let b1 = k2.open_in_place(Nonce::assume_unique_for_key(n2), Aad::empty(), &mut buf2).map_err(|_| "ERR_CHACHA")?;
+        let b1 = k2
+            .open_in_place(Nonce::assume_unique_for_key(n2), Aad::from(&cascade_aad), &mut buf2)
+            .map_err(|_| "ERR_CHACHA")?;
         let mut buf1 = b1.to_vec();
 
         let k1 = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, &*self.k_aes).map_err(|_| "ERR_AES")?);
-        let pt = k1.open_in_place(Nonce::assume_unique_for_key(n1), Aad::empty(), &mut buf1).map_err(|_| "ERR_AES")?;
+        let pt = k1
+            .open_in_place(Nonce::assume_unique_for_key(n1), Aad::from(&cascade_aad), &mut buf1)
+            .map_err(|_| "ERR_AES")?;
         let _ = pt.ct_eq(pt);
         Ok(pt.to_vec())
     }
