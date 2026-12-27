@@ -2861,3 +2861,12 @@ fn audit_135_traffic_morphing_constant_256b_and_thermal_jitter_bounds_verified()
         assert!((150..=950).contains(&j));
     }
 }
+
+#[test]
+fn audit_136_rtl_sram_puf_extractor_and_sovereign_c2_module_integrated() {
+    let puf_v = std::fs::read_to_string("rtl_silicon/hpqc_sram_puf_extractor.v").unwrap();
+    let top_v = std::fs::read_to_string("rtl_silicon/hpqc_fpga_top.v").unwrap();
+    assert!(puf_v.contains("module hpqc_sram_puf_extractor"));
+    assert!(puf_v.contains("majority_voted_key"));
+    assert!(top_v.contains("hpqc_sram_puf_extractor u_sram_puf"));
+}

@@ -47,6 +47,11 @@ module hpqc_fpga_top #(
     wire         silicon_destroyed;
     wire         ram_crowbar_n;
     wire         selective_wipe;
+    wire [127:0] puf_silicon_key;
+    wire         puf_silicon_ready;
+    wire [127:0] effective_device_key = (DEVICE_FACTORY_KEY != 128'd0)
+        ? DEVICE_FACTORY_KEY
+        : (puf_silicon_ready ? puf_silicon_key : 128'd0);
 
     reg [10:0] por_cnt;
     wire por_rails_stable = por_cnt[10];
@@ -227,6 +232,16 @@ module hpqc_fpga_top #(
         .lfsr_noise_seed       (64'hCAFEBABE12345678 ^ frame_seq),
         .dummy_load_bus        (sca_dummy_load_bus),
         .shadow_complement_bus (sca_shadow_complement_bus)
+    );
+
+    hpqc_sram_puf_extractor u_sram_puf (
+        .clk                  (clk),
+        .rst_n                (rst_n),
+        .zeroize_now          (global_zeroize),
+        .por_stable           (por_rails_stable),
+        .raw_sram_entropy_bus (sca_dummy_load_bus ^ {53'd0, por_cnt}),
+        .puf_derived_root_key (puf_silicon_key),
+        .puf_key_ready        (puf_silicon_ready)
     );
 
     hpqc_data_diode u_diode (

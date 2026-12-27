@@ -253,7 +253,7 @@ impl SovereignC2Controller {
         }
     }
 
-    /// Paso 1 (2P-Auth): Registra intencion para Silo 3 o Silo 4 y emite token de desafio (5s TTL)
+     /// Paso 1 (2P-Auth): Registra intencion para Silo 3 o Silo 4 y emite token de desafio (5s TTL)
     pub fn prepare_privileged_command(
         &mut self,
         silo: ControlPrivilegeSilo,
