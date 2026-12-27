@@ -5,7 +5,7 @@ use ed25519_dalek::{
 };
 use pqcrypto_mldsa::mldsa87;
 use pqcrypto_mlkem::mlkem1024;
-use pqcrypto_traits::kem::{Ciphertext, PublicKey as KemPublicKey, SharedSecret};
+use pqcrypto_traits::kem::{Ciphertext, PublicKey as KemPublicKey, SecretKey as KemSecretKey, SharedSecret};
 use pqcrypto_traits::sign::{DetachedSignature, PublicKey as SignPublicKey, SecretKey as SignSecretKey};
 use ring::{
     agreement::{self, EphemeralPrivateKey, UnparsedPublicKey, X25519},
