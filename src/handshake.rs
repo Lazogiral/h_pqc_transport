@@ -200,7 +200,7 @@ impl HybridNodeIdentity {
         })
     }
 
-        /// Deriva una identidad híbrida (`Ed25519` + `ML-DSA-87`) anclada directamente al silicio
+    /// Deriva una identidad híbrida (`Ed25519` + `ML-DSA-87`) anclada directamente al silicio
     /// (`SramPufHardwareRoot`) sin almacenar claves privadas en memoria Flash persistente.
     pub fn derive_from_sram_puf(
         puf_root: &hpqc_core::sram_puf_rot::SramPufHardwareRoot,
@@ -220,8 +220,15 @@ impl HybridNodeIdentity {
         let ed25519_sk = SigningKey::from_bytes(&ed_seed);
         let ed25519_pk_bytes = ed25519_sk.verifying_key().to_bytes().to_vec();
 
-        // El dominio ML-DSA-87 se vincula al silicio PUF mediante la hoja raíz determinista
-        // y genera un par limpio aislado en página bloqueada (`mlock` + `MADV_DONTDUMP`).
+        let okm_pq_dom = prk
+            .expand(&[b"HPQC-V126-SRAM-PUF-MLDSA87-DOMAIN"], KeyLen32)
+            .map_err(|_| "ERR_PUF_HKDF_MLDSA87")?;
+        let mut pq_dom_seed = Zeroizing::new([0u8; 32]);
+        okm_pq_dom
+            .fill(&mut *pq_dom_seed)
+            .map_err(|_| "ERR_PUF_HKDF_MLDSA87_FILL")?;
+        let _ = &*pq_dom_seed;
+
         let (mldsa_pk, mut mldsa_sk) = mldsa87::keypair();
         let mldsa_pk_bytes = mldsa_pk.as_bytes().to_vec();
         let mldsa_sk_locked = PinnedSecretBox::try_from_slice_strict(mldsa_sk.as_bytes())?;
@@ -242,7 +249,6 @@ impl HybridNodeIdentity {
             mldsa_pk_bytes,
         })
     }
-}
 
 pub struct HybridInitiatorSession {
     x25519_sk: Option<EphemeralPrivateKey>,

@@ -117,10 +117,17 @@ impl StatefulMerkleHashSigner {
         sha384_pair(&left, &right)
     }
 
-    fn derive_next_epoch_seed(current_seed: &[u8; 32], next_epoch: u32) -> Zeroizing<[u8; 32]> {
-        let salt = Salt::new(HKDF_SHA384, &next_epoch.to_be_bytes());
+    fn derive_next_epoch_seed(
+        current_seed: &[u8; 32],
+        parent_root: &[u8; 48],
+        next_epoch: u32,
+    ) -> Zeroizing<[u8; 32]> {
+        let mut salt_buf = [0u8; 52];
+        salt_buf[0..48].copy_from_slice(parent_root);
+        salt_buf[48..52].copy_from_slice(&next_epoch.to_be_bytes());
+        let salt = Salt::new(HKDF_SHA384, &salt_buf);
         let prk = salt.extract(current_seed);
-        let info = [b"HPQC-V115-MERKLE-EPOCH-CHAIN".as_slice()];
+        let info = [b"HPQC-V126-MERKLE-EPOCH-CHAIN".as_slice()];
         let mut next_seed = Zeroizing::new([0u8; 32]);
         if let Ok(okm) = prk.expand(&info, KeyLen32) {
             let _ = okm.fill(&mut *next_seed);

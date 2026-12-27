@@ -371,11 +371,13 @@ async fn main() {
             let peer_mldsa = from_hex(args.get(6).unwrap()).expect("ML-DSA-87 PK hex invalido");
             let transec_seed = derive_transec_seed(args.get(7).unwrap());
 
-            let local_id = Arc::new(load_identity_smart(id_file, pass));
-            let crl_registry = SovereignRevocationRegistry::new(
-                local_id.ed25519_pk_bytes.clone(),
-                local_id.mldsa_pk_bytes.clone(),
-            );
+         let id_file_owned = id_file.to_string();
+         let pass_owned = pass.to_string();
+         let local_id = Arc::new(
+             tokio::task::spawn_blocking(move || load_identity_smart(&id_file_owned, &pass_owned))
+                 .await
+                 .expect("Fallo hilo spawn_blocking cargando identidad"),
+         );
             if crl_registry.is_peer_revoked(&peer_ed, &peer_mldsa) {
                 eprintln!("[ALERTA] Nodo remoto REVOCADO en CRL. Conexion abortada.");
                 return;
@@ -527,10 +529,10 @@ async fn main() {
                 std::thread::spawn(move || {
                     let mut ip_buf = [0u8; 920];
                     loop {
-                        let n = {
-                            let mut d = dev_reader.lock().unwrap();
-                            d.read_ip_packet(&mut ip_buf).unwrap_or(0)
-                        };
+                    let n = match dev_reader.lock() {
+                       Ok(mut d) => d.read_ip_packet(&mut ip_buf).unwrap_or(0),
+                       Err(_) => break,
+                   };
                         if n > 0 && n <= 920 {
                             let mut frame = Vec::with_capacity(2 + n);
                             frame.push(CTRL_APP_DATA);
@@ -667,10 +669,12 @@ async fn main() {
                                     }
                                 }
                                 APP_IP_PACKET => {
-                                    if let Some(ref dev_arc) = rx_tun {
-                                        let _ = dev_arc.lock().unwrap().write_ip_packet(final_body);
-                                    }
-                                }
+                               if let Some(ref dev_arc) = rx_tun {
+                                   if let Ok(mut dev) = dev_arc.lock() {
+                                       let _ = dev.write_ip_packet(final_body);
+                                   }
+                               }
+                           }
                                 APP_TEXT_MSG => {
                                     let text = String::from_utf8_lossy(final_body);
                                     println!("\r[REMOTO]: {}\n> ", text);
