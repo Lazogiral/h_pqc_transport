@@ -84,6 +84,12 @@ module hpqc_fpga_top #(
     reg [255:0] tx_shift_256;
     reg [5:0]   tx_bytes_rem;
     reg         tx_start_pulse;
+
+    reg         pending_probe_valid;
+    reg [71:0]  pending_probe_data;
+    reg         pending_arx_valid;
+    reg [255:0] pending_arx_data;
+
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             pv0                 <= 64'd0;
@@ -97,6 +103,10 @@ module hpqc_fpga_top #(
             tx_shift_256        <= 256'd0;
             tx_bytes_rem        <= 6'd0;
             tx_start_pulse      <= 1'b0;
+            pending_probe_valid <= 1'b0;
+            pending_probe_data  <= 72'd0;
+            pending_arx_valid   <= 1'b0;
+            pending_arx_data    <= 256'd0;
         end else if (global_zeroize) begin
             pv0                 <= 64'd0;
             pv1                 <= 64'd0;
@@ -109,6 +119,10 @@ module hpqc_fpga_top #(
             tx_shift_256        <= 256'd0;
             tx_bytes_rem        <= 6'd0;
             tx_start_pulse      <= 1'b0;
+            pending_probe_valid <= 1'b0;
+            pending_probe_data  <= 72'd0;
+            pending_arx_valid   <= 1'b0;
+            pending_arx_data    <= 256'd0;
         end else begin
             probe_done     <= 1'b0;
             tx_start_pulse <= 1'b0;
@@ -135,20 +149,48 @@ module hpqc_fpga_top #(
             end
 
             if (probe_done) begin
-                tx_shift_256   <= {184'd0, probe_mac_64, probe_state_latched};
-                tx_bytes_rem   <= 6'd9;
-                tx_start_pulse <= 1'b1;
-            end else if (arx_done) begin
-                tx_shift_256   <= arx_digest;
-                tx_bytes_rem   <= 6'd32;
-                tx_start_pulse <= 1'b1;
-            end else if (tx_bytes_rem > 6'd0 && !tx_busy && !tx_start_pulse) begin
-                if (tx_bytes_rem > 6'd1) begin
-                    tx_shift_256   <= {8'd0, tx_shift_256[255:8]};
-                    tx_bytes_rem   <= tx_bytes_rem - 6'd1;
+                if (tx_bytes_rem == 6'd0 && !tx_busy && !tx_start_pulse) begin
+                    tx_shift_256   <= {184'd0, probe_mac_64, probe_state_latched};
+                    tx_bytes_rem   <= 6'd9;
                     tx_start_pulse <= 1'b1;
                 end else begin
-                    tx_bytes_rem <= 6'd0;
+                    pending_probe_valid <= 1'b1;
+                    pending_probe_data  <= {probe_mac_64, probe_state_latched};
+                end
+            end
+
+            if (arx_done) begin
+                if (tx_bytes_rem == 6'd0 && !tx_busy && !tx_start_pulse && !probe_done && !pending_probe_valid) begin
+                    tx_shift_256   <= arx_digest;
+                    tx_bytes_rem   <= 6'd32;
+                    tx_start_pulse <= 1'b1;
+                end else begin
+                    pending_arx_valid <= 1'b1;
+                    pending_arx_data  <= arx_digest;
+                end
+            end
+
+            if (!probe_done && !arx_done) begin
+                if (tx_bytes_rem > 6'd0 && !tx_busy && !tx_start_pulse) begin
+                    if (tx_bytes_rem > 6'd1) begin
+                        tx_shift_256   <= {8'd0, tx_shift_256[255:8]};
+                        tx_bytes_rem   <= tx_bytes_rem - 6'd1;
+                        tx_start_pulse <= 1'b1;
+                    end else begin
+                        tx_bytes_rem <= 6'd0;
+                    end
+                end else if (tx_bytes_rem == 6'd0 && !tx_busy && !tx_start_pulse) begin
+                    if (pending_probe_valid) begin
+                        tx_shift_256        <= {184'd0, pending_probe_data};
+                        tx_bytes_rem        <= 6'd9;
+                        tx_start_pulse      <= 1'b1;
+                        pending_probe_valid <= 1'b0;
+                    end else if (pending_arx_valid) begin
+                        tx_shift_256      <= pending_arx_data;
+                        tx_bytes_rem      <= 6'd32;
+                        tx_start_pulse    <= 1'b1;
+                        pending_arx_valid <= 1'b0;
+                    end
                 end
             end
         end

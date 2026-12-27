@@ -6,6 +6,9 @@ use zeroize::{Zeroize, Zeroizing};
 struct Out64;
 impl ring::hkdf::KeyType for Out64 { fn len(&self) -> usize { 64 } }
 
+struct Out32;
+impl ring::hkdf::KeyType for Out32 { fn len(&self) -> usize { 32 } }
+
 const MAX_SKIP_AHEAD: u64 = 64;
 const SKIPPED_SLOTS: usize = 64;
 const SKIPPED_KEY_TTL: Duration = Duration::from_secs(5);
@@ -53,6 +56,21 @@ impl DestructivePacketRatchet {
                 created_at: now,
             }; SKIPPED_SLOTS],
         }
+    }
+
+    /// Inicializa una sesión aislada mezclando una sal efímera de arranque (128 bits)
+    /// para garantizar independencia total incluso si la semilla base se reutiliza tras un reinicio.
+    pub fn new_with_boot_salt(
+        initial_chain_key: [u8; 32],
+        boot_nonce_16: &[u8; 16],
+    ) -> Result<Self, &'static str> {
+        let salt = Salt::new(HKDF_SHA384, boot_nonce_16);
+        let prk = salt.extract(&initial_chain_key);
+        let info = [b"HPQC-V112-RATCHET-BOOT-SALT".as_slice()];
+        let okm = prk.expand(&info, Out32).map_err(|_| "ERR_RATCHET_BOOT_EXPAND")?;
+        let mut derived = Zeroizing::new([0u8; 32]);
+        okm.fill(&mut *derived).map_err(|_| "ERR_RATCHET_BOOT_FILL")?;
+        Ok(Self::new(*derived))
     }
 
     pub fn purge_expired_skipped_keys(&mut self) {

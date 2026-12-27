@@ -1,9 +1,12 @@
 //! Abstracción Soberana de Hardware Security Module (HSM) y TPM 2.0 (/dev/tpmrm0)
 //! Las claves raíz nunca residen en texto claro en el disco SSD; el silicio sella y firma.
 
+use core::sync::atomic::{AtomicU32, Ordering};
 use ring::{aead, hmac, rand::{SecureRandom, SystemRandom}};
 use std::path::Path;
 use zeroize::Zeroizing;
+
+static TPM_ENCLAVE_NONCE_COUNTER: AtomicU32 = AtomicU32::new(1);
 
 /// Interfaz de contador monotónico irreversible de silicio (eFuse OTP / TPM NV Index)
 pub trait SiliconOtpCounter {
@@ -71,8 +74,13 @@ impl HardwareRootOfTrust for Tpm2HardwareEnclave {
 
     fn seal_csp_to_hardware(&self, plaintext_csp: &[u8]) -> Result<Vec<u8>, &'static str> {
         let rng = SystemRandom::new();
+        let mut rand_tail = [0u8; 8];
+        rng.fill(&mut rand_tail).map_err(|_| "ERR_HSM_RNG")?;
+
+        let counter = TPM_ENCLAVE_NONCE_COUNTER.fetch_add(1, Ordering::SeqCst);
         let mut nonce_bytes = [0u8; 12];
-        rng.fill(&mut nonce_bytes).map_err(|_| "ERR_HSM_RNG")?;
+        nonce_bytes[..4].copy_from_slice(&counter.to_be_bytes());
+        nonce_bytes[4..12].copy_from_slice(&rand_tail);
 
         let unbound = aead::UnboundKey::new(&aead::AES_256_GCM, &*self.silicon_srk)
             .map_err(|_| "ERR_HSM_KEY")?;

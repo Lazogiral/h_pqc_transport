@@ -216,7 +216,13 @@ fn generate_monotonic_base_seq(min_val: u64) -> Result<u64, &'static str> {
 
     let mut prev = MONOTONIC_FPGA_SEQ_FLOOR.load(Ordering::SeqCst);
     loop {
-        let next = candidate.max(prev.saturating_add(16));
+        if prev > u64::MAX - 1024 {
+            return Err("ERR_FPGA_SEQ_SPACE_EXHAUSTED_RESET_REQUIRED");
+        }
+        let next = candidate.max(prev + 16);
+        if next > u64::MAX - 1024 {
+            return Err("ERR_FPGA_SEQ_SPACE_EXHAUSTED_RESET_REQUIRED");
+        }
         match MONOTONIC_FPGA_SEQ_FLOOR.compare_exchange_weak(
             prev,
             next,

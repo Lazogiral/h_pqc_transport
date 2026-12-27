@@ -672,24 +672,45 @@ async fn main() {
                                     println!("\r[REMOTO]: {}\n> ", text);
                                 }
                                 APP_FILE_START => {
-                                    current_file_name = String::from_utf8_lossy(final_body).to_string();
+                                    let raw_name = String::from_utf8_lossy(final_body);
+                                    let safe_leaf = Path::new(raw_name.trim())
+                                        .file_name()
+                                        .and_then(|s| s.to_str())
+                                        .map(|s| s.replace(['/', '\\', '\0'], "_"))
+                                        .filter(|s| !s.is_empty() && s != "." && s != "..");
                                     current_file_data.clear();
                                     file_hasher = Context::new(&SHA384);
-                                    println!("\r[ARCHIVO] Recibiendo '{}'...", current_file_name);
+                                    if let Some(clean_name) = safe_leaf {
+                                        current_file_name = clean_name;
+                                        println!("\r[ARCHIVO] Recibiendo '{}'...", current_file_name);
+                                    } else {
+                                        current_file_name.clear();
+                                        println!("\r[ALERTA] Nombre de archivo invalido o Path Traversal rechazado.\n> ");
+                                    }
                                 }
                                 APP_FILE_CHUNK => {
+                                    if current_file_name.is_empty() { continue; }
+                                    if current_file_data.len().saturating_add(final_body.len()) > 2 * 1024 * 1024 {
+                                        current_file_name.clear();
+                                        current_file_data.clear();
+                                        println!("\r[ALERTA] Archivo entrante excede limite de 2 MiB; transferencia abortada.\n> ");
+                                        continue;
+                                    }
                                     current_file_data.extend_from_slice(final_body);
                                     file_hasher.update(final_body);
                                 }
                                 APP_FILE_END => {
+                                    if current_file_name.is_empty() { continue; }
                                     let actual_sha = file_hasher.clone().finish();
                                     if actual_sha.as_ref().ct_eq(final_body).unwrap_u8() == 1 {
-                                        let save_path = format!("recibidos/{}", current_file_name);
+                                        let save_path = Path::new("recibidos").join(&current_file_name);
                                         fs::write(&save_path, &current_file_data).ok();
-                                        println!("\r[ARCHIVO OK] Guardado en '{}' ({} bytes, SHA-384 verificado).\n> ", save_path, current_file_data.len());
+                                        println!("\r[ARCHIVO OK] Guardado en '{}' ({} bytes, SHA-384 verificado).\n> ", save_path.display(), current_file_data.len());
                                     } else {
                                         println!("\r[ALERTA] Archivo corrupto descartado (SHA-384 invalido).\n> ");
                                     }
+                                    current_file_name.clear();
+                                    current_file_data.clear();
                                 }
                                 _ => {}
                             }
