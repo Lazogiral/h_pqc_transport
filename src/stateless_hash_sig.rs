@@ -275,7 +275,8 @@ impl StatefulMerkleHashSigner {
             .tree_epoch
             .checked_add(1)
             .ok_or("ERR_MERKLE_EPOCH_OVERFLOW")?;
-        let next_seed = Self::derive_next_epoch_seed(&st.master_seed, next_epoch);
+        let next_seed =
+            Self::derive_next_epoch_seed(&st.master_seed, &st.current_merkle_root, next_epoch);
         let child_root = Self::compute_subtree_root(&next_seed, 0, TREE_HEIGHT);
 
         let del_msg = Self::delegation_message(st.tree_epoch, &child_root);
