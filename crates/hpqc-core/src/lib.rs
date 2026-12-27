@@ -341,4 +341,4 @@ pub mod runtime_code_integrity;
 pub mod anti_suicide_governor;
 pub mod ultra_frame_l2;
 pub mod sram_puf_rot;
-
+pub mod sovereign_clock_governor;
