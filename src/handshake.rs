@@ -1,3 +1,4 @@
+use crate::memory_guard::PinnedSecretBox;
 use ed25519_dalek::{
     pkcs8::{DecodePrivateKey, EncodePrivateKey},
     Signature as EdSignature, Signer, SigningKey, Verifier, VerifyingKey,
@@ -18,26 +19,12 @@ impl ring::hkdf::KeyType for KeyLen32 {
     fn len(&self) -> usize { 32 }
 }
 
-/// Identidad Híbrida Persistente con borrado garantizado en RAM (ZeroizeOnDrop)
+/// Identidad Híbrida Persistente con secreto ML-DSA-87 aislado en página bloqueada (`mlock` + `MADV_DONTDUMP`)
 pub struct HybridNodeIdentity {
-    ed25519_sk: SigningKey, // Implementa ZeroizeOnDrop nativamente en ed25519-dalek
-    mldsa_sk: mldsa87::SecretKey,
+    ed25519_sk: SigningKey,
+    mldsa_sk_locked: PinnedSecretBox,
     pub ed25519_pk_bytes: Vec<u8>,
     pub mldsa_pk_bytes: Vec<u8>,
-}
-
-impl Drop for HybridNodeIdentity {
-    fn drop(&mut self) {
-        // Zeroización volátil directa sobre los bytes reales de mldsa_sk en RAM (sin copias)
-        let len = core::mem::size_of_val(&self.mldsa_sk);
-        let ptr = (&mut self.mldsa_sk as *mut mldsa87::SecretKey) as *mut u8;
-        unsafe {
-            for i in 0..len {
-                core::ptr::write_volatile(ptr.add(i), 0x00);
-            }
-        }
-        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
-    }
 }
 
 pub struct HybridSignature {
@@ -54,12 +41,23 @@ impl HybridNodeIdentity {
         let ed25519_sk = SigningKey::from_bytes(&seed);
         let ed25519_pk_bytes = ed25519_sk.verifying_key().to_bytes().to_vec();
 
-        let (mldsa_pk, mldsa_sk) = mldsa87::keypair();
+        let (mldsa_pk, mut mldsa_sk) = mldsa87::keypair();
         let mldsa_pk_bytes = mldsa_pk.as_bytes().to_vec();
+        let mldsa_sk_locked = PinnedSecretBox::from_slice(mldsa_sk.as_bytes());
+
+        // Borrado volátil inmediato del SecretKey temporal en pila
+        let len = core::mem::size_of_val(&mldsa_sk);
+        let ptr = (&mut mldsa_sk as *mut mldsa87::SecretKey) as *mut u8;
+        unsafe {
+            for i in 0..len {
+                core::ptr::write_volatile(ptr.add(i), 0x00);
+            }
+        }
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
 
         Self {
             ed25519_sk,
-            mldsa_sk,
+            mldsa_sk_locked,
             ed25519_pk_bytes,
             mldsa_pk_bytes,
         }
@@ -95,8 +93,19 @@ impl HybridNodeIdentity {
 
     pub fn sign_transcript(&self, bound_transcript: &[u8]) -> HybridSignature {
         let ed_sig = self.ed25519_sk.sign(bound_transcript).to_bytes().to_vec();
-        let mldsa_detached = mldsa87::detached_sign(bound_transcript, &self.mldsa_sk);
+        let mut sk = mldsa87::SecretKey::from_bytes(self.mldsa_sk_locked.as_bytes())
+            .expect("ERR_LOCKED_MLDSA_SK_CORRUPTED");
+        let mldsa_detached = mldsa87::detached_sign(bound_transcript, &sk);
         let mldsa_sig = mldsa_detached.as_bytes().to_vec();
+
+        let len = core::mem::size_of_val(&sk);
+        let ptr = (&mut sk as *mut mldsa87::SecretKey) as *mut u8;
+        unsafe {
+            for i in 0..len {
+                core::ptr::write_volatile(ptr.add(i), 0x00);
+            }
+        }
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
 
         HybridSignature {
             ed25519_sig: ed_sig,
@@ -132,7 +141,6 @@ impl HybridNodeIdentity {
 
         mldsa87::verify_detached_signature(&pq_sig, bound_transcript, &pq_pk).is_ok()
     }
-
     pub fn compute_node_id(ed25519_pk: &[u8], mldsa_pk: &[u8]) -> [u8; 48] {
         use ring::digest::{Context, SHA384};
         let mut ctx = Context::new(&SHA384);
@@ -149,14 +157,14 @@ impl HybridNodeIdentity {
         Self::compute_node_id(&self.ed25519_pk_bytes, &self.mldsa_pk_bytes)
     }
 
-    /// Exporta PKCS#8 de Ed25519 y SecretKey de ML-DSA-87 en buffers protegidos Zeroizing
+    /// Exporta PKCS#8 de Ed25519 y SecretKey de ML-DSA-87 desde la página bloqueada hacia Zeroizing
     pub fn export_pkcs8_and_pqc(&self) -> Result<(Zeroizing<Vec<u8>>, Zeroizing<Vec<u8>>), &'static str> {
         let pkcs8_doc = self
             .ed25519_sk
             .to_pkcs8_der()
             .map_err(|_| "ERR_ED25519_PKCS8_EXPORT")?;
         let ed_pkcs8 = Zeroizing::new(pkcs8_doc.as_bytes().to_vec());
-        let mldsa_sk = Zeroizing::new(self.mldsa_sk.as_bytes().to_vec());
+        let mldsa_sk = Zeroizing::new(self.mldsa_sk_locked.as_bytes().to_vec());
         Ok((ed_pkcs8, mldsa_sk))
     }
 
@@ -169,14 +177,24 @@ impl HybridNodeIdentity {
             SigningKey::from_pkcs8_der(ed25519_pkcs8).map_err(|_| "ERR_INVALID_ED25519_PKCS8")?;
         let ed25519_pk_bytes = ed25519_sk.verifying_key().to_bytes().to_vec();
 
-        let mldsa_sk =
+        let mut mldsa_sk =
             mldsa87::SecretKey::from_bytes(mldsa_sk_bytes).map_err(|_| "ERR_INVALID_MLDSA_SK")?;
         let _ = mldsa87::PublicKey::from_bytes(mldsa_pk_bytes)
             .map_err(|_| "ERR_INVALID_MLDSA_PK")?;
 
+        let mldsa_sk_locked = PinnedSecretBox::try_from_slice_strict(mldsa_sk.as_bytes())?;
+        let len = core::mem::size_of_val(&mldsa_sk);
+        let ptr = (&mut mldsa_sk as *mut mldsa87::SecretKey) as *mut u8;
+        unsafe {
+            for i in 0..len {
+                core::ptr::write_volatile(ptr.add(i), 0x00);
+            }
+        }
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+
         Ok(Self {
             ed25519_sk,
-            mldsa_sk,
+            mldsa_sk_locked,
             ed25519_pk_bytes,
             mldsa_pk_bytes: mldsa_pk_bytes.to_vec(),
         })
@@ -185,23 +203,9 @@ impl HybridNodeIdentity {
 
 pub struct HybridInitiatorSession {
     x25519_sk: Option<EphemeralPrivateKey>,
-    mlkem_sk: mlkem1024::SecretKey,
+    mlkem_sk_locked: PinnedSecretBox,
     pub x25519_pk_bytes: Vec<u8>,
     pub mlkem_pk_bytes: Vec<u8>,
-}
-
-impl Drop for HybridInitiatorSession {
-    fn drop(&mut self) {
-        // Zeroización volátil directa sobre los bytes reales de mlkem_sk en RAM (sin copias)
-        let len = core::mem::size_of_val(&self.mlkem_sk);
-        let ptr = (&mut self.mlkem_sk as *mut mlkem1024::SecretKey) as *mut u8;
-        unsafe {
-            for i in 0..len {
-                core::ptr::write_volatile(ptr.add(i), 0x00);
-            }
-        }
-        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
-    }
 }
 
 impl HybridInitiatorSession {
@@ -209,11 +213,21 @@ impl HybridInitiatorSession {
         let rng = SystemRandom::new();
         let x25519_sk = EphemeralPrivateKey::generate(&X25519, &rng).expect("ERR_X25519_KEYGEN");
         let x25519_pk = x25519_sk.compute_public_key().expect("ERR_X25519_PUBKEY");
-        let (mlkem_pk, mlkem_sk) = mlkem1024::keypair();
+        let (mlkem_pk, mut mlkem_sk) = mlkem1024::keypair();
+        let mlkem_sk_locked = PinnedSecretBox::from_slice(mlkem_sk.as_bytes());
+
+        let len = core::mem::size_of_val(&mlkem_sk);
+        let ptr = (&mut mlkem_sk as *mut mlkem1024::SecretKey) as *mut u8;
+        unsafe {
+            for i in 0..len {
+                core::ptr::write_volatile(ptr.add(i), 0x00);
+            }
+        }
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
 
         Self {
             x25519_sk: Some(x25519_sk),
-            mlkem_sk,
+            mlkem_sk_locked,
             x25519_pk_bytes: x25519_pk.as_ref().to_vec(),
             mlkem_pk_bytes: mlkem_pk.as_bytes().to_vec(),
         }
@@ -229,13 +243,25 @@ impl HybridInitiatorSession {
         let ss_classical = agreement::agree_ephemeral(
             self.x25519_sk.take().ok_or("ERR_X25519_CONSUMED")?,
             &remote_x25519,
+
             |ss| Zeroizing::new(ss.to_vec()),
         ).map_err(|_| "ERR_X25519_AGREEMENT")?;
 
         let ct = mlkem1024::Ciphertext::from_bytes(mlkem_ciphertext)
             .map_err(|_| "ERR_MLKEM_INVALID_CIPHERTEXT")?;
-        let ss_pqc_raw = mlkem1024::decapsulate(&ct, &self.mlkem_sk);
+        let mut mlkem_sk = mlkem1024::SecretKey::from_bytes(self.mlkem_sk_locked.as_bytes())
+            .map_err(|_| "ERR_MLKEM_LOCKED_SK")?;
+        let ss_pqc_raw = mlkem1024::decapsulate(&ct, &mlkem_sk);
         let ss_pqc = Zeroizing::new(ss_pqc_raw.as_bytes().to_vec());
+
+        let len = core::mem::size_of_val(&mlkem_sk);
+        let ptr = (&mut mlkem_sk as *mut mlkem1024::SecretKey) as *mut u8;
+        unsafe {
+            for i in 0..len {
+                core::ptr::write_volatile(ptr.add(i), 0x00);
+            }
+        }
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
 
         derive_directional_keys(&ss_classical, &ss_pqc, bound_transcript, true)
     }
@@ -257,6 +283,7 @@ impl HybridResponderSession {
         let ss_classical = agreement::agree_ephemeral(
             local_x25519_sk,
             &remote_x25519,
+
             |ss| Zeroizing::new(ss.to_vec()),
         ).map_err(|_| "ERR_X25519_AGREEMENT")?;
 

@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::SocketAddr;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
+use subtle::ConstantTimeEq;
 use tokio::net::UdpSocket;
 use tokio::time::timeout;
 use zeroize::Zeroizing;
@@ -40,7 +41,7 @@ fn build_session_bound_transcript(
     resp_x25519_pk: &[u8],
     mlkem_ct: &[u8],
 ) -> [u8; 48] {
-    let mut tx = HandshakeTranscript::new("HPQC-NEXUS-V100.0.0-UDP-WIRE");
+    let mut tx = HandshakeTranscript::new("HPQC-NEXUS-V113.0.0-UDP-WIRE");
     tx.append_message(b"SESSION_ID", &session_id.to_be_bytes());
     tx.append_message(b"CLIENT_NONCE", client_nonce);
     tx.append_message(b"SERVER_NONCE", server_nonce);
@@ -50,6 +51,25 @@ fn build_session_bound_transcript(
     tx.append_message(b"RESP_MLDSA87_PK", resp_mldsa_pk);
     tx.append_ephemeral_keys(init_mlkem_pk, init_x25519_pk, mlkem_ct, resp_x25519_pk);
     tx.finalize_hash()
+}
+
+fn compute_wire_key_confirm_mac(
+    i2r_key: &[u8],
+    r2i_key: &[u8],
+    bound_transcript: &[u8; 48],
+    role_label: &[u8],
+) -> [u8; 32] {
+    let mut ikm = Zeroizing::new([0u8; 64]);
+    ikm[..32].copy_from_slice(&i2r_key[..32]);
+    ikm[32..64].copy_from_slice(&r2i_key[..32]);
+    let k = hmac::Key::new(hmac::HMAC_SHA384, &*ikm);
+    let mut msg = Vec::with_capacity(role_label.len() + 48);
+    msg.extend_from_slice(role_label);
+    msg.extend_from_slice(bound_transcript);
+    let tag = hmac::sign(&k, &msg);
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&tag.as_ref()[..32]);
+    out
 }
 
 pub struct HandshakeReplayCache {
@@ -69,7 +89,6 @@ impl HandshakeReplayCache {
         true
     }
 }
-
 struct RotatingCookieState {
     current_key: hmac::Key,
     previous_key: Option<hmac::Key>,
@@ -99,7 +118,14 @@ impl StatelessCookieManager {
             }),
         }
     }
-    pub fn generate_cookie(&self, peer: SocketAddr, client_nonce: &[u8; 16], server_nonce: &[u8; 16]) -> Vec<u8> {
+    pub fn generate_cookie_bound(
+        &self,
+        peer: SocketAddr,
+        session_id: u32,
+        client_nonce: &[u8; 16],
+        server_nonce: &[u8; 16],
+        init_x25519_pk: &[u8],
+    ) -> Vec<u8> {
         let mut guard = self.state.lock().unwrap();
         let now = Instant::now();
         if now.duration_since(guard.rotated_at) >= Duration::from_secs(60) {
@@ -110,16 +136,26 @@ impl StatelessCookieManager {
         let mono_secs = now.duration_since(guard.epoch_start).as_secs();
         let mut data = Vec::new();
         data.extend_from_slice(&mono_secs.to_be_bytes());
+        data.extend_from_slice(&session_id.to_be_bytes());
         data.extend_from_slice(peer.to_string().as_bytes());
         data.extend_from_slice(client_nonce);
         data.extend_from_slice(server_nonce);
+        data.extend_from_slice(init_x25519_pk);
         let tag = hmac::sign(&guard.current_key, &data);
         let mut cookie = Vec::with_capacity(8 + tag.as_ref().len());
         cookie.extend_from_slice(&mono_secs.to_be_bytes());
         cookie.extend_from_slice(tag.as_ref());
         cookie
     }
-    pub fn verify_cookie(&self, peer: SocketAddr, client_nonce: &[u8; 16], server_nonce: &[u8; 16], cookie: &[u8]) -> bool {
+    pub fn verify_cookie_bound(
+        &self,
+        peer: SocketAddr,
+        session_id: u32,
+        client_nonce: &[u8; 16],
+        server_nonce: &[u8; 16],
+        init_x25519_pk: &[u8],
+        cookie: &[u8],
+    ) -> bool {
         if cookie.len() != 8 + 48 { return false; }
         let guard = self.state.lock().unwrap();
         let ts = u64::from_be_bytes(cookie.get(0..8).unwrap().try_into().unwrap());
@@ -127,17 +163,24 @@ impl StatelessCookieManager {
         if now_mono.saturating_sub(ts) > COOKIE_TTL_SECS { return false; }
         let mut data = Vec::new();
         data.extend_from_slice(&ts.to_be_bytes());
+        data.extend_from_slice(&session_id.to_be_bytes());
         data.extend_from_slice(peer.to_string().as_bytes());
         data.extend_from_slice(client_nonce);
         data.extend_from_slice(server_nonce);
+        data.extend_from_slice(init_x25519_pk);
         if hmac::verify(&guard.current_key, &data, cookie.get(8..).unwrap()).is_ok() { return true; }
         if let Some(ref prev_key) = guard.previous_key {
             return hmac::verify(prev_key, &data, cookie.get(8..).unwrap()).is_ok();
         }
         false
     }
+    pub fn generate_cookie(&self, peer: SocketAddr, client_nonce: &[u8; 16], server_nonce: &[u8; 16]) -> Vec<u8> {
+        self.generate_cookie_bound(peer, 0, client_nonce, server_nonce, &[])
+    }
+    pub fn verify_cookie(&self, peer: SocketAddr, client_nonce: &[u8; 16], server_nonce: &[u8; 16], cookie: &[u8]) -> bool {
+        self.verify_cookie_bound(peer, 0, client_nonce, server_nonce, &[], cookie)
+    }
 }
-
 fn fragment_obfuscated_blob(
     obfuscator: &WireObfuscator,
     subtype: u8,
@@ -261,7 +304,6 @@ fn try_fec_reconstruct(
 
     None
 }
-
 fn push_len_prefixed(buf: &mut Vec<u8>, slice: &[u8]) {
     buf.extend_from_slice(&(slice.len() as u16).to_be_bytes());
     buf.extend_from_slice(slice);
@@ -457,6 +499,7 @@ impl WireHandshake {
         let mlkem_ct = read_len_prefixed(&server_blob, &mut cur)?;
         let srv_ed_sig = read_len_prefixed(&server_blob, &mut cur)?;
         let srv_mldsa_sig = read_len_prefixed(&server_blob, &mut cur)?;
+        let srv_kc_mac = read_len_prefixed(&server_blob, &mut cur)?;
 
         let bound_transcript = build_session_bound_transcript(
             session_id,
@@ -486,10 +529,20 @@ impl WireHandshake {
             return Err("ERR_SERVER_HYBRID_SIGNATURE_INVALID");
         }
 
+        let (tx_key, rx_key) = init_session.finalize(resp_x25519_pk, mlkem_ct, &bound_transcript)?;
+
+        // Key Confirmation explícita del servidor (Vuelo 4)
+        let expected_srv_kc = compute_wire_key_confirm_mac(&tx_key, &rx_key, &bound_transcript, b"HPQC-KC-SERVER-V113");
+        if srv_kc_mac.len() != 32 || srv_kc_mac.ct_eq(&expected_srv_kc).unwrap_u8() != 1 {
+            return Err("ERR_SERVER_KEY_CONFIRMATION_FAILED");
+        }
+
+        let cli_kc_mac = compute_wire_key_confirm_mac(&tx_key, &rx_key, &bound_transcript, b"HPQC-KC-CLIENT-V113");
         let client_sig = local_id.sign_transcript(&bound_transcript);
         let mut auth_ack_blob = Zeroizing::new(Vec::new());
         push_len_prefixed(&mut auth_ack_blob, &client_sig.ed25519_sig);
         push_len_prefixed(&mut auth_ack_blob, &client_sig.mldsa_sig);
+        push_len_prefixed(&mut auth_ack_blob, &cli_kc_mac);
 
         let ack_frags = fragment_obfuscated_blob(obfuscator, SUB_CLIENT_AUTH_ACK, session_id, &auth_ack_blob)?;
         for _ in 0..2 {
@@ -499,10 +552,8 @@ impl WireHandshake {
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
 
-        let (tx_key, rx_key) = init_session.finalize(resp_x25519_pk, mlkem_ct, &bound_transcript)?;
         Ok(AeadEngine::initialize(tx_key, rx_key))
     }
-
     pub async fn accept_over_udp(
         socket: &UdpSocket,
         local_id: &HybridNodeIdentity,
@@ -544,11 +595,13 @@ impl WireHandshake {
                 if ip_limiter.try_consume(ip_hash, tick_sec).is_err() {
                     continue;
                 }
+                let hello_sid = u32::from_be_bytes(inner.get(1..5).unwrap().try_into().unwrap());
                 let mut c_nonce = [0u8; 16];
                 c_nonce.copy_from_slice(inner.get(5..21).unwrap());
+                let hello_x25519 = inner.get(21..53).unwrap();
                 let mut s_nonce = [0u8; 16];
                 rng.fill(&mut s_nonce).map_err(|_| "ERR_RNG")?;
-                let cookie = cookie_mgr.generate_cookie(addr, &c_nonce, &s_nonce);
+                let cookie = cookie_mgr.generate_cookie_bound(addr, hello_sid, &c_nonce, &s_nonce, hello_x25519);
                 let mut retry = Zeroizing::new([0u8; OBFUSCATED_INNER_MTU]);
                 rng.fill(&mut *retry).map_err(|_| "ERR_RNG")?;
                 *retry.get_mut(0).unwrap() = MSG_SERVER_RETRY;
@@ -577,11 +630,9 @@ impl WireHandshake {
                 if idx != 0 || ip_limiter.try_consume(ip_hash, tick_sec).is_err() {
                     continue;
                 }
-                // Maximo 1 ensamblaje pendiente por IP origen
                 if meta.keys().any(|(a, _)| a.ip() == addr.ip()) {
                     continue;
                 }
-                // Eviccion LRU inmediata si se alcanza el tope global de 16 sesiones pre-auth
                 if meta.len() >= MAX_GLOBAL_UNAUTH_SESSIONS {
                     if let Some((&oldest_k, _)) = meta.iter().min_by_key(|(_, (_, _, t))| *t) {
                         meta.remove(&oldest_k);
@@ -620,7 +671,7 @@ impl WireHandshake {
 
         let client_nonce: [u8; 16] = client_nonce_slice.try_into().map_err(|_| "ERR_INVALID_NONCE_LEN")?;
         let server_nonce: [u8; 16] = srv_nonce_slice.try_into().map_err(|_| "ERR_SRV_NONCE")?;
-        if !cookie_mgr.verify_cookie(peer_addr, &client_nonce, &server_nonce, cookie) {
+        if !cookie_mgr.verify_cookie_bound(peer_addr, session_id, &client_nonce, &server_nonce, cli_x25519_pk, cookie) {
             return Err("ERR_INVALID_OR_EXPIRED_COOKIE");
         }
         if !replay_cache.check_and_insert(client_nonce) {
@@ -649,19 +700,24 @@ impl WireHandshake {
             &mlkem_ct,
         );
 
+        let (tx_key, rx_key) =
+            HybridResponderSession::finalize_keys(&ss_cl, &ss_pq, &bound_transcript)?;
+
+        // En el servidor: rx_key == i2r del cliente, tx_key == r2i del cliente
+        let srv_kc_mac = compute_wire_key_confirm_mac(&rx_key, &tx_key, &bound_transcript, b"HPQC-KC-SERVER-V113");
         let srv_sig = local_id.sign_transcript(&bound_transcript);
         let mut server_blob = Zeroizing::new(Vec::new());
         push_len_prefixed(&mut server_blob, &resp_x25519_pk);
         push_len_prefixed(&mut server_blob, &mlkem_ct);
         push_len_prefixed(&mut server_blob, &srv_sig.ed25519_sig);
         push_len_prefixed(&mut server_blob, &srv_sig.mldsa_sig);
+        push_len_prefixed(&mut server_blob, &srv_kc_mac);
 
         let server_frags = fragment_obfuscated_blob(obfuscator, SUB_SERVER_AUTH_CONFIRM, session_id, &server_blob)?;
         for frag in &server_frags {
             socket.send_to(frag, peer_addr).await.map_err(|_| "ERR_SEND_SERVER_CONFIRM")?;
         }
 
-        // Timeout acotado (1200ms) en Vuelo 5 para evitar secuestro sincrono del socket
         let (addr3, ack_blob) = receive_assembled_obfuscated_blob_with_timeout(
             socket,
             obfuscator,
@@ -677,6 +733,7 @@ impl WireHandshake {
         let mut ack_cur = 0;
         let cli_ed_sig = read_len_prefixed(&ack_blob, &mut ack_cur)?;
         let cli_mldsa_sig = read_len_prefixed(&ack_blob, &mut ack_cur)?;
+        let cli_kc_mac = read_len_prefixed(&ack_blob, &mut ack_cur)?;
 
         let client_sig = HybridSignature {
             ed25519_sig: cli_ed_sig.to_vec(),
@@ -699,11 +756,12 @@ impl WireHandshake {
             return Err("ERR_CLIENT_HYBRID_SIGNATURE_INVALID");
         }
 
-        let (tx_key, rx_key) =
-            HybridResponderSession::finalize_keys(&ss_cl, &ss_pq, &bound_transcript)?;
+        // Key Confirmation explícita del cliente (Vuelo 5)
+        let expected_cli_kc = compute_wire_key_confirm_mac(&rx_key, &tx_key, &bound_transcript, b"HPQC-KC-CLIENT-V113");
+        if cli_kc_mac.len() != 32 || cli_kc_mac.ct_eq(&expected_cli_kc).unwrap_u8() != 1 {
+            return Err("ERR_CLIENT_KEY_CONFIRMATION_FAILED");
+        }
 
         Ok((peer_addr, peer_node_id, AeadEngine::initialize(tx_key, rx_key)))
     }
 }
-
-

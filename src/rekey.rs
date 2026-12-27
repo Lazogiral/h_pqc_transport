@@ -13,6 +13,8 @@ impl ring::hkdf::KeyType for KeyLen32 {
 pub const CTRL_APP_DATA: u8 = 0xA0;
 pub const CTRL_REKEY_INIT: u8 = 0xA1;
 pub const CTRL_REKEY_RESP: u8 = 0xA2;
+const MAX_PENDING_REKEY_RETRIES: u8 = 8;
+const PENDING_REKEY_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Clone, Copy)]
 pub struct RekeyPolicy {
@@ -32,7 +34,7 @@ impl Default for RekeyPolicy {
             max_packets_threshold: 65_000,
             min_interval_secs: 180,
             max_interval_secs: 300,
-            previous_epoch_grace_secs: 10, // Ventana amplia ante pérdida/reordenamiento UDP
+            previous_epoch_grace_secs: 10,
             rekey_retransmit_ms: 400,
         }
     }
@@ -42,10 +44,12 @@ struct PendingRekeyState {
     target_epoch: u32,
     init_session: HybridInitiatorSession,
     cached_request_blob: Zeroizing<Vec<u8>>,
+    created_at: Instant,
     last_transmitted: Instant,
+    retransmit_count: u8,
 }
 
-/// Motor de doble época resiliente a pérdida de paquetes UDP e idempotente
+/// Motor de doble época resiliente a pérdida de paquetes UDP, cortes de enlace e idempotente
 pub struct EpochTunnelEngine {
     pub current_epoch: u32,
     pub active_engine: AeadEngine,
@@ -54,7 +58,6 @@ pub struct EpochTunnelEngine {
     next_packet_limit: u64,
     next_time_limit: Instant,
     pending_rekey: Option<PendingRekeyState>,
-    /// Respuesta cacheada de la última rotación para responder idempotentemente a retransmisiones
     last_completed_response: Option<(u32, Zeroizing<Vec<u8>>)>,
 }
 
@@ -89,7 +92,19 @@ impl EpochTunnelEngine {
         (pkt_lim, Instant::now() + Duration::from_secs(secs))
     }
 
-    pub fn should_initiate_rekey(&self) -> bool {
+    /// Purga solicitudes de rotación expiradas o agotadas para evitar bloqueo permanente tras corte de enlace
+    pub fn purge_stale_pending_rekey(&mut self) {
+        if let Some(ref pending) = self.pending_rekey {
+            if pending.created_at.elapsed() >= PENDING_REKEY_TIMEOUT
+                || pending.retransmit_count >= MAX_PENDING_REKEY_RETRIES
+            {
+                self.pending_rekey = None;
+            }
+        }
+    }
+
+    pub fn should_initiate_rekey(&mut self) -> bool {
+        self.purge_stale_pending_rekey();
         if self.pending_rekey.is_some() {
             return false;
         }
@@ -97,17 +112,20 @@ impl EpochTunnelEngine {
             || Instant::now() >= self.next_time_limit
     }
 
-    /// Si hay una rotación en curso sin respuesta, devuelve el blob a retransmitir tras `rekey_retransmit_ms`
+    /// Si hay una rotación en curso sin respuesta, devuelve el blob a retransmitir dentro de cuota segura
     pub fn poll_rekey_retransmission(&mut self) -> Option<Zeroizing<Vec<u8>>> {
+        self.purge_stale_pending_rekey();
         let pending = self.pending_rekey.as_mut()?;
         if pending.last_transmitted.elapsed() >= Duration::from_millis(self.policy.rekey_retransmit_ms) {
             pending.last_transmitted = Instant::now();
+            pending.retransmit_count = pending.retransmit_count.saturating_add(1);
             return Some(pending.cached_request_blob.clone());
         }
         None
     }
 
     pub fn cleanup_expired_epoch(&mut self) {
+        self.purge_stale_pending_rekey();
         if let Some((_, expires_at)) = &self.previous_engine {
             if Instant::now() >= *expires_at {
                 self.previous_engine = None;
@@ -134,7 +152,8 @@ impl EpochTunnelEngine {
         ikm_tx.extend_from_slice(new_tx);
         let prk_tx = salt.extract(&ikm_tx);
         let lbl_tx = if is_initiator { b"NEXT-I2R".as_slice() } else { b"NEXT-R2I".as_slice() };
-        let b_tx = [lbl_tx]; let okm_tx = prk_tx.expand(&b_tx, KeyLen32).map_err(|_| "ERR_HKDF")?;
+        let b_tx = [lbl_tx];
+        let okm_tx = prk_tx.expand(&b_tx, KeyLen32).map_err(|_| "ERR_HKDF")?;
         let mut final_tx = Zeroizing::new(vec![0u8; 32]);
         okm_tx.fill(&mut final_tx).map_err(|_| "ERR_HKDF")?;
 
@@ -143,15 +162,15 @@ impl EpochTunnelEngine {
         ikm_rx.extend_from_slice(new_rx);
         let prk_rx = salt.extract(&ikm_rx);
         let lbl_rx = if is_initiator { b"NEXT-R2I".as_slice() } else { b"NEXT-I2R".as_slice() };
-        let b_rx = [lbl_rx]; let okm_rx = prk_rx.expand(&b_rx, KeyLen32).map_err(|_| "ERR_HKDF")?;
+        let b_rx = [lbl_rx];
+        let okm_rx = prk_rx.expand(&b_rx, KeyLen32).map_err(|_| "ERR_HKDF")?;
         let mut final_rx = Zeroizing::new(vec![0u8; 32]);
         okm_rx.fill(&mut final_rx).map_err(|_| "ERR_HKDF")?;
 
         Ok((final_tx, final_rx))
     }
-
-    /// PASO 1 (Iniciador): Genera y cachea el payload de solicitud (`CTRL_REKEY_INIT`)
     pub fn create_rekey_request(&mut self) -> Result<Zeroizing<Vec<u8>>, &'static str> {
+        self.purge_stale_pending_rekey();
         if self.pending_rekey.is_some() {
             return Err("ERR_REKEY_ALREADY_IN_PROGRESS");
         }
@@ -164,23 +183,24 @@ impl EpochTunnelEngine {
         msg.extend_from_slice(&init_session.x25519_pk_bytes);
         msg.extend_from_slice(&init_session.mlkem_pk_bytes);
 
+        let now = Instant::now();
         self.pending_rekey = Some(PendingRekeyState {
             target_epoch,
             init_session,
             cached_request_blob: msg.clone(),
-            last_transmitted: Instant::now(),
+            created_at: now,
+            last_transmitted: now,
+            retransmit_count: 0,
         });
         Ok(msg)
     }
 
-    /// PASO 2 (Receptor): Procesa `CTRL_REKEY_INIT` de forma 100% idempotente ante retransmisiones UDP
     pub fn handle_rekey_request(&mut self, payload: &[u8]) -> Result<Zeroizing<Vec<u8>>, &'static str> {
         if payload.len() < 1 + 4 + 32 || payload[0] != CTRL_REKEY_INIT {
             return Err("ERR_INVALID_REKEY_INIT");
         }
         let target_epoch = u32::from_be_bytes(payload[1..5].try_into().unwrap());
 
-        // IDEMPOTENCIA: Si ya rotamos a esta época y recibimos una retransmisión, devolvemos la respuesta cacheada
         if target_epoch == self.current_epoch {
             if let Some((cached_epoch, ref cached_resp)) = self.last_completed_response {
                 if cached_epoch == target_epoch {
@@ -235,7 +255,6 @@ impl EpochTunnelEngine {
         Ok(resp)
     }
 
-    /// PASO 3 (Iniciador): Recibe `CTRL_REKEY_RESP` y conmuta atómicamente a la nueva época
     pub fn handle_rekey_response(&mut self, payload: &[u8]) -> Result<(), &'static str> {
         if payload.len() < 1 + 4 + 32 || payload[0] != CTRL_REKEY_RESP {
             return Err("ERR_INVALID_REKEY_RESP");
@@ -244,7 +263,7 @@ impl EpochTunnelEngine {
         let pending = self.pending_rekey.take().ok_or("ERR_NO_PENDING_REKEY")?;
 
         if target_epoch != pending.target_epoch {
-            self.pending_rekey = Some(pending); // Restaurar estado si llegó un paquete erróneo
+            self.pending_rekey = Some(pending);
             return Err("ERR_EPOCH_MISMATCH");
         }
 
