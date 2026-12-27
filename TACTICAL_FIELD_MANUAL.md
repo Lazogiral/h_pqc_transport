@@ -1,4 +1,4 @@
-# Manual Operacional, Puente FPGA y Pruebas de Campo (`HPQC-NEXUS V113.0.0`)
+# Manual Operacional, Puente FPGA y Pruebas de Campo (`HPQC-NEXUS V114.0.0`)
 
 ## Subcomandos Ejecutables en `nexus_live`
 * `nexus_live fpga-bridge [sim|/dev/ttyUSB0]`: Inicia sesión autenticada sobre UART contra la placa FPGA (o simulador), carga semilla, verifica coincidencia bit a bit del núcleo `ARX-256` y confirma `SISTEMA SEGURO - CONEXIÓN ESTABLECIDA`.
@@ -7,4 +7,4 @@
 
 ## Síntesis de Bitstreams FPGA y Auditoría Local
 * `./build_fpga_bitstream.sh [all-lattice|icebreaker|upduino|hx8k|xilinx]`: Compila y rutea los archivos `.bin` listos para flashear con `iceprog`.
-* `cargo test --locked --workspace`: Ejecuta las `225` pruebas automatizadas del espacio de trabajo.
+* `cargo test --locked --workspace`: Ejecuta las `227` pruebas automatizadas del espacio de trabajo.
