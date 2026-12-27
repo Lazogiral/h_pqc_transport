@@ -251,7 +251,7 @@ fn test_v99_8_rtl_verilog_has_no_hardcoded_default_factory_key() {
 
     assert!(top.contains("parameter [127:0] DEVICE_FACTORY_KEY = 128'd0"));
     assert!(fsm.contains("parameter [127:0] DEVICE_FACTORY_KEY = 128'd0"));
-    assert!(fsm.contains("factory_key_configured"));
+    assert!(fsm.contains("root_key_configured"));
     assert!(!top.contains("A3F19C4B28E705D6"));
     assert!(!fsm.contains("A3F19C4B28E705D6"));
 }
