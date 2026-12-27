@@ -1,6 +1,6 @@
-// Top-Level RTL FPGA HPQC-NEXUS V112.0.0
+// Top-Level RTL FPGA HPQC-NEXUS V120.0.0
 // Preserva anchos de 64 bits y puertos exactos (`uart_rx_pin`, `uart_tx_pin`),
-// ejecutando la sonda ARX secuencialmente (1 semi-ronda/ciclo) para iCE40UP5K (< 90% LCs).
+// conectando `effective_device_key` (DEVICE_FACTORY_KEY o PUF en silicio) al parser y la sonda ARX.
 
 `timescale 1ns / 1ps
 
@@ -115,8 +115,8 @@ module hpqc_fpga_top #(
 
             if (frame_valid && (cmd_opcode == 8'h03)) begin
                 probe_state_latched <= key_provisioned_flag ? 8'hA1 : 8'h00;
-                pv0                 <= DEVICE_FACTORY_KEY[127:64] ^ frame_seq;
-                pv1                 <= DEVICE_FACTORY_KEY[63:0]   ^ 64'h646F72616E646F6D;
+                pv0                 <= effective_device_key[127:64] ^ frame_seq;
+                pv1                 <= effective_device_key[63:0]   ^ 64'h646F72616E646F6D;
                 probe_step_cnt      <= 2'd0;
                 probe_active        <= 1'b1;
             end else if (probe_active) begin
@@ -200,6 +200,7 @@ module hpqc_fpga_top #(
         .clk                 (clk),
         .rst_n               (rst_n),
         .zeroize_now         (global_zeroize),
+        .effective_root_key  (effective_device_key),
         .rx_byte             (rx_byte),
         .rx_valid            (rx_valid),
         .frame_valid         (frame_valid),

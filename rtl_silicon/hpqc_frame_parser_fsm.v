@@ -5,6 +5,7 @@ module hpqc_frame_parser_fsm #(
     input  wire         clk,
     input  wire         rst_n,
     input  wire         zeroize_now,
+    input  wire [127:0] effective_root_key,
     input  wire [7:0]   rx_byte,
     input  wire         rx_valid,
     output reg          frame_valid,
@@ -14,7 +15,8 @@ module hpqc_frame_parser_fsm #(
     output wire         key_provisioned_out,
     output reg          parser_alarm_drop
 );
-    localparam factory_key_configured = (DEVICE_FACTORY_KEY != 128'd0);
+    wire [127:0] active_root_key = (effective_root_key != 128'd0) ? effective_root_key : DEVICE_FACTORY_KEY;
+    wire root_key_configured = (active_root_key != 128'd0);
 
     reg [3:0]   state;
     reg [15:0]  timeout_cnt;
@@ -63,7 +65,6 @@ module hpqc_frame_parser_fsm #(
     wire [63:0] expected_mac = (mac_fin_a + mac_fin_b) ^ rotl64(mac_fin_b, 6'd29);
 
     wire [127:0] mac_step_res = mac_absorb_byte(mac_v0, mac_v1, rx_byte);
-
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state <= 0; timeout_cnt <= 0; declared_len <= 0; byte_idx <= 0; seq_acc <= 0;
@@ -93,8 +94,8 @@ module hpqc_frame_parser_fsm #(
                             mac_v0 <= session_mac_key[127:64];
                             mac_v1 <= session_mac_key[63:0];
                         end else begin
-                            mac_v0 <= DEVICE_FACTORY_KEY[127:64];
-                            mac_v1 <= DEVICE_FACTORY_KEY[63:0];
+                            mac_v0 <= active_root_key[127:64];
+                            mac_v1 <= active_root_key[63:0];
                         end
                         state <= 4'd1;
                     end
@@ -139,7 +140,7 @@ module hpqc_frame_parser_fsm #(
                         end else byte_idx <= byte_idx + 8'd1;
                     end
                     4'd7: if (rx_byte == 8'h55) begin
-                        mac_ok_reg <= (recv_mac == expected_mac) && factory_key_configured;
+                        mac_ok_reg <= (recv_mac == expected_mac) && root_key_configured;
                         seq_ok_reg <= (!seq_initialized || (seq_acc > highest_seq));
                         state <= 4'd8;
                     end else begin
@@ -147,7 +148,7 @@ module hpqc_frame_parser_fsm #(
                         state <= 4'd0;
                     end
                     4'd8: begin
-                        if (rx_byte == 8'hAA && mac_ok_reg && seq_ok_reg && factory_key_configured) begin
+                        if (rx_byte == 8'hAA && mac_ok_reg && seq_ok_reg && root_key_configured) begin
                             if ((cmd_out == 8'h03) && (declared_len == 8'd0)) begin
                                 seq_initialized <= 1'b1;
                                 highest_seq <= seq_acc;
@@ -184,4 +185,3 @@ module hpqc_frame_parser_fsm #(
         end
     end
 endmodule
-
