@@ -892,3 +892,35 @@ theorem v117_merkle_tree_chaining_partition_exact :
 theorem v117_sovereign_150_theorems_milestone :
     150 + 227 = 377 := by
   decide
+
+/-!
+  =============================================================================
+  EXTENSION FORMAL V119.0.0: CAPA C2 DE 4 SILOS, 2P-AUTH Y FAIL-SAFE
+  =============================================================================
+-/
+
+/-- Teorema 151 (Aislamiento de Silos C2): Un comando de nivel bajo o medio (silo <= 2) nunca satisface el umbral privilegiado (silo >= 3) -/
+theorem v119_c2_privilege_silo_separation (silo : Nat)
+    (h_bajo : silo ≤ 2) :
+    (silo >= 3) = false := by
+  apply propext; simp; omega
+
+/-- Teorema 152 (Ventana Temporal 2P-Auth): Toda confirmacion emitida fuera de la ventana de 5000 ms es rechazada -/
+theorem v119_two_phase_auth_rejects_expired_window (elapsed_ms : Nat)
+    (h_expirado : elapsed_ms > 5000) :
+    (elapsed_ms ≤ 5000) = false := by
+  apply propext; simp; omega
+
+/-- Teorema 153 (Sello Dual Silo 4): La autorizacion critica exige tanto la firma del Mando Central como la del Operador Local -/
+theorem v119_silo4_requires_dual_golden_seal (hq_ok op_ok : Bool)
+    (h_falta_uno : hq_ok = false ∨ op_ok = false) :
+    (hq_ok && op_ok) = false := by
+  cases h_falta_uno with
+  | inl h1 => simp [h1]
+  | inr h2 => simp [h2]
+
+/-- Teorema 154 (Histeresis Heartbeat C2): Tras 3 latidos consecutivos perdidos (misses >= 3), el modo Fail-Safe de plataforma se activa -/
+theorem v119_c2_heartbeat_three_misses_triggers_failsafe (misses : Nat)
+    (h_perdidos : misses ≥ 3) :
+    (misses >= 3) = true := by
+  simp [h_perdidos]

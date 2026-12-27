@@ -408,3 +408,111 @@ fn test_v118_17_sram_puf_hardware_root_derives_hybrid_identity_with_zero_flash_k
         &sig
     ));
 }
+
+#[test]
+fn test_v119_18_sovereign_c2_four_silos_two_phase_auth_and_platform_failsafe() {
+    use h_pqc_transport::handshake::HybridNodeIdentity;
+    use h_pqc_transport::sovereign_c2_plane::{
+        BidirectionalC2Heartbeat, ControlPrivilegeSilo, PlatformFailSafeAction, PlatformType,
+        SovereignC2Controller,
+    };
+
+    let hq = HybridNodeIdentity::generate();
+    let op = HybridNodeIdentity::generate();
+    let mut c2 = SovereignC2Controller::new(
+        hq.ed25519_pk_bytes.clone(),
+        hq.mldsa_pk_bytes.clone(),
+        op.ed25519_pk_bytes.clone(),
+        op.mldsa_pk_bytes.clone(),
+    );
+
+    // Silo 1 (Telemetria): lectura rapida sin firma pesada
+    assert_eq!(
+        c2.execute_standard_silo(ControlPrivilegeSilo::TelemetryReadOnly, 1, b"TEMP=24C", None)
+            .unwrap(),
+        b"TEMP=24C"
+    );
+
+    // Silo 2 (Navegacion): exige firma hibrida del operador; rechaza ejecucion directa en Silo 4
+    let nav_payload = b"RUMBO_ORBITAL_270";
+    let nav_tx = SovereignC2Controller::build_single_step_transcript(
+        ControlPrivilegeSilo::NavigationGuidance,
+        2,
+        nav_payload,
+    );
+    let nav_sig = op.sign_transcript(&nav_tx);
+    assert_eq!(
+        c2.execute_standard_silo(
+            ControlPrivilegeSilo::CriticalActuation,
+            2,
+            nav_payload,
+            Some(&nav_sig)
+        )
+        .unwrap_err(),
+        "ERR_C2_PRIVILEGED_SILO_REQUIRES_2P_AUTH"
+    );
+    assert_eq!(
+        c2.execute_standard_silo(
+            ControlPrivilegeSilo::NavigationGuidance,
+            2,
+            nav_payload,
+            Some(&nav_sig)
+        )
+        .unwrap(),
+        nav_payload
+    );
+
+    // Silo 4 (Actuacion Critica): exige 2P-Auth + Sello Dual (Mando Central + Operador Local)
+    let crit_payload = b"DESPLIEGUE_PANEL_SOLAR_PRIMARIO";
+    let mut prep_tx = Vec::new();
+    prep_tx.extend_from_slice(b"HPQC-2P-AUTH-PREPARE::");
+    prep_tx.extend_from_slice(ControlPrivilegeSilo::CriticalActuation.domain_label());
+    prep_tx.extend_from_slice(&3u64.to_be_bytes());
+    prep_tx.extend_from_slice(crit_payload);
+    let prep_sig = op.sign_transcript(&prep_tx);
+
+    let token = c2
+        .prepare_privileged_command(
+            ControlPrivilegeSilo::CriticalActuation,
+            3,
+            crit_payload,
+            &prep_sig,
+        )
+        .unwrap();
+
+    let exec_tx = SovereignC2Controller::build_two_phase_execute_transcript(
+        ControlPrivilegeSilo::CriticalActuation,
+        3,
+        &token,
+        crit_payload,
+    );
+    let op_exec_sig = op.sign_transcript(&exec_tx);
+    let hq_exec_sig = hq.sign_transcript(&exec_tx);
+
+    assert_eq!(
+        c2.execute_privileged_command(
+            ControlPrivilegeSilo::CriticalActuation,
+            3,
+            crit_payload,
+            &token,
+            &op_exec_sig,
+            Some(&hq_exec_sig)
+        )
+        .unwrap(),
+        crit_payload
+    );
+
+    // Heartbeat Desafio-Respuesta + Fail-Safe por Plataforma (Satelite -> Solar Safe Mode)
+    let hb_key = [0x66u8; 32];
+    let mut hb = BidirectionalC2Heartbeat::new(hb_key, PlatformType::OrbitalSatellite);
+    let chal = hb.issue_server_challenge().unwrap();
+    let resp = BidirectionalC2Heartbeat::compute_node_response(&hb_key, &chal, 1);
+    assert!(hb.verify_node_heartbeat(1, &resp).is_ok());
+
+    assert_eq!(hb.register_missed_heartbeat(), PlatformFailSafeAction::NominalOperation);
+    assert_eq!(hb.register_missed_heartbeat(), PlatformFailSafeAction::NominalOperation);
+    assert_eq!(
+        hb.register_missed_heartbeat(),
+        PlatformFailSafeAction::SatelliteSolarSafeModeHold
+    );
+}
