@@ -1,8 +1,7 @@
-//! Firma Post-Cuantica Basada en Hash (Merkle-WOTS+ SHA-384, V114.0.0)
-//! - Indice estrictamente monotono serializado con Mutex (`sign_with_persistent_store`)
-//!   que persiste el avance con fsync en disco ANTES de calcular o revelar la firma WOTS+,
-//!   eliminando toda condicion de carrera TOCTOU entre hilos concurrentes.
-//! - Hedged Boot Entropy (OS CSPRNG + Jitter fisico CPU + Timestamp ns) mediante HKDF-SHA384.
+//! Firma Post-Cuantica Basada en Hash con Encadenamiento de Arboles Merkle (Merkle-WOTS+ SHA-384, V115.0.0)
+//! - Encadenamiento Forward-Secure: las hojas 0..254 firman mensajes; la hoja 255 firma
+//!   automaticamente la nueva raiz Merkle de la siguiente epoca y purga la semilla anterior.
+//! - Serializado con Mutex (`sign_with_persistent_store`) para persistencia Write-Ahead sin carrera TOCTOU.
 
 use crate::anti_rollback_store::AntiRollbackStore;
 use crate::entropy_mixer::SovereignEntropyMixer;
@@ -15,11 +14,12 @@ use ring::{
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use subtle::ConstantTimeEq;
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 const TREE_HEIGHT: usize = 8;
-const TREE_LEAVES: usize = 1 << TREE_HEIGHT; // 256 hojas WOTS+ unicas por arbol
-const WOTS_CHAINS: usize = 32; // 32 nibbles = 128 bits de compromiso de mensaje
+const TREE_LEAVES: usize = 1 << TREE_HEIGHT; // 256 hojas WOTS+ por arbol
+const USABLE_LEAVES_PER_EPOCH: usize = TREE_LEAVES - 1; // 0..254 mensajes, 255 delega siguiente arbol
+const WOTS_CHAINS: usize = 32;
 const WOTS_STEPS: usize = 16;
 
 struct KeyLen32;
@@ -29,19 +29,38 @@ impl ring::hkdf::KeyType for KeyLen32 {
     }
 }
 
-pub struct StatefulMerkleHashSigner {
+#[derive(Clone)]
+pub struct MerkleEpochDelegation {
+    pub parent_epoch: u32,
+    pub parent_root: [u8; 48],
+    pub child_root: [u8; 48],
+    pub delegation_sig: Box<StatelessMerkleSignature>,
+}
+
+struct SignerMutableState {
     master_seed: Zeroizing<[u8; 32]>,
-    leaf_lock: Mutex<u32>,
+    tree_epoch: u32,
+    next_leaf_index: u32,
+    current_merkle_root: [u8; 48],
+    delegation_chain: Vec<MerkleEpochDelegation>,
+}
+
+pub struct StatefulMerkleHashSigner {
+    state: Mutex<SignerMutableState>,
+    pub initial_merkle_root: [u8; 48],
     pub merkle_root: [u8; 48],
 }
 
 pub type StatelessMerkleHashSigner = StatefulMerkleHashSigner;
 
+#[derive(Clone)]
 pub struct StatelessMerkleSignature {
+    pub tree_epoch: u32,
     pub leaf_index: usize,
     pub msg_salt: [u8; 16],
     pub wots_sig: [[u8; 48]; WOTS_CHAINS],
     pub auth_path: [[u8; 48]; TREE_HEIGHT],
+    pub epoch_chain: Vec<MerkleEpochDelegation>,
 }
 
 fn sha384_pair(left: &[u8; 48], right: &[u8; 48]) -> [u8; 48] {
@@ -98,7 +117,25 @@ impl StatefulMerkleHashSigner {
         sha384_pair(&left, &right)
     }
 
-    /// Constructor estandar con Hedged Entropy (OS CSPRNG + Jitter fisico CPU + Timestamp ns)
+    fn derive_next_epoch_seed(current_seed: &[u8; 32], next_epoch: u32) -> Zeroizing<[u8; 32]> {
+        let salt = Salt::new(HKDF_SHA384, &next_epoch.to_be_bytes());
+        let prk = salt.extract(current_seed);
+        let info = [b"HPQC-V115-MERKLE-EPOCH-CHAIN".as_slice()];
+        let mut next_seed = Zeroizing::new([0u8; 32]);
+        if let Ok(okm) = prk.expand(&info, KeyLen32) {
+            let _ = okm.fill(&mut *next_seed);
+        }
+        next_seed
+    }
+
+    fn delegation_message(parent_epoch: u32, child_root: &[u8; 48]) -> [u8; 80] {
+        let mut msg = [0u8; 80];
+        msg[0..28].copy_from_slice(b"HPQC-MERKLE-ROOT-DELEGATION!");
+        msg[28..32].copy_from_slice(&parent_epoch.to_be_bytes());
+        msg[32..80].copy_from_slice(child_root);
+        msg
+    }
+
     pub fn keygen(master_seed: [u8; 32]) -> Self {
         let mut os_nonce = Zeroizing::new([0u8; 32]);
         let _ = SystemRandom::new().fill(&mut *os_nonce);
@@ -124,36 +161,51 @@ impl StatefulMerkleHashSigner {
 
         let root = Self::compute_subtree_root(&derived_seed, 0, TREE_HEIGHT);
         Self {
-            master_seed: derived_seed,
-            leaf_lock: Mutex::new(0),
+            state: Mutex::new(SignerMutableState {
+                master_seed: derived_seed,
+                tree_epoch: 0,
+                next_leaf_index: 0,
+                current_merkle_root: root,
+                delegation_chain: Vec::new(),
+            }),
+            initial_merkle_root: root,
             merkle_root: root,
         }
     }
 
-    /// Constructor persistente para acoplamiento con AntiRollbackStore / NVRAM
     pub fn keygen_with_persistent_index(
         master_seed: [u8; 32],
         persisted_next_leaf: u32,
     ) -> Result<Self, &'static str> {
-        if (persisted_next_leaf as usize) >= TREE_LEAVES {
+        if (persisted_next_leaf as usize) >= USABLE_LEAVES_PER_EPOCH {
             return Err("ERR_WOTS_PERSISTED_INDEX_EXHAUSTED");
         }
         let seed = Zeroizing::new(master_seed);
         let root = Self::compute_subtree_root(&seed, 0, TREE_HEIGHT);
         Ok(Self {
-            master_seed: seed,
-            leaf_lock: Mutex::new(persisted_next_leaf),
+            state: Mutex::new(SignerMutableState {
+                master_seed: seed,
+                tree_epoch: 0,
+                next_leaf_index: persisted_next_leaf,
+                current_merkle_root: root,
+                delegation_chain: Vec::new(),
+            }),
+            initial_merkle_root: root,
             merkle_root: root,
         })
     }
 
     pub fn current_leaf_index(&self) -> u32 {
-        *self.leaf_lock.lock().unwrap()
+        self.state.lock().unwrap().next_leaf_index
+    }
+
+    pub fn current_tree_epoch(&self) -> u32 {
+        self.state.lock().unwrap().tree_epoch
     }
 
     pub fn remaining_signatures(&self) -> usize {
-        let used = *self.leaf_lock.lock().unwrap() as usize;
-        TREE_LEAVES.saturating_sub(used)
+        let used = self.state.lock().unwrap().next_leaf_index as usize;
+        USABLE_LEAVES_PER_EPOCH.saturating_sub(used)
     }
 
     fn message_nibbles(salt: &[u8; 16], message: &[u8]) -> [usize; WOTS_CHAINS] {
@@ -170,10 +222,12 @@ impl StatefulMerkleHashSigner {
         nibbles
     }
 
-    fn compute_signature_for_leaf(
-        &self,
+    fn compute_raw_leaf_sig(
+        seed: &[u8; 32],
+        tree_epoch: u32,
         leaf_index: usize,
         message: &[u8],
+        epoch_chain: Vec<MerkleEpochDelegation>,
     ) -> Result<StatelessMerkleSignature, &'static str> {
         let mut msg_salt = [0u8; 16];
         SystemRandom::new()
@@ -183,7 +237,7 @@ impl StatefulMerkleHashSigner {
         let nibbles = Self::message_nibbles(&msg_salt, message);
         let mut wots_sig = [[0u8; 48]; WOTS_CHAINS];
         for c in 0..WOTS_CHAINS {
-            let sk = Self::derive_wots_secret(&self.master_seed, leaf_index, c);
+            let sk = Self::derive_wots_secret(seed, leaf_index, c);
             wots_sig[c] = hash_chain(&sk, nibbles[c]);
         }
 
@@ -191,56 +245,111 @@ impl StatefulMerkleHashSigner {
         for step in 0..TREE_HEIGHT {
             let sibling_node = (leaf_index >> step) ^ 1;
             let sibling_start_leaf = sibling_node << step;
-            auth_path[step] =
-                Self::compute_subtree_root(&self.master_seed, sibling_start_leaf, step);
+            auth_path[step] = Self::compute_subtree_root(seed, sibling_start_leaf, step);
         }
 
         Ok(StatelessMerkleSignature {
+            tree_epoch,
             leaf_index,
             msg_salt,
             wots_sig,
             auth_path,
+            epoch_chain,
         })
     }
 
-    /// Firma Write-Ahead atomica bajo Mutex: persiste con fsync en disco el nuevo indice ANTES
-    /// de incrementar en RAM o generar la firma WOTS+, eliminando cualquier carrera TOCTOU.
+    /// Si el árbol actual alcanzó su hoja 255, firma la nueva raíz Merkle de la época siguiente
+    /// con la hoja reservada 255 y purga inmediatamente la semilla de la época anterior.
+    fn rotate_merkle_tree_if_needed(st: &mut SignerMutableState) -> Result<(), &'static str> {
+        if (st.next_leaf_index as usize) < USABLE_LEAVES_PER_EPOCH {
+            return Ok(());
+        }
+        let next_epoch = st
+            .tree_epoch
+            .checked_add(1)
+            .ok_or("ERR_MERKLE_EPOCH_OVERFLOW")?;
+        let next_seed = Self::derive_next_epoch_seed(&st.master_seed, next_epoch);
+        let child_root = Self::compute_subtree_root(&next_seed, 0, TREE_HEIGHT);
+
+        let del_msg = Self::delegation_message(st.tree_epoch, &child_root);
+        let delegation_sig = Self::compute_raw_leaf_sig(
+            &st.master_seed,
+            st.tree_epoch,
+            USABLE_LEAVES_PER_EPOCH, // Hoja 255 reservada para delegación
+            &del_msg,
+            Vec::new(),
+        )?;
+
+        st.delegation_chain.push(MerkleEpochDelegation {
+            parent_epoch: st.tree_epoch,
+            parent_root: st.current_merkle_root,
+            child_root,
+            delegation_sig: Box::new(delegation_sig),
+        });
+
+        // Forward Secrecy estricta: destruir semilla saliente
+        st.master_seed.zeroize();
+        st.master_seed = next_seed;
+        st.tree_epoch = next_epoch;
+        st.next_leaf_index = 0;
+        st.current_merkle_root = child_root;
+        Ok(())
+    }
+
     pub fn sign_with_persistent_store(
         &self,
         store: &mut AntiRollbackStore,
         message: &[u8],
     ) -> Result<StatelessMerkleSignature, &'static str> {
-        let mut guard = self.leaf_lock.lock().map_err(|_| "ERR_WOTS_LOCK_POISONED")?;
-        let leaf_idx_u32 = *guard;
-        let leaf_index = leaf_idx_u32 as usize;
-        if leaf_index >= TREE_LEAVES {
-            return Err("ERR_WOTS_MERKLE_TREE_EXHAUSTED_ROTATE_ROOT");
-        }
-        let next_persisted = (leaf_idx_u32 as u64) + 1;
-        store.advance_command_seq(next_persisted)?;
-        *guard = leaf_idx_u32 + 1;
-        drop(guard);
-        self.compute_signature_for_leaf(leaf_index, message)
+        let mut st = self
+            .state
+            .lock()
+            .map_err(|_| "ERR_WOTS_LOCK_POISONED")?;
+        Self::rotate_merkle_tree_if_needed(&mut st)?;
+
+        let global_seq = ((st.tree_epoch as u64) * (USABLE_LEAVES_PER_EPOCH as u64))
+            + (st.next_leaf_index as u64)
+            + 1;
+        store.advance_command_seq(global_seq)?;
+
+        let leaf_index = st.next_leaf_index as usize;
+        st.next_leaf_index += 1;
+
+        Self::compute_raw_leaf_sig(
+            &st.master_seed,
+            st.tree_epoch,
+            leaf_index,
+            message,
+            st.delegation_chain.clone(),
+        )
     }
 
     pub fn sign_stateless(&self, message: &[u8]) -> Result<StatelessMerkleSignature, &'static str> {
-        let mut guard = self.leaf_lock.lock().map_err(|_| "ERR_WOTS_LOCK_POISONED")?;
-        let leaf_idx_u32 = *guard;
-        let leaf_index = leaf_idx_u32 as usize;
-        if leaf_index >= TREE_LEAVES {
-            return Err("ERR_WOTS_MERKLE_TREE_EXHAUSTED_ROTATE_ROOT");
-        }
-        *guard = leaf_idx_u32 + 1;
-        drop(guard);
-        self.compute_signature_for_leaf(leaf_index, message)
+        let mut st = self
+            .state
+            .lock()
+            .map_err(|_| "ERR_WOTS_LOCK_POISONED")?;
+        Self::rotate_merkle_tree_if_needed(&mut st)?;
+
+        let leaf_index = st.next_leaf_index as usize;
+        st.next_leaf_index += 1;
+
+        Self::compute_raw_leaf_sig(
+            &st.master_seed,
+            st.tree_epoch,
+            leaf_index,
+            message,
+            st.delegation_chain.clone(),
+        )
     }
 
-    pub fn verify_stateless(
-        merkle_root: &[u8; 48],
+    fn verify_single_tree_leaf(
+        expected_root: &[u8; 48],
         message: &[u8],
         sig: &StatelessMerkleSignature,
+        max_leaf_allowed: usize,
     ) -> bool {
-        if sig.leaf_index >= TREE_LEAVES {
+        if sig.leaf_index >= max_leaf_allowed {
             return false;
         }
         let nibbles = Self::message_nibbles(&sig.msg_salt, message);
@@ -263,6 +372,50 @@ impl StatefulMerkleHashSigner {
             }
             idx /= 2;
         }
-        node.ct_eq(merkle_root).unwrap_u8() == 1
+        node.ct_eq(expected_root).unwrap_u8() == 1
+    }
+
+    /// Verifica tanto firmas de época 0 como cadenas delegadas multi-época ancladas a `initial_merkle_root`
+    pub fn verify_stateless(
+        anchor_merkle_root: &[u8; 48],
+        message: &[u8],
+        sig: &StatelessMerkleSignature,
+    ) -> bool {
+        if sig.tree_epoch == 0 {
+            if !sig.epoch_chain.is_empty() {
+                return false;
+            }
+            return Self::verify_single_tree_leaf(
+                anchor_merkle_root,
+                message,
+                sig,
+                USABLE_LEAVES_PER_EPOCH,
+            );
+        }
+
+        if sig.epoch_chain.len() != (sig.tree_epoch as usize) {
+            return false;
+        }
+
+        let mut trusted_root = *anchor_merkle_root;
+        for (expected_ep, link) in sig.epoch_chain.iter().enumerate() {
+            if link.parent_epoch != (expected_ep as u32)
+                || link.parent_root.ct_eq(&trusted_root).unwrap_u8() != 1
+            {
+                return false;
+            }
+            let del_msg = Self::delegation_message(link.parent_epoch, &link.child_root);
+            if !Self::verify_single_tree_leaf(
+                &trusted_root,
+                &del_msg,
+                &link.delegation_sig,
+                TREE_LEAVES,
+            ) {
+                return false;
+            }
+            trusted_root = link.child_root;
+        }
+
+        Self::verify_single_tree_leaf(&trusted_root, message, sig, USABLE_LEAVES_PER_EPOCH)
     }
 }
