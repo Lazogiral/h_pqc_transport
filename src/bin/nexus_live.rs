@@ -286,8 +286,8 @@ async fn main() {
                 return;
             }
             let bind_str = args.get(2).unwrap();
-            let id_file = args.get(3).unwrap();
-            let pass = args.get(4).unwrap();
+            let id_file = args.get(3).unwrap().clone();
+            let pass = args.get(4).unwrap().clone();
             let dest_hex = from_hex(args.get(5).unwrap()).expect("dest_node_id_hex invalido");
             if dest_hex.len() != 48 {
                 eprintln!("[ERROR] dest_node_id_hex debe tener exactamente 48 bytes (96 caracteres hex).");
@@ -298,16 +298,18 @@ async fn main() {
             let next_hop: SocketAddr = args.get(6).unwrap().parse().expect("next_hop ip:port invalido");
             let transec_seed = derive_transec_seed(args.get(7).unwrap());
 
-            let id_file_owned = id_file.to_string();
-            let pass_owned = pass.to_string();
-            let local_id = Arc::new(
-                tokio::task::spawn_blocking(move || load_identity_smart(&id_file_owned, &pass_owned))
-                    .await
-                    .expect("Fallo hilo spawn_blocking cargando identidad"),
+            let local_id = tokio::task::spawn_blocking(move || load_identity_smart(&id_file, &pass))
+                .await
+                .expect("Fallo hilo spawn_blocking cargando identidad");
+            let obf = WireObfuscator::new(*transec_seed);
+            let mut router = TacticalMeshRouter::new_with_mesh_key(
+                local_id.node_id(),
+                derive_mesh_hop_key(&transec_seed),
             );
+            router.add_route(dest_nid, next_hop);
 
             let sock = UdpSocket::bind(bind_str).await.expect("No se pudo abrir socket mesh-relay");
-            println!("[MESH-RELAY V116.0.0] Dron/Repetidor ciego activo en {} -> reenviando hacia {}", bind_str, next_hop);
+            println!("[MESH-RELAY V117.0.0] Dron/Repetidor ciego activo en {} -> reenviando hacia {}", bind_str, next_hop);
             let mut buf = [0u8; WIRE_MTU];
             loop {
                 let Ok((n, src)) = sock.recv_from(&mut buf).await else { continue };
