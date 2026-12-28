@@ -2870,3 +2870,16 @@ fn audit_136_rtl_sram_puf_extractor_and_sovereign_c2_module_integrated() {
     assert!(puf_v.contains("majority_voted_key"));
     assert!(top_v.contains("hpqc_sram_puf_extractor u_sram_puf"));
 }
+
+#[test]
+fn audit_137_nexus_live_cli_executes_trl5_rf_layer2_node_without_tcpip() {
+    let bin = env!("CARGO_BIN_EXE_nexus_live");
+    let out = std::process::Command::new(bin)
+        .args(["rf-l2-node", "sim", "initiator", "MISION-CHILE-915MHZ", "85"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("[RF-L2-NODE TRL5 OK]"));
+    assert!(stdout.contains("TELEMETRIA_TRL5_CAPA2_SIN_TCPIP_VERIFICADA"));
+}

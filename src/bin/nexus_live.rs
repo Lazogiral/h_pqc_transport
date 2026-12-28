@@ -271,6 +271,7 @@ async fn main() {
         eprintln!(" 11) Purga FPGA 0xFF:     nexus_live fpga-purge <sim|/dev/ttyUSB1|COM3>");
         eprintln!(" 12) Fuzzer UART Attack:  nexus_live uart-attack-sim <sim|/dev/ttyUSB1|COM3>");
         eprintln!(" 13) Demos Tacticos:      nexus_live [firma-tss|demo-v46|demo-v48|demo-v50|demo-v52|demo-v54]");
+        eprintln!(" 14) Radio Capa 2 Sin IP: nexus_live rf-l2-node <sim|/dev/ttyUSB0|COM3> <initiator|responder> <transec_psk> [soc_pct]");
         return;
     }
 
@@ -324,6 +325,109 @@ async fn main() {
                     }
                     MeshAction::DeliverLocal(_) => println!("[MESH-RELAY] Celda recibida para este nodo local."),
                     MeshAction::Drop => {}
+                }
+            }
+        }
+        "rf-l2-node" => {
+            use h_pqc_transport::{
+                blackout_dtn_buffer::BlackoutDtnVault,
+                lpi_multiband_guardian::{BandTelemetrySample, MultiBandLpiGuardian, PhysicalMediumBand},
+                rf_modem_transceiver::RawRfLayer2Transceiver,
+                survival_power_grid::{OffGridSurvivalGovernor, PowerSourceTelemetry},
+            };
+
+            let port = args.get(2).map(String::as_str).unwrap_or("sim");
+            let role = args.get(3).map(String::as_str).unwrap_or("initiator");
+            let psk_str = args.get(4).map(String::as_str).unwrap_or("HPQC-TRL5-RF-DEFAULT");
+            let battery_soc: u8 = args.get(5).and_then(|s| s.parse().ok()).unwrap_or(85);
+
+            let transec = derive_transec_seed(psk_str);
+            let k_i2r = *derive_transec_seed(&format!("I2R::{}", psk_str));
+            let k_r2i = *derive_transec_seed(&format!("R2I::{}", psk_str));
+            let (tx_k, rx_k) = if role == "responder" {
+                (k_r2i, k_i2r)
+            } else {
+                (k_i2r, k_r2i)
+            };
+
+            let mut gov = OffGridSurvivalGovernor::new();
+            let schedule = gov.evaluate_autonomy_schedule(&PowerSourceTelemetry {
+                battery_soc_pct: battery_soc,
+                solar_harvest_mw: if battery_soc >= 50 { 800 } else { 0 },
+                hand_crank_or_thermo_mw: 0,
+                ambient_temp_c: 20,
+            });
+
+            if schedule.flush_and_zeroize_ram_now {
+                eprintln!("[RF-L2 CRÍTICO] Batería agotada (< 5%): modo bóveda pre-apagón activado (0 mW).");
+                return;
+            }
+
+            let base_khz = match schedule.preferred_band {
+                PhysicalMediumBand::Uhf433MhzLongRange => 433_050,
+                PhysicalMediumBand::SBand2400MhzAgile => 2_402_000,
+                _ => 915_000, // Banda ISM 915 MHz (Chile / América)
+            };
+
+            let mut guardian = MultiBandLpiGuardian::new(*transec);
+            let mut dtn = BlackoutDtnVault::new().expect("ERR_DTN_INIT");
+            let directive = guardian
+                .select_stealth_channel_or_emcon_hold(
+                    1,
+                    &[BandTelemetrySample {
+                        band: schedule.preferred_band,
+                        noise_floor_dbm: -115,
+                        packet_loss_pct: 1,
+                        observed_snr_db: 18,
+                    }],
+                    200,
+                    b"RF_L2_LINK_CHECK",
+                    &mut dtn,
+                )
+                .expect("ERR_LPI_DIRECTIVE");
+
+            let mut rf = RawRfLayer2Transceiver::open_rf_link(port, *transec, tx_k, rx_k, base_khz, 128)
+                .expect("ERR_OPEN_RF_PORT");
+
+            println!(
+                "[RF-L2-NODE TRL5 OK] Puerto={} | Rol={} | Banda={:?} | Portadora={} kHz | PotenciaLPI={} mW | Autonomia={:?}",
+                port,
+                role,
+                directive.selected_band,
+                directive.carrier_freq_khz,
+                directive.tx_power_mw.min(schedule.max_tx_power_mw),
+                schedule.tier
+            );
+
+            if port.contains("sim") {
+                let mut peer = RawRfLayer2Transceiver::open_rf_link("sim-peer", *transec, rx_k, tx_k, base_khz, 128)
+                    .expect("ERR_OPEN_SIM_PEER");
+                let (_, wire_len) = rf
+                    .transmit_ultra_l2_frame(Some(1), b"TELEMETRIA_TRL5_CAPA2_SIN_TCPIP_VERIFICADA")
+                    .expect("ERR_RF_TX");
+                rf.transfer_simulated_air_to(&mut peer);
+                let (_, recovered) = peer.receive_ultra_l2_frame(Some(1)).expect("ERR_RF_RX");
+                println!(
+                    "[RF-L2 LOOPBACK OK] Trama={}B | Recuperado={}",
+                    wire_len,
+                    String::from_utf8_lossy(&recovered)
+                );
+                return;
+            }
+
+            println!("[RF-L2 ACTIVO] Escribe un mensaje y presiona ENTER para transmitir por radio sin IP:");
+            let stdin = BufReader::new(io::stdin());
+            let mut lines = stdin.lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                let txt = line.trim();
+                if txt.is_empty() {
+                    continue;
+                }
+                match rf.transmit_ultra_l2_frame(None, txt.as_bytes()) {
+                    Ok((freq, bytes)) => {
+                        println!("[RF-L2 TX] {}B enviados en {} kHz (FHSS + UltraFrameL2)", bytes, freq);
+                    }
+                    Err(e) => eprintln!("[RF-L2 ERROR TX]: {}", e),
                 }
             }
         }
